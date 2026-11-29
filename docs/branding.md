@@ -52,8 +52,9 @@ series, lines with an arrow put wishes into it, an arrow leaving its box takes a
 apart squares undo it. Three small rings (« ⋯ ») open a card's menu of the less used actions, a
 question mark the help, a magnifier the search, bars of a barcode the camera scan, a square of
 squares the QR code, a paper plane « Envoyer… », two stacked squares several copies (« × 4 »), a
-calendar an occasion, lines of falling length with an arrow the sort by price, two rings of a chain
-an easy-to-type address ([Easy-to-type addresses](addresses.md)). An icon alone always
+calendar an occasion, lines of falling length with an arrow the sort by price, a clipboard pastes
+what was copied, two links of a chain mark a web address or a link's easy-to-type address
+([Easy-to-type addresses](addresses.md)), an arrow into a tray fetches it. An icon alone always
 carries its words as its accessible name and in a tip shown on hover and keyboard focus, which
 Escape hides (WCAG 1.4.13). A state is shown by an icon and a colour, never by colour alone.
 

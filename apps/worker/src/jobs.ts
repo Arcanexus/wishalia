@@ -8,11 +8,10 @@ import {
   MAX_PAGE_IMAGES,
   pageImageLinks,
 } from "@wishalia/domain";
-import { sniffImage, type Storage } from "@wishalia/storage";
+import { type Download, FetchError, type Page, sniffImage, type Storage } from "@wishalia/storage";
 import { and, eq, inArray, sql } from "drizzle-orm";
 
 import { extract, extractImages, isBotWall } from "./extract.js";
-import { type Download, FetchError, type Page } from "./fetch.js";
 
 /**
  * The enrichment queue (docs/enrichment.md): the items whose `enrichment` is "pending", oldest

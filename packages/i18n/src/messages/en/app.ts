@@ -402,6 +402,7 @@ export const app: AppMessages = {
     back: "← Back to the list",
     done: {
       uploaded: "Your image is saved and shows on the wish.",
+      fetched: "The image at this address is saved and shows on the wish.",
       chosen: "The chosen image shows on the wish.",
       cropped: "The framing is saved.",
       whole: "The image shows whole.",
@@ -417,6 +418,17 @@ export const app: AppMessages = {
       images_off: "Images are not turned on on this server.",
       no_image: "First choose an image.",
       no_upload: "You haven't sent an image for this wish.",
+      no_url: "First type or paste the address of an image.",
+      invalid_url: "This address isn't valid. It starts with https:// (or http://).",
+      url_refused:
+        "The app won't fetch an image from this address (a private address or the local network). Save the image on your device, then send it.",
+      url_unreachable:
+        "The site at this address doesn't answer or won't give the image. Try again, or save the image on your device and send it.",
+      rate_limited: "Many images were asked for in a short time. Try again in a minute.",
+      no_paste:
+        "The clipboard holds no image. Copy an image (right-click or long-press, “Copy image”), then paste it here.",
+      paste_denied:
+        "The browser didn't let the app read the clipboard. Paste the image with Ctrl+V (⌘+V on a Mac), or with a long-press then “Paste”.",
     },
     failed: "Saving didn't go through. Try again in a moment.",
     off: "Images are not turned on on this server. The person who installs it can turn them on (S3 storage and imgproxy).",
@@ -437,15 +449,31 @@ export const app: AppMessages = {
     noVolumeImage: "No volume has an image yet. Add volumes with a link, or send your image.",
     ofVolume: (volume, n) => (n > 1 ? `${volume}, image ${n}` : `${volume}`),
     show: "Show the chosen image",
-    upload: "Send your image",
-    file: "A photo or an image from your device",
-    fileHelp: "JPEG, PNG, WebP, GIF, AVIF or HEIC, 10 MB at most. On a phone, you can also take a photo.",
+    upload: "Add your image",
+    uploadHelp:
+      "Three ways: an image from your device, a copied image, or the address of an image on the Internet. JPEG, PNG, WebP, GIF, AVIF or HEIC, 10 MB at most.",
+    file: "Choose an image",
+    fileHelp: "On a phone, you can also take a photo.",
+    paste: "Paste",
+    pasteTip: "Paste the copied image",
+    pasteHelp: "You can also paste an image anywhere on this page (Ctrl+V, ⌘+V on a Mac), or drag it here.",
+    drop: "Drop the image here",
+    url: "Or the address of an image",
+    urlHelp: "On a site: right-click or long-press the image, “Copy image address”.",
+    urlPlaceholder: "https://…",
+    fetch: "Get the image",
     sending: "Sending…",
     send: "Send the image",
     forgetWithLink:
       "Your image is deleted, and the wish takes back the image of the link's page: the app reads the page again.",
     forgetNoLink: "Your image is deleted. Without a link, the wish will have no image.",
     forget: "Remove your image",
+  },
+  imageProgress: {
+    preparing: "Getting the image ready…",
+    sending: "Sending the image…",
+    fetching: "Getting the image from the site…",
+    saving: "Saving the image…",
   },
   listPicture: {
     title: (list: string) => `Picture of the list “${list}”`,

@@ -7,10 +7,9 @@ import {
   startMetricsServer,
 } from "@wishalia/metrics";
 
-import { imageSettingsFromEnv, openStorage } from "@wishalia/storage";
+import { fetchImage, fetchPage, imageSettingsFromEnv, openStorage } from "@wishalia/storage";
 
 import { cleanupSettingsFromEnv, startCleanup } from "./cleanup.js";
-import { fetchImage, fetchPage } from "./fetch.js";
 import { createHealthServer } from "./health.js";
 import { runLoop } from "./loop.js";
 

@@ -1,6 +1,7 @@
 import { type Database, schema } from "@wishalia/db";
 import { type Crop, isListIcon, type ListIcon } from "@wishalia/domain";
 import {
+  type Download,
   imagePath,
   imageSources,
   type ImageSources,
@@ -15,6 +16,11 @@ import type { Tx } from "./history.js";
 export interface Images {
   storage: Storage;
   imgproxy: ImgproxySettings;
+  /**
+   * Fetches an image address the owner typed or pasted, through the SSRF guard of
+   * @wishalia/storage (fetchImage by default; the tests give their own).
+   */
+  fetchImage?: (url: string) => Promise<Download>;
 }
 
 interface WithImage {

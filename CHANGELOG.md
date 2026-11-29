@@ -16,11 +16,17 @@ All notable changes to this project are documented here. The format follows
   that long. Ten misses a minute per client address and every address answers 429, so nobody
   probes them. Table `share_addresses` (migration 0017), `PUT`/`DELETE
   /manage/share-links/:id/address` and `/manage/lists/:id/address` (and `/v1/lists/:id/address`),
-  `X-Share-Address` on `/public`. A chain icon. See `docs/addresses.md` (wiki
+  `X-Share-Address` on `/public`. See `docs/addresses.md` (wiki
   « Easy-to-type-addresses »).
 - Chart: `config.clientAddress` (`ADDRESS_HEADER: X-Forwarded-For`, `XFF_DEPTH: 1` by default), so
   that the frontends pass the visitor's own address to the API behind the ingress; the per-visitor
   limits (address misses, open link gifts, sign-in) no longer count every visitor as the ingress.
+- An item's image, three ways: a file of the device, an image pasted from the clipboard (Ctrl+V on
+  the page, a clipboard button, or dragged onto it), or the address of an image, which the API
+  fetches through the worker's SSRF guard (now shared in `@wishalia/storage`), 20 a minute per
+  owner, the address never kept (`POST /manage/items/:id/image/url`).
+- A progress bar while an image is added (an item's or a list's): the share sent, then the server
+  saving or fetching it, the image beside it.
 - Help on every page: a question mark in the header opens the user guide and the guide's sections
   about the page in hand (« Sur cette page »), and a small « ? » beside a few settings explains them
   in one sentence.

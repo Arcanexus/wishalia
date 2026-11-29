@@ -24,3 +24,14 @@ export {
   type StoredObject,
 } from "./storage.js";
 export { proxyImage } from "./proxy.js";
+export {
+  checkUrl,
+  fetchImage,
+  fetchPage,
+  FetchError,
+  isPublicAddress,
+  safeLookup,
+  type Download,
+  type FetchOptions,
+  type Page,
+} from "./fetch.js";
