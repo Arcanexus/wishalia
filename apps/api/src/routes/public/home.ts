@@ -37,6 +37,7 @@ export const homeRoutes: FastifyPluginAsync<{ auth: Auth; db: Database; images: 
         imageKey: schema.wishLists.imageKey,
         ownerName: schema.users.displayName,
         token: schema.shareLinks.openToken,
+        address: schema.shareAddresses.address,
         createdAt: schema.wishLists.createdAt,
         items: count(schema.wishes.id),
       })
@@ -50,6 +51,14 @@ export const homeRoutes: FastifyPluginAsync<{ auth: Auth; db: Database; images: 
           isNull(schema.shareLinks.revokedAt),
         ),
       )
+      // Its readable address (docs/addresses.md), the one the home page then gives
+      .leftJoin(
+        schema.shareAddresses,
+        and(
+          eq(schema.shareAddresses.shareLinkId, schema.shareLinks.id),
+          isNull(schema.shareAddresses.releasedAt),
+        ),
+      )
       .leftJoin(
         schema.wishes,
         // A series counts by its volumes (docs/series.md)
@@ -60,7 +69,12 @@ export const homeRoutes: FastifyPluginAsync<{ auth: Auth; db: Database; images: 
         ),
       )
       .where(and(eq(schema.wishLists.visibility, "public"), isNull(schema.wishLists.archivedAt)))
-      .groupBy(schema.wishLists.id, schema.users.displayName, schema.shareLinks.openToken)
+      .groupBy(
+        schema.wishLists.id,
+        schema.users.displayName,
+        schema.shareLinks.openToken,
+        schema.shareAddresses.address,
+      )
       .orderBy(desc(schema.wishLists.createdAt))
       .limit(SEARCHED_LISTS);
 
@@ -76,7 +90,7 @@ export const homeRoutes: FastifyPluginAsync<{ auth: Auth; db: Database; images: 
         itemCount: row.items,
         // Its icon or the owner's image (signed thumbnails only)
         ...listPictureOf(images, row),
-        path: `${SHARE_PATH}${row.token}`,
+        path: row.address ? `/${row.address}` : `${SHARE_PATH}${row.token}`,
       })),
       more: found.length > MAX_SEARCH_RESULTS,
     };

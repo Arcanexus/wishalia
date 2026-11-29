@@ -5,6 +5,8 @@
 export interface RateLimiter {
   /** Counts a request; says whether it may go, and when the window resets. */
   hit(key: string, now: Date): { allowed: boolean; remaining: number; resetSeconds: number };
+  /** Whether the key is past its limit in the current window, without counting a request. */
+  exceeded(key: string, now: Date): boolean;
 }
 
 const WINDOW_MS = 60_000;
@@ -33,6 +35,10 @@ export function createRateLimiter(limit: number): RateLimiter {
         remaining: Math.max(0, limit - window.count),
         resetSeconds: Math.max(1, Math.ceil((window.start + WINDOW_MS - time) / 1000)),
       };
+    },
+    exceeded(key, now) {
+      const window = windows.get(key);
+      return window !== undefined && now.getTime() - window.start < WINDOW_MS && window.count >= limit;
     },
   };
 }

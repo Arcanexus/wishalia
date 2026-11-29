@@ -96,7 +96,8 @@
     if (!completing) return;
     const follower = untrack(() =>
       followLive({
-        url: `/s/${encodeURIComponent(page.params.token ?? "")}/suivi`,
+        // The link's own address, /s/<token> or a readable one (docs/addresses.md)
+        url: `${page.url.pathname.replace(/\/$/, "")}/suivi`,
         reload: () => invalidate("wishalia:view"),
         canReload: () => !holding(),
       }),

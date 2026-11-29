@@ -120,6 +120,13 @@
       "when": 1795715454541,
       "tag": "0016_series",
       "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1795948277843,
+      "tag": "0017_share_addresses",
+      "breakpoints": true
     }
   ]
 }

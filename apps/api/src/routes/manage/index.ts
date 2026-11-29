@@ -70,7 +70,7 @@ export const manageRoutes: FastifyPluginAsync<ShareDeps & { auth: Auth; fetchPag
 
   app.get("/ping", async (request) => ({ scope: request.scope }));
 
-  await app.register(meRoutes, { db, now, images });
+  await app.register(meRoutes, { db, now, images, publicOrigin: config.PUBLIC_ORIGIN });
   await app.register(listRoutes, { db, now, images, publicOrigin: config.PUBLIC_ORIGIN });
   await app.register(itemRoutes, { db, now, images });
   await app.register(refreshRoutes, { db, now, images });

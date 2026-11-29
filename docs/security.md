@@ -53,6 +53,11 @@ The API is internal: only the two frontends reach it, server side, and a Network
   management app's own pages (`camera=(self)`), for the barcode scan of the quick add: the browser
   asks the person first, the image never leaves the device (the browser's `BarcodeDetector` reads
   it), and only the number read is used. The guests' frontend keeps the camera off.
+- Easy-to-type addresses of share links ([Easy-to-type addresses](addresses.md)) can be guessed,
+  by design, and the owner is told so: at least 4 characters, reserved words for the host's pages,
+  ten misses a minute per client address before every address answers `429`, the same `404` as an
+  unknown token, and a released address held 30 days for its owner, so that nobody takes over the
+  guests of an address printed on a card.
 - Cookies: the session shared between the two hosts is `__Secure-` (a `__Host-` cookie cannot be
   shared), `__Host-` is kept for host-only cookies such as CSRF.
 - Sign-in: no password anywhere; OIDC, passkeys and single-use magic links (stored hashed), on

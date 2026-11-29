@@ -127,8 +127,22 @@ describe("opening a pasted link", () => {
     }
   });
 
+  it("goes to a readable address, whole or alone (docs/addresses.md)", async () => {
+    for (const link of [
+      "https://wish.example.test/noel-de-lea",
+      "wish.example.test/Noël-de-Léa/",
+      "wish.example.test/No%C3%ABl-de-L%C3%A9a?ref=1",
+      " Noel-de-Lea ",
+    ]) {
+      await expect(open(link)).rejects.toMatchObject({ status: 303, location: "/noel-de-lea" });
+    }
+    for (const link of ["wish.example.test/healthz", "wish.example.test/%E0%A4%A", "lea"]) {
+      expect(await open(link)).toMatchObject({ status: 400 });
+    }
+  });
+
   it("says when the text holds no link", async () => {
-    expect(await open("bonjour")).toMatchObject({ status: 400, data: { open: { error: "invalid_link" } } });
+    expect(await open("bonjour !")).toMatchObject({ status: 400, data: { open: { error: "invalid_link" } } });
     expect(await open(`https://wishalia.test/s/${TOKEN}x`)).toMatchObject({ status: 400 });
   });
 });

@@ -22,6 +22,13 @@ config:
   # Where the help link at the foot of every page leads (https). Empty: the user guide of the
   # project's wiki, in the page's language (docs/user-guide.md)
   helpUrl: ""
+  # How the frontends learn the visitor's address behind the ingress (adapter-node ADDRESS_HEADER
+  # and XFF_DEPTH): the API counts the misses of easy-to-type addresses and the gifts of open links
+  # per visitor (docs/addresses.md). Depth 1 is the address the ingress itself added; one more per
+  # proxy in front of it (a CDN). An empty header uses the TCP peer, for frontends reached directly.
+  clientAddress:
+    header: X-Forwarded-For
+    xffDepth: 1
 
 # Hosts of the two frontends. The public view and the management app are never served by the
 # same host (spec: separation of the public view and the management app).

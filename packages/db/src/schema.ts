@@ -394,6 +394,39 @@ export const shareLinks = pgTable(
   ],
 );
 
+/**
+ * A readable address of a share link (docs/addresses.md): « /noel-de-lea » on the public host opens
+ * what the link opens. One current address per link; an address given up stays its owner's for
+ * ADDRESS_HOLD_DAYS (@wishalia/domain), leading to the link's new address, then anyone may take it.
+ * Unlike the token, it is kept in clear: it is meant to be read, typed and printed.
+ */
+export const shareAddresses = pgTable(
+  "share_addresses",
+  {
+    /** Normalised: lowercase letters, digits and single hyphens (addressProblem of the domain). */
+    address: text("address").primaryKey(),
+    ownerId: uuid("owner_id")
+      .notNull()
+      .references(() => users.id),
+    shareLinkId: uuid("share_link_id")
+      .notNull()
+      .references(() => shareLinks.id),
+    createdAt: createdAt(),
+    /** When it stopped being the link's address (changed, removed, link revoked); null while it is. */
+    releasedAt: timestamp("released_at", { withTimezone: true }),
+  },
+  (table) => [
+    uniqueIndex("share_addresses_current_idx")
+      .on(table.shareLinkId)
+      .where(sql`${table.releasedAt} IS NULL`),
+    index("share_addresses_link_idx").on(table.shareLinkId),
+    check(
+      "share_addresses_form",
+      sql`${table.address} ~ '^[a-z0-9]+(-[a-z0-9]+)*$' AND char_length(${table.address}) BETWEEN 4 AND 40`,
+    ),
+  ],
+);
+
 /** A guest's contribution to an item, within an event. A pledge: the money is settled outside. */
 export const contributions = pgTable(
   "contributions",

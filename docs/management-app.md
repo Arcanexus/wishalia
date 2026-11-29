@@ -212,7 +212,9 @@ opens it without JavaScript too). Saved as they change, it holds:
 - **who can see it**: « Privée » (the default), seen only by the people you send a share link to,
   or « Publique », found from the [home page](public-view.md#the-home-page) by your name or the
   list's, where anyone may take part. A public list gets its own address, shown under the choice to
-  copy; turning it private again cuts that address at once, and leaves the share links as they are.
+  copy, and « Adresse facile à taper » gives it a short one, `wish.example.com/livres-de-lea`
+  ([Easy-to-type addresses](addresses.md)); turning it private again cuts both at once, and leaves
+  the share links as they are.
   On a public list, guests never see who else gives;
 - its **theme**: « Celui de chacun » (everyone sees their own), « Neutre » or « Noël », forced on
   everyone who opens the list, in the app and through its share links; the light or dark mode
@@ -312,9 +314,18 @@ recognises them and spoils nothing, even without a session.
 
 ![A new link, ready to copy](images/app-share.png)
 
-The active links list who each one is for, what it shares and until when. « Révoquer » asks once
-more, then the guest's link answers like an unknown one, for good. Revoked and expired links wait
-folded at the bottom.
+The active links list who each one is for, what it shares and until when. Each one can get an
+**easy-to-type address** (two rings of a chain, « Choisir une adresse facile à taper »):
+`wish.example.com/noel-de-lea`, suggested from the list's name and your first name, shown as it will
+be typed, with a plain warning that such an address is easier to guess. Once chosen it stays on the
+link's card, with buttons to copy it and to change or remove it, so it can be sent again at any time,
+unlike the long address. The form of a new link has the field too, optional, and the QR code is then
+the easy-to-type address's. See [Easy-to-type addresses](addresses.md).
+
+![The share links in dark mode: an easy-to-type address, and the field to choose one](images/app-share-address-dark.png)
+
+« Révoquer » asks once more, then the guest's link answers like an unknown one, for good, and its
+easy-to-type address with it. Revoked and expired links wait folded at the bottom.
 
 ## Settings
 

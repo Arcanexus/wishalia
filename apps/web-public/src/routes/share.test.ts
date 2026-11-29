@@ -40,7 +40,7 @@ function api(answer: () => Response) {
 const json = (payload: unknown, status = 200) =>
   new Response(JSON.stringify(payload), { status, headers: { "content-type": "application/json" } });
 
-function event(token = TOKEN, cookie?: string, jar: Record<string, string> = {}) {
+function event(token = TOKEN, cookie?: string, jar: Record<string, string> = {}, path?: string) {
   const headers: Record<string, string> = {};
   const locals = {
     themeChoice: "auto",
@@ -54,6 +54,7 @@ function event(token = TOKEN, cookie?: string, jar: Record<string, string> = {})
   return {
     event: {
       params: { token },
+      url: new URL(path ?? `https://wishalia.test/s/${token}`),
       request: new Request(`https://wishalia.test/s/${token}`, { headers: cookie ? { cookie } : {} }),
       getClientAddress: () => "10.0.0.9",
       cookies: { get: (name: string) => jar[name] },
@@ -156,6 +157,46 @@ describe("the page of a share link", () => {
     await run(chosen.event);
     expect(chosen.locals.christmas).toBe(true);
     expect(chosen.locals.listTheme).toBeNull();
+  });
+});
+
+describe("the page of a readable address (docs/addresses.md)", () => {
+  it("sends the address in its own header", async () => {
+    const calls = api(() => json(view()));
+    const { value } = await run(
+      event("noel-de-lea", undefined, {}, "https://wishalia.test/noel-de-lea").event,
+    );
+    expect(value?.view.audience).toBe("Mamie");
+    expect(calls[0]?.headers.get("x-share-address")).toBe("noel-de-lea");
+    expect(calls[0]?.headers.get("x-share-token")).toBeNull();
+  });
+
+  it("takes the guest on to the link's new address", async () => {
+    api(() => json({ error: "link_moved", address: "noel-mamie" }, 404));
+    const { thrown } = await run(
+      event("noel-de-lea", undefined, {}, "https://wishalia.test/noel-de-lea").event,
+    );
+    expect(thrown).toMatchObject({ status: 302, location: "/noel-mamie" });
+    // Never anywhere else
+    api(() => json({ error: "link_moved", address: "//evil.example" }, 404));
+    expect(
+      (await run(event("noel-de-lea", undefined, {}, "https://wishalia.test/noel-de-lea").event)).thrown,
+    ).toMatchObject({ status: 404 });
+  });
+
+  it("serves it at /<address> only, where its cookies live", async () => {
+    const calls = api(() => json(view()));
+    const { thrown } = await run(event("noel-de-lea").event);
+    expect(thrown).toMatchObject({ status: 308, location: "/noel-de-lea" });
+    expect(calls).toHaveLength(0);
+  });
+
+  it("says when somebody tries too many addresses", async () => {
+    api(() => json({ error: "rate_limited" }, 429));
+    const { thrown } = await run(
+      event("noel-de-lea", undefined, {}, "https://wishalia.test/noel-de-lea").event,
+    );
+    expect(thrown).toMatchObject({ status: 429 });
   });
 });
 

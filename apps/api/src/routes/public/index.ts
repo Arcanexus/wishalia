@@ -15,6 +15,7 @@ import {
   readCookie,
   readDeviceMarker,
 } from "../../tokens.js";
+import { resolveAddress } from "../../addresses.js";
 import { createRateLimiter } from "../../rate-limit.js";
 import { contributionRoutes } from "./contributions.js";
 import { homeRoutes } from "./home.js";
@@ -34,6 +35,14 @@ export const OPEN_LINK_GIFTS_PER_MINUTE = 5;
 
 /** The header that carries the token of the share link. Never the URL: no token in the access logs. */
 export const SHARE_TOKEN_HEADER = "x-share-token";
+/** Or the readable address of the link (docs/addresses.md), when the guest typed that one. */
+export const SHARE_ADDRESS_HEADER = "x-share-address";
+/**
+ * Addresses that open nothing, per minute and per client address: a family member mistyping is
+ * fine; past it, every address answers 429 for the rest of the minute, so nobody can try a
+ * dictionary of first names to find the lists.
+ */
+export const ADDRESS_MISSES_PER_MINUTE = 10;
 
 export interface ShareContext {
   link: typeof schema.shareLinks.$inferSelect;
@@ -62,6 +71,7 @@ export const publicRoutes: FastifyPluginAsync<PublicDeps> = async (app, deps) =>
   // Anyone may give through an open link: a few gifts a minute per address, so that nobody
   // reserves a whole list in one go
   const openLinkLimiter = createRateLimiter(OPEN_LINK_GIFTS_PER_MINUTE);
+  const addressMisses = createRateLimiter(ADDRESS_MISSES_PER_MINUTE);
   app.addHook("onRequest", async (request) => {
     request.scope = "public";
   });
@@ -72,12 +82,26 @@ export const publicRoutes: FastifyPluginAsync<PublicDeps> = async (app, deps) =>
   await app.register(async (shared) => {
     shared.addHook("onRequest", async (request, reply) => {
       const token = request.headers[SHARE_TOKEN_HEADER];
-      const [link] = isWellFormedToken(token)
-        ? await db
-            .select()
-            .from(schema.shareLinks)
-            .where(eq(schema.shareLinks.tokenHash, hashToken(token)))
-        : [];
+      const address = request.headers[SHARE_ADDRESS_HEADER];
+      let link: typeof schema.shareLinks.$inferSelect | undefined;
+      if (isWellFormedToken(token)) {
+        [link] = await db
+          .select()
+          .from(schema.shareLinks)
+          .where(eq(schema.shareLinks.tokenHash, hashToken(token)));
+      } else if (address !== undefined) {
+        const at = now();
+        if (addressMisses.exceeded(request.ip, at)) {
+          return reply.status(429).send({ error: "rate_limited" });
+        }
+        const resolved = await resolveAddress(db, address, at);
+        // An address given up: the guests go to the link's new one (the page redirects)
+        if (resolved?.kind === "moved") {
+          return reply.status(404).send({ error: "link_moved", address: resolved.address });
+        }
+        link = resolved?.link;
+        if (!link || !isShareLinkActive(link, at)) addressMisses.hit(request.ip, at);
+      }
       if (!link || !isShareLinkActive(link, now())) {
         return reply.status(404).send({ error: "link_not_found" });
       }

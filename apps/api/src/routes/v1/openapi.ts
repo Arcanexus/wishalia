@@ -2,6 +2,7 @@ import { LIST_ICONS } from "@wishalia/domain";
 import { z } from "zod";
 
 import type { Config } from "../../config.js";
+import { addressInput } from "../../addresses.js";
 import { eventInput, eventPatch } from "../manage/events.js";
 import { imagePatch } from "../manage/item-images.js";
 import { itemPatch, quickAddInput, seriesInput, volumeOrderInput, volumesInput } from "../manage/items.js";
@@ -78,6 +79,14 @@ const schemas: Record<string, Schema> = {
           "Private: share links only. Public: the home page's search finds it, anyone may take part.",
       },
       openUrl: { ...nullable("string"), description: "The open link of a public list; null when private." },
+      openAddress: {
+        ...nullable("string"),
+        description: "Its readable address (« livres-de-lea »), when the owner chose one; null otherwise.",
+      },
+      openAddressUrl: {
+        ...nullable("string"),
+        description: "The open link by its readable address, on the public host.",
+      },
       itemCount: { type: "integer", description: "Open items." },
       createdAt: { type: "string", format: "date-time" },
       archivedAt: nullable("string", "date-time"),
@@ -296,6 +305,29 @@ export function openApiDocument(config: Config) {
             404: json(ref("Error"), "No image sent for this list"),
             503: json(ref("Error"), "Images are off on this server"),
           },
+        },
+      },
+      "/lists/{listId}/address": {
+        parameters: [uuidParam("listId")],
+        put: {
+          summary:
+            "Give a public list's open link a readable address (« /livres-de-lea » on the public host). " +
+            "What is sent is normalised: lowercase, no accents, hyphens between words, 4 to 40 characters. " +
+            "The former address leads to the new one for 30 days",
+          requestBody: body(addressInput),
+          responses: {
+            200: json(ref("List")),
+            400: json(ref("Error"), "Not an address: reason is too_short, too_long, invalid or reserved"),
+            409: json(
+              ref("Error"),
+              "Taken (address_taken, with suggestions), or the list is private (list_not_public)",
+            ),
+            429: json(ref("Error"), "Too many tries in a minute"),
+          },
+        },
+        delete: {
+          summary: "Remove the readable address: the open link keeps working by its long address",
+          responses: { 200: json(ref("List")) },
         },
       },
       "/lists/{listId}/items": {

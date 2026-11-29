@@ -112,6 +112,13 @@ your settings.
 « Send… » opens the phone's share menu (texts, WhatsApp, e-mail…). The **QR code** button shows a
 code to scan with a relative's camera, to print or to save as an image.
 
+A link can also get an **easy-to-type address** (the chain button): `wish.example.com/noel-lea`
+instead of a long string of letters, easy to read out on the phone or to write on a card. Wishalia
+suggests one from the list's name and your first name; accents and spaces are sorted out for you.
+Such an address is easier to guess: put nothing secret in it. You can change it (the old one leads to
+the new one for 30 days) or remove it whenever you like. A public list can have one too, in its
+settings.
+
 The **eye** « Preview », on a list, shows what your relatives will see, with examples in place of the
 real names.
 

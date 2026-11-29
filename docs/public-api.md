@@ -11,6 +11,12 @@ app, for a list or for an event (see [Management API](api.md#share-links)). The 
 `https://<public host>/s/<token>`; the public view then sends the token to the API in the
 `X-Share-Token` header, never in the URL, so that it stays out of the access logs.
 
+A link with an [easy-to-type address](addresses.md) is also opened at `https://<public host>/<address>`:
+the public view then sends `X-Share-Address` instead. A former address of a link answers
+`404 link_moved` with the link's current `address`, for 30 days, and the page goes there. Ten
+addresses that open nothing in a minute, from one client address, and every address answers
+`429 rate_limited` to it for the rest of the minute.
+
 Every route but `GET /public/ping` and `GET /public/home` needs a valid link. An unknown, revoked or expired link answers
 `404 link_not_found`, the same in every case. The database only keeps the SHA-256 of the token.
 
