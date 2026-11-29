@@ -8,6 +8,13 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- An item's image, three ways: a file of the device, an image pasted from the clipboard (Ctrl+V on
+  the page, a clipboard button, or dragged onto it), or the address of an image, which the API
+  fetches through the worker's SSRF guard (now shared in `@wishalia/storage`), 20 a minute per
+  owner, the address never kept (`POST /manage/items/:id/image/url`).
+- A progress bar while an image is added (an item's or a list's): the share sent, then the server
+  saving or fetching it, the image beside it.
+
 - Help on every page: a question mark in the header opens the user guide and the guide's sections
   about the page in hand (« Sur cette page »), and a small « ? » beside a few settings explains them
   in one sentence.

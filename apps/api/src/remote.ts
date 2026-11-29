@@ -3,7 +3,8 @@ import { MAX_IMPORT_BYTES } from "@wishalia/domain";
 /**
  * Reading the public page of a list on another service, for an import (docs/import.md). Only
  * addresses built by @wishalia/domain reach it (wishlistrAddress: https://www.wishlistr.com/<user>/),
- * and it checks that again: the API never fetches an address a person typed. No redirect is
+ * and it checks that again: this fetcher never reads an address a person typed (an image address
+ * goes through the SSRF guard of @wishalia/storage instead, docs/images.md). No redirect is
  * followed, the time and the size are bounded, and only HTML is read.
  */
 

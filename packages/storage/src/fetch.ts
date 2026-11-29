@@ -8,10 +8,11 @@ import type { Readable } from "node:stream";
 import { MAX_IMAGE_BYTES } from "@wishalia/domain";
 
 /**
- * Fetching the page of an item's link, safely (docs/enrichment.md). The link comes from the owner,
- * so the worker must not become a way into the cluster or the home network (SSRF): only http(s)
- * on the standard ports, only public addresses (checked on the address actually connected to,
- * also after each redirect), a time limit, a size limit, and HTML only.
+ * Fetching an address the owner gave, safely (docs/enrichment.md, docs/images.md): the page of an
+ * item's link for the worker, an image address for the API. The link comes from the owner,
+ * so neither may become a way into the cluster or the home network (SSRF): only http(s) on the
+ * standard ports, only public addresses (checked on the address actually connected to, also after
+ * each redirect), a time limit, a size limit, and only the type asked for (HTML, or an image).
  */
 
 export class FetchError extends Error {

@@ -1,15 +1,27 @@
 <script lang="ts">
   import { onMount, untrack } from "svelte";
-  import { enhance } from "$app/forms";
-  import { invalidate } from "$app/navigation";
+  import { applyAction, deserialize, enhance } from "$app/forms";
+  import { invalidate, invalidateAll } from "$app/navigation";
   import { resolve } from "$app/paths";
 
   import { appMessages } from "@wishalia/i18n/messages/app";
   import { isLive, volumeLabel } from "@wishalia/domain";
   import { useI18n } from "@wishalia/ui/i18n.ts";
+  import { ICONS } from "@wishalia/ui/icons.ts";
   import { followLive, holding } from "@wishalia/ui/live.ts";
 
   import Cropper from "#lib/Cropper.svelte";
+  import IconButton from "#lib/IconButton.svelte";
+  import ImageProgress from "#lib/ImageProgress.svelte";
+  import {
+    fromTransfer,
+    IMAGE_TYPES,
+    isTyping,
+    postAction,
+    readClipboard,
+    type Pasted,
+    type Progress,
+  } from "#lib/image-input.ts";
   import { shrinkPhoto } from "#lib/photo.ts";
   import { itemStage } from "#lib/stage.ts";
 
@@ -37,8 +49,14 @@
   const i18n = useI18n();
   const m = $derived(appMessages(i18n.locale).image);
   const message = $derived(form?.image && "done" in form.image ? m.done[form.image.done] : null);
+  // A refusal of the server, or one found here (an empty clipboard, a refused read)
+  let localError = $state<string | null>(null);
   const problem = $derived(
-    form?.image && "error" in form.image ? (m.errors[form.image.error] ?? m.failed) : null,
+    localError
+      ? (m.errors[localError] ?? m.failed)
+      : form?.image && "error" in form.image
+        ? (m.errors[form.image.error] ?? m.failed)
+        : null,
   );
 
   // While Wishalia reads the link, the page follows it live (docs/live-updates.md): the images
@@ -57,10 +75,110 @@
   });
 
   let mounted = $state(false);
-  onMount(() => (mounted = true));
-  let sending = $state(false);
-  let chosenFile = $state("");
+  // The « Coller » button needs the browser to read the clipboard on demand (Clipboard.read)
+  let canReadClipboard = $state(false);
+  onMount(() => {
+    mounted = true;
+    canReadClipboard = typeof navigator.clipboard?.read === "function";
+  });
+
+  // Adding an image (docs/images.md): a file, a pasted or dropped image, or an address
+  let progress = $state<Progress | null>(null);
+  const sending = $derived(progress !== null);
+  let preview = $state<string | null>(null);
+  let address = $state(untrack(() => (form?.image && "url" in form.image ? String(form.image.url) : "")));
+  let dragging = $state(false);
+  let fileForm = $state<HTMLFormElement>();
+  let urlForm = $state<HTMLFormElement>();
+  let fileInput = $state<HTMLInputElement>();
+
+  /** The action's answer, applied as `enhance` would: the page reloads after a success. */
+  async function finish(text: string) {
+    const result = deserialize(text);
+    if (result.type === "success") await invalidateAll();
+    await applyAction(result);
+  }
+
+  async function sendFile(file: File) {
+    if (progress || !fileForm) return;
+    localError = null;
+    preview = URL.createObjectURL(file);
+    progress = { phase: "preparing" };
+    try {
+      // A big photo is made lighter on the device first: quicker to send, on any connection
+      const lighter = await shrinkPhoto(file);
+      const data = new FormData();
+      data.set("image", lighter, lighter === file ? file.name : "photo.jpg");
+      await finish(await postAction(fileForm.action, data, (step) => (progress = step)));
+    } catch {
+      localError = "failed";
+    } finally {
+      progress = null;
+      if (preview) URL.revokeObjectURL(preview);
+      preview = null;
+      if (fileInput) fileInput.value = "";
+    }
+  }
+
+  async function sendUrl(url: string) {
+    if (progress || !urlForm) return;
+    localError = null;
+    if (!url.trim()) {
+      localError = "no_url";
+      return;
+    }
+    // The server fetches it: how long, only the site knows
+    progress = { phase: "fetching" };
+    try {
+      const data = new FormData();
+      data.set("url", url.trim());
+      await finish(await postAction(urlForm.action, data, () => undefined));
+      if (form?.image && "done" in form.image) address = "";
+    } catch {
+      localError = "failed";
+    } finally {
+      progress = null;
+    }
+  }
+
+  function take(found: Pasted) {
+    if ("file" in found) return void sendFile(found.file);
+    address = found.url;
+    void sendUrl(found.url);
+  }
+
+  /** Ctrl+V anywhere on the page: an image is added at once; an address too, unless typed in a field. */
+  function onPaste(event: ClipboardEvent) {
+    if (!on || progress) return;
+    const found = fromTransfer(event.clipboardData);
+    if (!found) return;
+    const inAddress = event.target instanceof HTMLInputElement && event.target.name === "url";
+    if ("url" in found && isTyping(event.target) && !(inAddress && !address.trim())) return;
+    event.preventDefault();
+    take(found);
+  }
+
+  async function pasteFromButton() {
+    localError = null;
+    try {
+      const found = await readClipboard(navigator.clipboard);
+      if (found) take(found);
+      else localError = "no_paste";
+    } catch {
+      localError = "paste_denied";
+    }
+  }
+
+  function onDrop(event: DragEvent) {
+    dragging = false;
+    const found = fromTransfer(event.dataTransfer);
+    if (!found || progress) return;
+    event.preventDefault();
+    take(found);
+  }
 </script>
+
+<svelte:window onpaste={onPaste} />
 
 <svelte:head>
   <title>{m.title(item.title)} · {data.appName}</title>
@@ -165,45 +283,104 @@
     {/if}
   </section>
 
-  <section class="card" aria-labelledby="envoyer-titre">
+  <section
+    class="card add"
+    class:dragging
+    aria-labelledby="envoyer-titre"
+    aria-describedby="ajout-aide"
+    ondragover={(event) => {
+      if (!event.dataTransfer || progress) return;
+      event.preventDefault();
+      dragging = true;
+    }}
+    ondragleave={(event) => {
+      if (!event.currentTarget.contains(event.relatedTarget as Node | null)) dragging = false;
+    }}
+    ondrop={onDrop}
+  >
     <h2 id="envoyer-titre">{m.upload}</h2>
+    <p class="muted hint" id="ajout-aide">{m.uploadHelp}</p>
+    {#if dragging}<p class="drop" aria-hidden="true">{m.drop}</p>{/if}
+
+    <div class="ways">
+      <!-- Without JavaScript: the file field and its button; with it, the file goes at once -->
+      <form
+        bind:this={fileForm}
+        method="POST"
+        action="?/upload"
+        enctype="multipart/form-data"
+        onsubmit={(event) => {
+          const file = fileInput?.files?.[0];
+          if (!file) return;
+          event.preventDefault();
+          void sendFile(file);
+        }}
+      >
+        <label class="button picker" class:busy={sending}>
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            {#each ICONS.image as d (d)}<path {d} />{/each}
+          </svg>
+          <span>{m.file}</span>
+          <input
+            bind:this={fileInput}
+            id="image-fichier"
+            class="visually-hidden"
+            name="image"
+            type="file"
+            accept={IMAGE_TYPES.join(",")}
+            aria-describedby="image-aide"
+            disabled={sending}
+            required
+            onchange={(event) => {
+              const file = event.currentTarget.files?.[0];
+              // The photo chosen is sent at once
+              if (file) void sendFile(file);
+            }}
+          />
+        </label>
+        <noscript><button type="submit">{m.send}</button></noscript>
+      </form>
+      {#if canReadClipboard}
+        <IconButton icon="paste" label={m.pasteTip} tip={m.pasteTip} onclick={pasteFromButton} />
+      {/if}
+    </div>
+    <p class="muted hint" id="image-aide">{m.fileHelp}</p>
+    {#if mounted}<p class="muted hint">{m.pasteHelp}</p>{/if}
+
     <form
+      bind:this={urlForm}
       method="POST"
-      action="?/upload"
-      enctype="multipart/form-data"
-      use:enhance={async ({ formData }) => {
-        sending = true;
-        // A big photo is made lighter on the device first: quicker to send, on any connection
-        const file = formData.get("image");
-        if (file instanceof File && file.size > 0) {
-          const lighter = await shrinkPhoto(file);
-          if (lighter !== file) formData.set("image", lighter, "photo.jpg");
-        }
-        return async ({ update }) => {
-          await update();
-          sending = false;
-          chosenFile = "";
-        };
+      action="?/fromUrl"
+      class="address"
+      onsubmit={(event) => {
+        event.preventDefault();
+        void sendUrl(address);
       }}
     >
-      <label for="image-fichier">{m.file}</label>
-      <p class="muted hint" id="image-aide">{m.fileHelp}</p>
-      <input
-        id="image-fichier"
-        name="image"
-        type="file"
-        accept="image/jpeg,image/png,image/webp,image/gif,image/avif,image/heic,image/heif"
-        aria-describedby="image-aide"
-        required
-        onchange={(event) => {
-          chosenFile = event.currentTarget.files?.[0]?.name ?? "";
-          // The photo chosen is sent at once
-          if (chosenFile) event.currentTarget.form?.requestSubmit();
-        }}
-      />
-      <p class="muted hint" role="status">{sending ? m.sending : ""}</p>
-      <noscript><button type="submit">{m.send}</button></noscript>
+      <label for="image-adresse">{m.url}</label>
+      <p class="muted hint" id="adresse-aide">{m.urlHelp}</p>
+      <div class="row">
+        <svg class="lead" viewBox="0 0 24 24" aria-hidden="true">
+          {#each ICONS.link as d (d)}<path {d} />{/each}
+        </svg>
+        <input
+          id="image-adresse"
+          name="url"
+          type="url"
+          inputmode="url"
+          autocomplete="off"
+          spellcheck="false"
+          placeholder={m.urlPlaceholder}
+          aria-describedby="adresse-aide"
+          maxlength="2048"
+          disabled={sending}
+          bind:value={address}
+        />
+        <IconButton icon="download" label={m.fetch} tip={m.fetch} />
+      </div>
     </form>
+
+    <ImageProgress {progress} {preview} />
     {#if mine}
       <form method="POST" action="?/forget" use:enhance class="forget">
         <p class="muted hint" id="retirer-aide">
@@ -287,11 +464,70 @@
   .hint {
     margin: 0 0 0.5rem;
   }
-  input[type="file"] {
+  .add {
+    position: relative;
+  }
+  .add.dragging {
+    outline: 3px dashed var(--action);
+    outline-offset: -3px;
+  }
+  .drop {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    margin: 0;
+    border-radius: inherit;
+    background: color-mix(in srgb, var(--surface) 88%, transparent);
+    font-size: 1.2rem;
+    font-weight: 700;
+    pointer-events: none;
+    z-index: 1;
+  }
+  .ways {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.75rem;
+    margin-bottom: 0.5rem;
+  }
+  .ways form {
+    margin: 0;
+  }
+  .picker svg,
+  .lead {
+    width: 1.4rem;
+    height: 1.4rem;
+    flex: none;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2.5;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  .picker:has(input:focus-visible) {
+    outline: 3px solid var(--focus);
+    outline-offset: 2px;
+  }
+  .picker.busy {
+    opacity: 0.6;
+    cursor: progress;
+  }
+  .address {
+    margin-top: 1rem;
+  }
+  .address label {
     display: block;
-    margin-bottom: 1rem;
-    min-height: 48px;
-    font: inherit;
+    margin-bottom: 0.25rem;
+  }
+  .row {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+  }
+  .row input {
+    flex: 1;
+    min-width: 0;
   }
   .forget {
     margin-top: 1.5rem;

@@ -1,5 +1,6 @@
 <script lang="ts">
-  import { enhance } from "$app/forms";
+  import { applyAction, deserialize, enhance } from "$app/forms";
+  import { invalidateAll } from "$app/navigation";
   import { resolve } from "$app/paths";
 
   import { DEFAULT_LIST_ICON, isListIcon, LIST_ICONS } from "@wishalia/domain";
@@ -7,6 +8,8 @@
   import ListBadge from "@wishalia/ui/ListBadge.svelte";
   import { useI18n } from "@wishalia/ui/i18n.ts";
 
+  import ImageProgress from "#lib/ImageProgress.svelte";
+  import { postAction, type Progress } from "#lib/image-input.ts";
   import { shrinkPhoto } from "#lib/photo.ts";
 
   import type { PageProps } from "./$types";
@@ -18,14 +21,44 @@
   const i18n = useI18n();
   const m = $derived(appMessages(i18n.locale).listPicture);
   const message = $derived(form?.picture && "done" in form.picture ? m.done[form.picture.done] : null);
+  let failed = $state(false);
   const problem = $derived(
-    form?.picture && "error" in form.picture ? (m.errors[form.picture.error] ?? m.failed) : null,
+    failed
+      ? m.failed
+      : form?.picture && "error" in form.picture
+        ? (m.errors[form.picture.error] ?? m.failed)
+        : null,
   );
   // The icon a list without a choice shows is the one ticked
   const current = $derived(isListIcon(list.icon) ? list.icon : DEFAULT_LIST_ICON);
 
-  let sending = $state(false);
-  let chosenFile = $state("");
+  // The bar shown while the image goes (docs/images.md), with the image itself next to it
+  let progress = $state<Progress | null>(null);
+  let preview = $state<string | null>(null);
+  let fileInput = $state<HTMLInputElement>();
+
+  async function sendFile(form: HTMLFormElement, file: File) {
+    if (progress) return;
+    failed = false;
+    preview = URL.createObjectURL(file);
+    progress = { phase: "preparing" };
+    try {
+      // A big photo is made lighter on the device first: quicker to send, on any connection
+      const lighter = await shrinkPhoto(file);
+      const data = new FormData();
+      data.set("image", lighter, lighter === file ? file.name : "photo.jpg");
+      const result = deserialize(await postAction(form.action, data, (step) => (progress = step)));
+      if (result.type === "success") await invalidateAll();
+      await applyAction(result);
+    } catch {
+      failed = true;
+    } finally {
+      progress = null;
+      if (preview) URL.revokeObjectURL(preview);
+      preview = null;
+      if (fileInput) fileInput.value = "";
+    }
+  }
   // Escape hides the tips until the pointer or the focus moves again (WCAG 1.4.13)
   let quiet = $state(false);
 </script>
@@ -102,37 +135,31 @@
       method="POST"
       action="?/upload"
       enctype="multipart/form-data"
-      use:enhance={async ({ formData }) => {
-        sending = true;
-        // A big photo is made lighter on the device first: quicker to send, on any connection
-        const file = formData.get("image");
-        if (file instanceof File && file.size > 0) {
-          const lighter = await shrinkPhoto(file);
-          if (lighter !== file) formData.set("image", lighter, "photo.jpg");
-        }
-        return async ({ update }) => {
-          await update();
-          sending = false;
-          chosenFile = "";
-        };
+      onsubmit={(event) => {
+        const file = fileInput?.files?.[0];
+        if (!file) return;
+        event.preventDefault();
+        void sendFile(event.currentTarget, file);
       }}
     >
       <label for="liste-image">{m.file}</label>
       <p class="muted hint" id="liste-image-aide">{m.fileHelp}</p>
       <input
+        bind:this={fileInput}
         id="liste-image"
         name="image"
         type="file"
         accept="image/jpeg,image/png,image/webp,image/gif,image/avif,image/heic,image/heif"
         aria-describedby="liste-image-aide"
         required
+        disabled={progress !== null}
         onchange={(event) => {
-          chosenFile = event.currentTarget.files?.[0]?.name ?? "";
+          const file = event.currentTarget.files?.[0];
           // The photo chosen is sent at once
-          if (chosenFile) event.currentTarget.form?.requestSubmit();
+          if (file && event.currentTarget.form) void sendFile(event.currentTarget.form, file);
         }}
       />
-      <p class="muted hint" role="status">{sending ? m.sending : ""}</p>
+      <ImageProgress {progress} {preview} />
       <noscript><button type="submit">{m.send}</button></noscript>
     </form>
     {#if list.image}

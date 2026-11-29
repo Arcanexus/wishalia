@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 
 import { schema } from "@wishalia/db";
 import { MAX_IMAGE_BYTES, MAX_IMAGE_PIXELS, normalizeCrop } from "@wishalia/domain";
-import { imageSources, sniffImage } from "@wishalia/storage";
+import { FetchError, fetchImage, imageSources, sniffImage } from "@wishalia/storage";
 import { and, asc, desc, eq, inArray, isNull, ne } from "drizzle-orm";
 import type { FastifyPluginAsync } from "fastify";
 import { z } from "zod";
@@ -10,11 +10,36 @@ import { z } from "zod";
 import { recordHistory, type Tx } from "../../history.js";
 import { first, HttpError, parse, userId } from "../../http.js";
 import { imageOf, type Images } from "../../images.js";
+import { createRateLimiter } from "../../rate-limit.js";
 import type { ManageDeps } from "./index.js";
 import { ownedItem } from "./items.js";
 import { ownerItem } from "./serialize.js";
 
 const itemParams = z.object({ itemId: z.uuid() });
+
+/** How many image addresses one owner may have fetched per minute (each one is a request out). */
+export const IMAGE_URLS_PER_MINUTE = 20;
+
+/** An image address typed or pasted by the owner: http(s) only, checked again by the guard. */
+export const imageUrlBody = z.object({ url: z.string().trim().min(1).max(2048) }).strict();
+
+/** What the owner is told when an address gives no image (docs/images.md). */
+export function urlRefusal(error: unknown): HttpError {
+  const code = error instanceof FetchError ? error.code : "unreachable";
+  switch (code) {
+    case "invalid_url":
+      return new HttpError(400, "invalid_url");
+    case "blocked_address":
+    case "blocked_port":
+      return new HttpError(422, "url_refused");
+    case "not_image":
+      return new HttpError(415, "not_an_image");
+    case "too_large":
+      return new HttpError(413, "too_heavy");
+    default:
+      return new HttpError(502, "url_unreachable");
+  }
+}
 
 const fraction = z.number().min(-1).max(2);
 export const imagePatch = z
@@ -98,16 +123,14 @@ export const itemImageRoutes: FastifyPluginAsync<ManageDeps> = async (app, { db,
   });
 
   /**
-   * The owner sends an image (a photo, a picture saved from a site). Read from its bytes: JPEG,
-   * PNG, WebP, GIF, AVIF or HEIC only, never SVG; 10 MB at most. It replaces their previous one.
+   * Keeps an image of the owner (sent, or fetched from an address): read from its bytes, JPEG,
+   * PNG, WebP, GIF, AVIF or HEIC only, never SVG; 10 MB and 50 megapixels at most. It replaces
+   * their previous one and is shown at once, whole.
    */
-  app.put("/items/:itemId/image", { bodyLimit: MAX_IMAGE_BYTES }, async (request) => {
-    const { itemId } = parse(itemParams, request.params);
+  async function keepOwnImage(ownerId: string, itemId: string, body: unknown, from: "file" | "url") {
     const settings = enabled(images);
-    const ownerId = userId(request);
-    await ownedItem(db, ownerId, itemId);
-    const body = request.body;
     if (!Buffer.isBuffer(body) || body.length === 0) throw new HttpError(415, "not_an_image");
+    if (body.length > MAX_IMAGE_BYTES) throw new HttpError(413, "too_heavy");
     const sniffed = sniffImage(body);
     if (!sniffed) throw new HttpError(415, "not_an_image");
     if (
@@ -171,7 +194,8 @@ export const itemImageRoutes: FastifyPluginAsync<ManageDeps> = async (app, { db,
             wishId: itemId,
             type: "image_changed",
             actorId: ownerId,
-            payload: { source: "upload" },
+            // The address itself stays out of the history: only where the image came from
+            payload: { source: "upload", ...(from === "url" ? { from: "url" } : {}) },
             visibility: "owner",
           },
         ]);
@@ -183,6 +207,41 @@ export const itemImageRoutes: FastifyPluginAsync<ManageDeps> = async (app, { db,
     }
     await Promise.allSettled(replaced.map((old) => settings.storage.delete(old)));
     return ownerItem(updated, await imageOf(db, images, updated));
+  }
+
+  /**
+   * The owner sends an image: a photo, a picture saved from a site, one pasted from the clipboard.
+   * The file comes as the body itself.
+   */
+  app.put("/items/:itemId/image", { bodyLimit: MAX_IMAGE_BYTES }, async (request) => {
+    const { itemId } = parse(itemParams, request.params);
+    enabled(images);
+    const ownerId = userId(request);
+    await ownedItem(db, ownerId, itemId);
+    return keepOwnImage(ownerId, itemId, request.body, "file");
+  });
+
+  /**
+   * The owner gives the address of an image (typed, or pasted): the API fetches it through the
+   * SSRF guard (public addresses only, checked at connection time and after each redirect, 10 s,
+   * 10 MB, an image type), reads it again from its bytes and keeps it as the owner's own image.
+   * The address is not kept. Limited per owner, every replica counting on its own.
+   */
+  const urlLimiter = createRateLimiter(IMAGE_URLS_PER_MINUTE);
+  app.post("/items/:itemId/image/url", async (request) => {
+    const { itemId } = parse(itemParams, request.params);
+    const { url } = parse(imageUrlBody, request.body);
+    const settings = enabled(images);
+    const ownerId = userId(request);
+    await ownedItem(db, ownerId, itemId);
+    if (!urlLimiter.hit(ownerId, now()).allowed) throw new HttpError(429, "rate_limited");
+    let bytes: Buffer;
+    try {
+      bytes = (await (settings.fetchImage ?? fetchImage)(url)).bytes;
+    } catch (error) {
+      throw urlRefusal(error);
+    }
+    return keepOwnImage(ownerId, itemId, bytes, "url");
   });
 
   /**

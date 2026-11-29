@@ -257,8 +257,10 @@ the page, and the page says so. The API writes the history: `updated`, `price_ch
 
 The small pencil over an item's image (a « + » on an empty frame) opens its page. It shows the image
 the family sees, lets the owner frame it in a square (drag, tap, arrow keys or a slider), choose
-another of the images found on the page of the link, or send their own photo, up to 10 MB: the
-framing, the image chosen and the photo sent are saved at once. A click on an item's thumbnail opens its images
+another of the images found on the page of the link, or add their own, up to 10 MB: a file of the
+device, an image pasted (Ctrl+V, the clipboard button, or dragged onto the page) or the address of an
+image, fetched by the server. A progress bar shows the image on its way, then being saved. The
+framing, the image chosen and the image added are saved at once. A click on an item's thumbnail opens its images
 big, in the page, to go from one to the next and close with the cross, Échap or a click outside. See
 [Images](images.md) for the details.
 

@@ -4,9 +4,8 @@ import { eq, type SQL } from "drizzle-orm";
 import { PgDialect } from "drizzle-orm/pg-core";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { memoryStorage } from "@wishalia/storage";
+import { FetchError, memoryStorage } from "@wishalia/storage";
 
-import { FetchError } from "./fetch.js";
 import { claim, enrichNext, RETRY_DELAY_MS, RUN_TIMEOUT_MS } from "./jobs.js";
 
 /** The one row a query gives, or the test fails. */

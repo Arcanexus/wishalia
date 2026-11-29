@@ -70,7 +70,9 @@ The API is internal: only the two frontends reach it, server side, and a Network
   address is public by design; it opens nothing once the list is private or archived. Through it,
   nobody else's name is shown, and gifts are limited to 5 a minute per address. The search gives
   names and counts only, never anything about a gift, and pages stay `noindex`.
-- Images: the worker fetches a page's images through the same SSRF guard as the page, and every
+- Images: the worker fetches a page's images through the same SSRF guard as the page, and the API
+  uses that guard (shared in `@wishalia/storage`) for an image address the owner gives, 20 a minute
+  per owner, the address never kept; every
   image (the page's or the owner's) is read from its bytes: JPEG, PNG, WebP, GIF, AVIF or HEIC only,
   never SVG, 10 MB and 50 megapixels at most. Browsers only get signed imgproxy paths, served on
   the frontends' own host (`img-src 'self'`); imgproxy reads only the image files (the volume, read-only, or the bucket), is reachable only from
