@@ -50,4 +50,34 @@ describe("proxyImage", () => {
     const away = imgproxy(new Error("ECONNREFUSED"));
     expect((await proxyImage(path, { imgproxyUrl: "http://i", fetch: away.fetch })).status).toBe(502);
   });
+
+  it("waits a limited time for imgproxy to answer, never for the image to be passed on", async () => {
+    // imgproxy never answers: 502 once the limit is past
+    const stuck = (async (_url: string, init: RequestInit) =>
+      new Promise<Response>((_resolve, reject) => {
+        init.signal?.addEventListener("abort", () => reject(init.signal?.reason));
+      })) as unknown as typeof globalThis.fetch;
+    expect((await proxyImage(path, { imgproxyUrl: "http://i", fetch: stuck, timeoutMs: 5 })).status).toBe(
+      502,
+    );
+
+    // It answered in time, then sends slowly: the image comes whole, past the limit
+    const slow = (async (_url: string, init: RequestInit) => {
+      const body = new ReadableStream<Uint8Array>({
+        async start(controller) {
+          controller.enqueue(new Uint8Array([1, 2]));
+          await new Promise((resolve) => setTimeout(resolve, 30));
+          if (init.signal?.aborted) controller.error(init.signal.reason);
+          else {
+            controller.enqueue(new Uint8Array([3]));
+            controller.close();
+          }
+        },
+      });
+      return new Response(body, { headers: { "content-type": "image/webp" } });
+    }) as unknown as typeof globalThis.fetch;
+    const answer = await proxyImage(path, { imgproxyUrl: "http://i", fetch: slow, timeoutMs: 5 });
+    expect(answer.status).toBe(200);
+    expect(new Uint8Array(await answer.arrayBuffer())).toEqual(new Uint8Array([1, 2, 3]));
+  });
 });

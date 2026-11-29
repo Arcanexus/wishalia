@@ -6,7 +6,7 @@ import { sniffImage } from "@wishalia/storage";
 import type { FastifyPluginAsync } from "fastify";
 
 import { first, HttpError, notFound, parse, userId } from "../../http.js";
-import { listPictureOf, type Images } from "../../images.js";
+import { listPictureOf, warmImage, type Images } from "../../images.js";
 import type { ListDeps } from "./index.js";
 import { idParams, openUrlsOf, ownedList } from "./lists.js";
 import { ownerList } from "./serialize.js";
@@ -75,6 +75,7 @@ export const listImageRoutes: FastifyPluginAsync<ListDeps> = async (app, { db, i
       throw error;
     }
     if (replaced) await settings.storage.delete(replaced).catch(() => undefined);
+    warmImage(images, listPictureOf(images, row).image);
     return answer(row);
   });
 

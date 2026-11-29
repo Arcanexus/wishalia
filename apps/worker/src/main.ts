@@ -7,7 +7,14 @@ import {
   startMetricsServer,
 } from "@wishalia/metrics";
 
-import { fetchImage, fetchPage, imageSettingsFromEnv, openStorage } from "@wishalia/storage";
+import {
+  fetchImage,
+  fetchPage,
+  imageSettingsFromEnv,
+  imageSources,
+  imageWarmer,
+  openStorage,
+} from "@wishalia/storage";
 
 import { cleanupSettingsFromEnv, startCleanup } from "./cleanup.js";
 import { createHealthServer } from "./health.js";
@@ -26,6 +33,26 @@ await storage?.ensureBucket().catch((error: Error) => {
   process.stderr.write(`image storage not ready (${error.message}): images will be retried with each item\n`);
 });
 
+// With the image cache (IMAGE_CACHE_URL): the proposals' thumbnails (the size the owner chooses
+// from) and every size of the image shown are made as soon as the page is read (docs/images.md)
+const warmer = images
+  ? imageWarmer({
+      cacheUrl: process.env.IMAGE_CACHE_URL,
+      log: (message) => process.stderr.write(`${message}\n`),
+    })
+  : null;
+const warmImages =
+  images && warmer
+    ? (keys: readonly string[], shown: string | null) => {
+        const paths = keys.map((key) => imageSources(images.imgproxy, key, null).small);
+        if (shown) {
+          const sizes = imageSources(images.imgproxy, shown, null);
+          paths.unshift(sizes.small, sizes.medium, sizes.large);
+        }
+        void warmer.warm(paths);
+      }
+    : undefined;
+
 const server = createHealthServer(() => running);
 server.listen(port);
 
@@ -40,6 +67,7 @@ const loop = runLoop({
   fetchPage: (url) => fetchPage(url),
   storage,
   fetchImage: (url) => fetchImage(url),
+  warmImages,
   metrics,
   isRunning: () => running,
   log: (message) => process.stderr.write(`${message}\n`),

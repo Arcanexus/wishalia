@@ -46,7 +46,7 @@ server, not hidden in the page.
 > they reserve a gift, share any gift by giving part of it (up to its price, when it has one), chip in to a pool, and withdraw, with chips to keep what is still to give, one occasion, the cheapest first or their
 > own gifts. The public host's home page welcomes visitors, signs them in,
 > and finds the lists their owners made public. The worker completes the items added with a link (title,
-> price, images; Amazon included), each step showing up live on the owner's and the guests' pages with no reload, and reads them again on demand, keeping what the owner typed, and the owner can choose, add (a file, a pasted image or an image's address, with a progress bar) and frame the image of each item (on a volume or in S3, through imgproxy);
+> price, images; Amazon included), each step showing up live on the owner's and the guests' pages with no reload, and reads them again on demand, keeping what the owner typed, and the owner can choose, add (a file, a pasted image or an image's address, with a progress bar) and frame the image of each item (on a volume or in S3, through imgproxy, each thumbnail made once as soon as the image is added and then kept in a cache);
 > a click opens an item's images big, to go through them with the arrows, the keyboard or a swipe.
 > The app installs on a phone, and a wish comes in from the share menu of any app (a Shortcut on iPhone).
 > Lists kept elsewhere come in by import: Wishlistr, a CSV or JSON file, or pasted text.

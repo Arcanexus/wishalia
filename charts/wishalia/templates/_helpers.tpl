@@ -194,6 +194,20 @@ podAffinity:
 {{- end -}}
 {{- end }}
 
+{{- /* The cache of the thumbnails in front of imgproxy (images.cache.enabled) */ -}}
+{{- define "wishalia.imageCache.fullname" -}}
+{{- printf "%s-image-cache" (include "wishalia.fullname" .) | trunc 63 | trimSuffix "-" }}
+{{- end }}
+
+{{- /* Where the frontends ask for thumbnails: the cache when there is one, else imgproxy */ -}}
+{{- define "wishalia.thumbnailUrl" -}}
+{{- if .Values.images.cache.enabled }}
+{{- printf "http://%s:%v" (include "wishalia.imageCache.fullname" .) .Values.images.cache.port }}
+{{- else }}
+{{- printf "http://%s-imgproxy:%v" (include "wishalia.fullname" .) .Values.images.imgproxy.port }}
+{{- end }}
+{{- end }}
+
 {{- /* Garage, the bucket deployed with the chart (images.garage.enabled) */ -}}
 {{- define "wishalia.garage.fullname" -}}
 {{- printf "%s-garage" (include "wishalia.fullname" .) | trunc 63 | trimSuffix "-" }}
