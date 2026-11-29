@@ -22,6 +22,10 @@ describe("normalizeAddress", () => {
     expect(normalizeAddress("Cœur_d'Ève / 2026")).toBe("coeur-d-eve-2026");
     expect(normalizeAddress("Straße--Æon")).toBe("strasse-aeon");
     expect(normalizeAddress("---")).toBe("");
+    // Linear time, whatever is typed (no regular expression on the hyphens)
+    const started = performance.now();
+    expect(normalizeAddress(`${"-".repeat(50_000)}a${"-".repeat(50_000)}`)).toBe("a");
+    expect(performance.now() - started).toBeLessThan(500);
   });
 });
 

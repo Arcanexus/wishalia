@@ -110,7 +110,16 @@ export function normalizeAddress(text: string): string {
     .replace(/æ/g, "ae")
     .replace(/ß/g, "ss")
     .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "");
+    .split("-")
+    .filter(Boolean)
+    .join("-");
+}
+
+/** Without the hyphens at its end, in linear time (a regular expression would not be, on « ----a »). */
+function trimEnd(address: string): string {
+  let end = address.length;
+  while (end > 0 && address[end - 1] === "-") end -= 1;
+  return address.slice(0, end);
 }
 
 /** Why an address (normalised already) cannot be taken; null when it can. */
@@ -131,7 +140,7 @@ function fit(address: string, max = MAX_ADDRESS_LENGTH): string {
   if (address.length <= max) return address;
   const cut = address.slice(0, max + 1);
   const at = cut.lastIndexOf("-");
-  return (at >= MIN_ADDRESS_LENGTH ? cut.slice(0, at) : address.slice(0, max)).replace(/-+$/, "");
+  return trimEnd(at >= MIN_ADDRESS_LENGTH ? cut.slice(0, at) : address.slice(0, max));
 }
 
 /**
