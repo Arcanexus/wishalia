@@ -32,6 +32,11 @@ export interface JobDeps {
   /** The bucket and the image download: without them, the worker completes the text only. */
   storage?: Storage | null;
   fetchImage?: (url: string) => Promise<Download>;
+  /**
+   * The warm-up of the image cache (docs/images.md), once the page's images are kept: the keys of
+   * the proposals, and the one the item now shows (null: the owner's own stays shown).
+   */
+  warmImages?: ((keys: readonly string[], shown: string | null) => void) | undefined;
   now?: () => Date;
 }
 
@@ -132,6 +137,7 @@ export async function enrichNext({
   fetchPage,
   storage,
   fetchImage,
+  warmImages,
   now = () => new Date(),
 }: JobDeps): Promise<Outcome> {
   const job = await claim(db, now());
@@ -197,6 +203,7 @@ export async function enrichNext({
 
   const images = await storePageImages(job.id, page, storage, fetchImage);
   const stale: string[] = [];
+  let shownKey: string | null = null;
   let imageChanged: boolean;
   try {
     imageChanged = await db.transaction(async (tx) => {
@@ -229,6 +236,7 @@ export async function enrichNext({
         if (showsPageImage) {
           imageId = inserted[0]?.id ?? null;
           imageCrop = null;
+          shownKey = images[0]?.key ?? null;
         }
         // Shown no more (the item points to the new one first): the older proposals can go
         await tx.update(schema.wishes).set({ imageId, imageCrop }).where(eq(schema.wishes.id, job.id));
@@ -267,6 +275,9 @@ export async function enrichNext({
     throw error;
   }
   await removeFiles(storage, stale);
+  // The images kept (not those of an item removed meanwhile): the cache makes their thumbnails now
+  const kept = images.map((image) => image.key).filter((key) => !stale.includes(key));
+  if (kept.length > 0) warmImages?.(kept, shownKey);
   return words.changed || images.length > 0 || imageChanged ? "done" : "unchanged";
 }
 

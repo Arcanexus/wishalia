@@ -1,0 +1,220 @@
+{{- if and .Values.images.enabled .Values.images.cache.enabled }}
+{{- $cache := .Values.images.cache }}
+{{- $name := include "wishalia.imageCache.fullname" . }}
+# The cache of the thumbnails (docs/images.md#the-thumbnail-cache): nginx in front of imgproxy.
+# The paths are signed and content-addressed (a new image is a new path), so a thumbnail made once
+# is kept as long as there is room: nobody waits again for imgproxy to read the whole file in the
+# bucket and make its size. It only passes on GET to imgproxy, which still checks every signature.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ $name }}
+  labels:
+    {{- include "wishalia.labels" . | nindent 4 }}
+    app.kubernetes.io/component: image-cache
+data:
+  nginx.conf: |
+    worker_processes auto;
+    pid /tmp/nginx.pid;
+    error_log /dev/stderr warn;
+    events {
+      worker_connections 1024;
+    }
+    http {
+      access_log off;
+      server_tokens off;
+      client_body_temp_path /tmp/client;
+      proxy_temp_path /tmp/proxy;
+      fastcgi_temp_path /tmp/fastcgi;
+      uwsgi_temp_path /tmp/uwsgi;
+      scgi_temp_path /tmp/scgi;
+      # Kept a year unless room runs out (the least used go first)
+      proxy_cache_path /var/cache/images levels=1:2 keys_zone=thumbnails:16m
+        max_size={{ $cache.maxSize }} inactive=365d use_temp_path=off;
+      upstream imgproxy {
+        server {{ printf "%s-imgproxy:%v" (include "wishalia.fullname" .) .Values.images.imgproxy.port }};
+        keepalive 16;
+      }
+      server {
+        listen {{ $cache.port }};
+        location = /healthz {
+          return 200 "ok\n";
+        }
+        location / {
+          limit_except GET {
+            deny all;
+          }
+          proxy_pass http://imgproxy;
+          proxy_http_version 1.1;
+          proxy_set_header Connection "";
+          proxy_set_header Accept "image/webp";
+          proxy_pass_request_body off;
+          proxy_cache thumbnails;
+          proxy_cache_key $request_uri;
+          # Only whole images: an error, a refusal or a cut answer is never kept
+          proxy_cache_valid 200 365d;
+          proxy_ignore_headers Cache-Control Expires Set-Cookie Vary;
+          # Many people opening the same list at once: imgproxy makes each size once
+          proxy_cache_lock on;
+          proxy_cache_lock_timeout {{ add .Values.images.imgproxy.timeout 5 }}s;
+          proxy_cache_lock_age {{ add .Values.images.imgproxy.timeout 5 }}s;
+          proxy_cache_use_stale error timeout updating;
+          proxy_connect_timeout 5s;
+          proxy_read_timeout {{ add .Values.images.imgproxy.timeout 5 }}s;
+          add_header X-Cache $upstream_cache_status always;
+        }
+      }
+    }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $name }}
+  labels:
+    {{- include "wishalia.labels" . | nindent 4 }}
+    app.kubernetes.io/component: image-cache
+spec:
+  replicas: 1
+  {{- if $cache.persistence.enabled }}
+  # One volume: the old pod lets it go before the new one takes it
+  strategy:
+    type: Recreate
+  {{- end }}
+  selector:
+    matchLabels:
+      {{- include "wishalia.selectorLabels" (dict "root" . "component" "image-cache") | nindent 6 }}
+  template:
+    metadata:
+      annotations:
+        checksum/config: {{ printf "%v-%v-%v" $cache.maxSize .Values.images.imgproxy.timeout $cache.port | sha256sum }}
+      labels:
+        {{- include "wishalia.labels" . | nindent 8 }}
+        {{- include "wishalia.selectorLabels" (dict "root" . "component" "image-cache") | nindent 8 }}
+        {{- with .Values.podLabels }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+    spec:
+      serviceAccountName: {{ include "wishalia.serviceAccountName" . }}
+      automountServiceAccountToken: false
+      securityContext:
+        {{- toYaml .Values.podSecurityContext | nindent 8 }}
+      {{- if and $cache.persistence.enabled .Values.volumePermissions.enabled }}
+      initContainers:
+        # volumePermissions: the cache volume belongs to the user of the pod
+        {{- include "wishalia.volumePermissions" (dict "root" . "volume" "cache" "path" "/var/cache/images" "user" .Values.podSecurityContext.runAsUser "group" (default .Values.podSecurityContext.runAsUser .Values.podSecurityContext.runAsGroup)) | nindent 8 }}
+      {{- end }}
+      containers:
+        - name: nginx
+          image: {{ printf "%s:%s" $cache.image.repository $cache.image.tag | quote }}
+          imagePullPolicy: {{ $cache.image.pullPolicy }}
+          # Its own settings only: none of the image's start-up scripts
+          command: ["nginx", "-c", "/etc/nginx/cache/nginx.conf", "-g", "daemon off;"]
+          securityContext:
+            {{- toYaml .Values.securityContext | nindent 12 }}
+          ports:
+            - name: http
+              containerPort: {{ $cache.port }}
+          readinessProbe:
+            httpGet: { path: /healthz, port: http }
+            periodSeconds: 10
+          livenessProbe:
+            httpGet: { path: /healthz, port: http }
+            periodSeconds: 20
+          resources:
+            {{- toYaml $cache.resources | nindent 12 }}
+          volumeMounts:
+            - name: config
+              mountPath: /etc/nginx/cache
+              readOnly: true
+            - name: tmp
+              mountPath: /tmp
+            - name: cache
+              mountPath: /var/cache/images
+      volumes:
+        - name: config
+          configMap:
+            name: {{ $name }}
+        - name: tmp
+          emptyDir:
+            sizeLimit: 64Mi
+        - name: cache
+          {{- if $cache.persistence.enabled }}
+          persistentVolumeClaim:
+            claimName: {{ $cache.persistence.existingClaim | default $name }}
+          {{- else }}
+          emptyDir:
+            sizeLimit: {{ $cache.persistence.size }}
+          {{- end }}
+      {{- with .Values.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.affinity }}
+      affinity:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $name }}
+  labels:
+    {{- include "wishalia.labels" . | nindent 4 }}
+    app.kubernetes.io/component: image-cache
+spec:
+  type: ClusterIP
+  selector:
+    {{- include "wishalia.selectorLabels" (dict "root" . "component" "image-cache") | nindent 4 }}
+  ports:
+    - name: http
+      port: {{ $cache.port }}
+      targetPort: http
+{{- if and $cache.persistence.enabled (not $cache.persistence.existingClaim) }}
+---
+# The thumbnails kept across restarts. Only copies: losing it costs a slower first view, no photo
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: {{ $name }}
+  labels:
+    {{- include "wishalia.labels" . | nindent 4 }}
+    app.kubernetes.io/component: image-cache
+spec:
+  accessModes:
+    {{- toYaml $cache.persistence.accessModes | nindent 4 }}
+  {{- with $cache.persistence.storageClass }}
+  storageClassName: {{ if eq . "-" }}""{{ else }}{{ . }}{{ end }}
+  {{- end }}
+  resources:
+    requests:
+      storage: {{ $cache.persistence.size }}
+{{- end }}
+{{- if .Values.networkPolicy.enabled }}
+---
+# The two frontends ask the cache for thumbnails; the API and the worker warm it up
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ $name }}
+  labels:
+    {{- include "wishalia.labels" . | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      {{- include "wishalia.selectorLabels" (dict "root" . "component" "image-cache") | nindent 6 }}
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        {{- range list "web-app" "web-public" "api" "worker" }}
+        - podSelector:
+            matchLabels:
+              {{- include "wishalia.selectorLabels" (dict "root" $ "component" .) | nindent 14 }}
+        {{- end }}
+      ports:
+        - port: http
+{{- end }}
+{{- end }}

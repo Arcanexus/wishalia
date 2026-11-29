@@ -112,7 +112,7 @@ only (the owner's title and price stay).
 ## How the images are served
 
 ```
-browser ──/img/<signature>/<options>/<source>.webp──▶ web-app / web-public ──▶ imgproxy ──▶ volume or bucket
+browser ──/img/<signature>/<options>/<source>.webp──▶ web-app / web-public ──▶ cache ──▶ imgproxy ──▶ volume or bucket
 ```
 
 - The API never gives a browser the place of a file. It gives **signed paths** (HMAC-SHA256 with
@@ -128,6 +128,39 @@ browser ──/img/<signature>/<options>/<source>.webp──▶ web-app / web-pu
   `s3://<bucket>/`), never a URL, at most 10 MB and 50 megapixels, turns photos the
   right way, and drops their metadata (EXIF, where a photo was taken) from what it sends.
 - The images are WebP, which every browser of the last years reads.
+- The frontends wait 30 s at most for the cache or imgproxy to start answering, then pass the image
+  on as it comes, however long that takes: a slow connection never gets half an image. imgproxy
+  itself gives a file 20 s to come from the volume or the bucket, and a thumbnail 30 s in all
+  (`images.imgproxy.downloadTimeout`, `timeout`): its own 5 and 10 s cut photos of a few MB on a
+  slow disk.
+
+### The thumbnail cache
+
+Making a thumbnail means reading the whole photo (often several MB) from the volume or the bucket,
+then resizing it. Without a cache, imgproxy does it again for every size, on every new device or
+browser. On a slow disk (Garage on NFS, a Raspberry Pi's card) lists then fill in slowly, and a
+size that takes too long fails.
+
+So the chart puts a cache in front of imgproxy (`images.cache.enabled`, on by default): nginx
+(unprivileged, read-only root), inside the cluster only, that keeps each thumbnail it passed on.
+
+- A path names a file that never changes and a size, signed: what the cache keeps is never stale,
+  and it keeps it a year, or until room runs out (`images.cache.maxSize`, 1 GB, the least used
+  first). A thumbnail is 10 to 80 kB.
+- Only whole answers are kept: an error, a refusal of imgproxy or a cut answer is asked again next
+  time. Several people opening the same list at once make each size once (`proxy_cache_lock`).
+- The cache only passes `GET` on, and imgproxy still checks every signature. A NetworkPolicy lets
+  in the two frontends, and the API and the worker; imgproxy then only lets in the cache.
+- **Warm-up**: as soon as an image is kept (sent, fetched from an address, a list's own) or framed
+  again, the API asks the cache for its three sizes, in the background (`IMAGE_CACHE_URL`). The
+  worker does the same for the page's images: the size the owner chooses from for each one, every
+  size for the one shown. One at a time, so that a burst of images never takes all of imgproxy.
+  Nobody opening the list waits for them.
+- Where it keeps them: by default the node's disk (an `emptyDir`), made again when the pod moves.
+  `images.cache.persistence.enabled` keeps them on a volume, better a local one (k3s:
+  `local-path`): they are only copies, losing them costs a slower first view.
+
+`curl -sI` on a thumbnail from inside the cluster shows `X-Cache: HIT` once the cache has it.
 
 The images say nothing about who gave what: the guests get the same signed paths as the owner, and
 no image is ever a contribution data.
@@ -173,6 +206,32 @@ maintained, with no new images or security fixes.
 - Inside the cluster only: a NetworkPolicy lets in the API and the worker (which write) and imgproxy
   (which reads), on the S3 port. Its administration API has no token, so it only answers the
   probes (`/health`).
+
+#### Garage on a network disk
+
+Garage keeps two things: the files' blocks (`data_dir`) and its metadata, a SQLite database of
+which blocks make which file (`metadata_dir`). Garage's documentation wants the metadata on a fast
+disk, and Garage always runs SQLite in WAL mode, which SQLite's own documentation says does not
+work over a network file system. On NFS every write waits for the server, and Garage stalls whole
+while it writes (uploads time out, reading stops). Put the metadata on a local, fast volume, the
+files staying where they are:
+
+```yaml
+images:
+  garage:
+    metadata:
+      persistence:
+        enabled: true
+        storageClass: local-path # k3s; any class of a disk of the node
+        size: 1Gi
+```
+
+- An existing Garage moves at its next start, once: while the new volume is empty, an init
+  container copies the metadata folder of the data volume there (Garage being stopped), then
+  Garage uses the new one. The old folder stays in the data volume, untouched: to go back, turn the
+  option off (what was sent meanwhile is then lost). Take a snapshot of the data volume before.
+- A local volume ties Garage to its node: the pod starts again only there. The metadata is small
+  (a few MB for thousands of images); back it up with the data volume.
 
 #### Its console: Garage UI
 

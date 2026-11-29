@@ -15,11 +15,18 @@ let off: TestApp;
 let owner: string;
 let other: string;
 
+/** The thumbnails the API had the cache make (docs/images.md). */
+const warmed: string[] = [];
+
 beforeAll(async () => {
   t = await createTestApp(
     { OWNER_EMAILS: `${OWNER_EMAIL},${OTHER_EMAIL}`, API_ORIGIN: `https://${API_HOST}` },
     undefined,
-    { storage, imgproxy: { key: hex, salt: hex, source: "s3://wishalia/" } },
+    {
+      storage,
+      imgproxy: { key: hex, salt: hex, source: "s3://wishalia/" },
+      warmer: { warm: async (paths: readonly string[]) => void warmed.push(...paths) },
+    },
   );
   owner = await signIn(t, OWNER_EMAIL);
   other = await signIn(t, OTHER_EMAIL);
@@ -143,6 +150,7 @@ describe("the image of a list", () => {
     expect(sent.status).toBe(200);
     expect(sent.body.image.small).toMatch(/^\/img\/[\w-]{43}\/rs:fill:192:192:0\/[\w-]+\.webp$/);
     expect(sent.body.image.medium).toContain("rs:fill:480:480:0");
+    expect(warmed).toEqual([sent.body.image.small, sent.body.image.medium, sent.body.image.large]);
     // The icon stays chosen, for when the image goes
     expect(sent.body.icon).toBe("tree");
     const key = await keyOf(listId);

@@ -35,3 +35,4 @@ export {
   type FetchOptions,
   type Page,
 } from "./fetch.js";
+export { imageWarmer, type ImageWarmer, type WarmerOptions } from "./warm.js";

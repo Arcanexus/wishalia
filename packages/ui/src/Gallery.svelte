@@ -51,6 +51,15 @@
 
   const go = (to: number) => (index = step(to, 0, count));
 
+  // The images on either side are fetched while this one is looked at: the next arrow shows its
+  // image at once, even on a slow server
+  $effect(() => {
+    if (!opened || count < 2) return;
+    for (const near of new Set([step(index + 1, 0, count), step(index - 1, 0, count)])) {
+      if (near !== index) new Image().src = sources[near] ?? "";
+    }
+  });
+
   function onkeydown(event: KeyboardEvent) {
     const target = keyTarget(event.key, index, count);
     if (target === null) return;

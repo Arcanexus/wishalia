@@ -8,6 +8,16 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- A cache of the thumbnails in front of imgproxy (`images.cache`, on by default): nginx
+  (unprivileged), inside the cluster only, keeping each size of each image once made, a year or
+  until `maxSize`; whole answers only, and people opening the same list at once make each size
+  once. The API and the worker have it make the sizes of each image as soon as it is kept or framed
+  (`IMAGE_CACHE_URL`), one at a time: nobody waits for them on the list.
+- Garage's metadata on a volume of its own (`images.garage.metadata.persistence`), for clusters
+  whose disks are on the network (NFS): SQLite there stalls the whole of Garage. An existing Garage
+  copies its metadata there at its next start, once, and keeps the old folder.
+- The image viewer fetches the images on either side of the one shown.
+
 - An item's image, three ways: a file of the device, an image pasted from the clipboard (Ctrl+V on
   the page, a clipboard button, or dragged onto it), or the address of an image, which the API
   fetches through the worker's SSRF guard (now shared in `@wishalia/storage`), 20 a minute per
@@ -56,6 +66,11 @@ All notable changes to this project are documented here. The format follows
   `volume` on each image of `GET /manage/items/:id/images`.
 
 ### Fixed
+
+- Images cut halfway on a slow server: the frontends cut the answer after 15 s even while it was
+  being sent; the limit is now for imgproxy to start answering (30 s), never for the image to come.
+  imgproxy waits 20 s for a file and 30 s for a thumbnail (`images.imgproxy.downloadTimeout`,
+  `timeout`), instead of its own 5 and 10 s that dropped photos of a few MB on NFS.
 
 - A series' volumes no longer cut their names letter by letter: each volume is named « Tome 33 » from
   the number in its title (its whole title on hover), and the shop shows by its name alone

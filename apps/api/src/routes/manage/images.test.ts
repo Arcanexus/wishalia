@@ -15,6 +15,14 @@ let off: TestApp;
 let owner: string;
 let other: string;
 
+/** The thumbnails the API had the cache make (docs/images.md), in order. */
+const warmed: string[] = [];
+const warmer = {
+  warm: async (paths: readonly string[]) => {
+    warmed.push(...paths);
+  },
+};
+
 /** The addresses asked for, as the API passed them to the fetcher. */
 const fetched: string[] = [];
 
@@ -47,6 +55,7 @@ beforeAll(async () => {
     storage,
     imgproxy: { key: hex, salt: hex, source: "s3://wishalia/" },
     fetchImage: fakeFetchImage,
+    warmer,
   });
   owner = await signIn(t, OWNER_EMAIL);
   other = await signIn(t, OTHER_EMAIL);
@@ -133,9 +142,12 @@ describe("the images of an item", () => {
   it("keeps an image the owner sends, read from its bytes, and gives signed thumbnails", async () => {
     const itemId = await newItem();
     // The browser may say anything: the bytes decide
+    warmed.length = 0;
     const sent = await upload(itemId, png(800, 600), "application/octet-stream");
     expect(sent.status).toBe(200);
     expect(sent.body.image.small).toMatch(/^\/img\/[\w-]{43}\/rs:fill:192:192:0\/[\w-]+\.webp$/);
+    // Its three sizes are made at once, before anyone opens the list
+    expect(warmed).toEqual([sent.body.image.small, sent.body.image.medium, sent.body.image.large]);
     expect(sent.body.imageCrop).toBeNull();
     const [stored] = await t.db.select().from(schema.wishImages).where(eq(schema.wishImages.wishId, itemId));
     expect(stored).toMatchObject({ source: "upload", contentType: "image/png", width: 800, height: 600 });
@@ -277,6 +289,12 @@ describe("the images of an item", () => {
     expect(framed.body.imageCrop).toEqual({ x: 0.5, y: 0, width: 0.5, height: 0.5 });
     expect(framed.body.image.small).toContain("/c:0.5:0.5:nowe:0.5:0/");
     expect(framed.body.image.large).not.toContain("/c:");
+    // The new frame's sizes are made at once too
+    expect(warmed.slice(-3)).toEqual([
+      framed.body.image.small,
+      framed.body.image.medium,
+      framed.body.image.large,
+    ]);
 
     // Nothing new: no history entry
     const before = (await as(owner, "GET", `/manage/items/${itemId}/history`)).body.length;
