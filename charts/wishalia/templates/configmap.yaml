@@ -12,6 +12,11 @@ data:
   # Where « Aide » leads, at the foot of the pages (the project's user guide otherwise)
   HELP_URL: {{ . | quote }}
   {{- end }}
+  {{- with .Values.config.clientAddress.header }}
+  # The visitor's address for the frontends, as the ingress gives it (adapter-node)
+  ADDRESS_HEADER: {{ . | quote }}
+  XFF_DEPTH: {{ $.Values.config.clientAddress.xffDepth | quote }}
+  {{- end }}
   # The frontends call the API inside the cluster, server side
   API_URL: {{ include "wishalia.apiUrl" . | quote }}
   PUBLIC_ORIGIN: {{ printf "https://%s" .Values.hosts.public | quote }}

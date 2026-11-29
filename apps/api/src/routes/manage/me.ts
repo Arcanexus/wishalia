@@ -21,7 +21,7 @@ export const mePatch = z
 
 type UserRow = typeof schema.users.$inferSelect;
 
-const me = (row: UserRow, imagesOn: boolean) => ({
+const me = (row: UserRow, imagesOn: boolean, publicOrigin: string) => ({
   id: row.id,
   displayName: row.displayName,
   email: row.email,
@@ -30,9 +30,15 @@ const me = (row: UserRow, imagesOn: boolean) => ({
   locale: parseLocale(row.locale) ?? "auto",
   /** What this server offers: images need the S3 bucket and imgproxy (docs/images.md). */
   features: { images: imagesOn },
+  /** The guests' host, before a readable address (docs/addresses.md): « https://wish.example.com ». */
+  publicOrigin,
 });
 
-export const meRoutes: FastifyPluginAsync<ManageDeps> = async (app, { db, images }) => {
+export const meRoutes: FastifyPluginAsync<ManageDeps & { publicOrigin: string }> = async (
+  app,
+  { db, images, publicOrigin },
+) => {
+  const origin = new URL(publicOrigin).origin;
   /** The signed-in person and their display settings: what the app shows in its header. */
   app.get("/me", async (request) => {
     return me(
@@ -43,6 +49,7 @@ export const meRoutes: FastifyPluginAsync<ManageDeps> = async (app, { db, images
           .where(eq(schema.users.id, userId(request))),
       ),
       images !== null,
+      origin,
     );
   });
 
@@ -54,6 +61,6 @@ export const meRoutes: FastifyPluginAsync<ManageDeps> = async (app, { db, images
       .set(locale === undefined ? patch : { ...patch, locale: locale === "auto" ? null : locale })
       .where(eq(schema.users.id, userId(request)))
       .returning();
-    return me(first(rows), images !== null);
+    return me(first(rows), images !== null, origin);
   });
 };

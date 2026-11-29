@@ -9,6 +9,9 @@
   import { useI18n } from "@wishalia/ui/i18n.ts";
 
   import { autosave, type SaveState } from "./autosave.ts";
+  import { suggestAddress } from "@wishalia/domain";
+
+  import AddressEditor from "./AddressEditor.svelte";
   import ConfirmDelete from "./ConfirmDelete.svelte";
   import IconButton from "./IconButton.svelte";
   import ListPictureSetting from "./ListPictureSetting.svelte";
@@ -31,6 +34,14 @@
       reveal?: { error?: string; lifted?: boolean };
       archive?: { error?: string };
       remove?: { error?: string; itemId?: string; title?: string };
+      address?: {
+        id?: string;
+        error?: string;
+        typed?: string;
+        suggestions?: string[];
+        saved?: string;
+        removed?: boolean;
+      };
     } | null;
     open?: boolean;
   } = $props();
@@ -45,7 +56,7 @@
     Boolean(form?.settings?.error || form?.reveal?.error || form?.archive?.error || listRemovalFailed),
   );
   $effect(() => {
-    if (failed) open = true;
+    if (failed || addressFailure) open = true;
   });
   const theme = $derived(list.theme ?? "none");
   // The name as it starts: a reload after a save never overwrites what is being typed
@@ -55,6 +66,19 @@
   let settingsForm = $state<HTMLFormElement>();
   // The guide, for the « ? » next to a setting
   const help = $derived(String(page.data.help ?? ""));
+  // The easy-to-type address of the public list (docs/addresses.md)
+  const me = $derived(page.data.me as { displayName: string; publicOrigin?: string } | undefined);
+  const addressForm = $derived(form?.address ?? null);
+  const addressFailure = $derived(
+    addressForm?.error
+      ? {
+          error: addressForm.error,
+          typed: addressForm.typed ?? "",
+          suggestions: addressForm.suggestions ?? [],
+        }
+      : null,
+  );
+  const ra = $derived(appMessages(i18n.locale).readableAddress);
 </script>
 
 {#if open}
@@ -165,6 +189,24 @@
 
       <SaveStatus state={saveState} error={error ? message(error) : null} />
     </form>
+
+    {#if list.visibility === "public" && list.openUrl}
+      <section class="part" aria-labelledby="liste-adresse-lisible">
+        <h3 id="liste-adresse-lisible">{ra.title}</h3>
+        {#key `${list.openAddress}`}
+          <AddressEditor
+            uid="liste-{list.id}"
+            current={list.openAddress}
+            currentUrl={list.openAddressUrl}
+            suggestion={suggestAddress(list.name, me?.displayName ?? "") ?? ""}
+            origin={me?.publicOrigin ?? ""}
+            failure={addressFailure}
+            saved={Boolean(addressForm?.saved)}
+            removed={Boolean(addressForm?.removed)}
+          />
+        {/key}
+      </section>
+    {/if}
 
     <ListPictureSetting {list} />
 

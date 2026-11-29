@@ -1,6 +1,8 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { fakeApi, fakeEvent, json, outcome } from "../test/event.ts";
+import { removeAddress, saveAddress } from "#lib/server/addresses.ts";
+
 import { actions, load } from "./(app)/partage/+page.server.ts";
 
 const LIST = "4f1f3f2e-1c2d-4e5f-8a9b-0c1d2e3f4a5b";
@@ -29,6 +31,9 @@ describe("the share page", () => {
       links: [{ id: LINK }],
       targets,
       preset: `list:${LIST}`,
+      // The easy-to-type address each one suggests: its name and the owner's first name
+      suggestions: { [`list:${LIST}`]: "mes-envies-lea", [`event:${EVENT}`]: "noel-lea" },
+      publicOrigin: "https://wishalia.test",
     });
     const fromEvent = await run(
       load,
@@ -55,6 +60,8 @@ describe("the share page", () => {
         id: LINK,
         audience: "Mamie",
         url: "https://wishalia.test/s/t",
+        readable: null,
+        addressError: null,
         // The QR code of the address, drawn on the server (#lib/server/qr.ts)
         qr: { size: 29, path: expect.stringMatching(/^M2 2h1v1h-1z/) },
       },
@@ -129,6 +136,117 @@ describe("the share page", () => {
     expect((await run(actions.revoke, fakeEvent({ form: { id: EVENT } }).event)).value).toMatchObject({
       status: 404,
       data: { revoke: { error: "not_found" } },
+    });
+  });
+});
+
+describe("easy-to-type addresses (docs/addresses.md)", () => {
+  it("gives the new link the address asked for, and its QR code", async () => {
+    const api = fakeApi({
+      "POST /manage/share-links": () =>
+        json({ id: LINK, audience: "Mamie", token: "t", url: "https://wishalia.test/s/t" }, 201),
+      [`PUT /manage/share-links/${LINK}/address`]: () => json({ id: LINK, address: "noel-lea" }),
+    });
+    const { event } = fakeEvent({
+      form: { target: `list:${LIST}`, audience: "Mamie", expires: "", address: "Noël Léa" },
+    });
+    const { value } = await run(actions.create, event);
+    expect(value).toMatchObject({
+      created: {
+        url: "https://wishalia.test/s/t",
+        readable: { address: "noel-lea", url: "https://wishalia.test/noel-lea" },
+        addressError: null,
+      },
+    });
+    expect(api.calls[1]?.body).toEqual({ address: "Noël Léa" });
+  });
+
+  it("keeps the new link when its address is taken, and says why", async () => {
+    fakeApi({
+      "POST /manage/share-links": () =>
+        json({ id: LINK, audience: "Mamie", token: "t", url: "https://wishalia.test/s/t" }, 201),
+      [`PUT /manage/share-links/${LINK}/address`]: () =>
+        json({ error: "address_taken", address: "noel-lea", suggestions: ["noel-lea-2", "NOPE"] }, 409),
+    });
+    const { event } = fakeEvent({
+      form: { target: `list:${LIST}`, audience: "Mamie", expires: "", address: "noel-lea" },
+    });
+    expect((await run(actions.create, event)).value).toMatchObject({
+      created: {
+        readable: null,
+        addressError: { error: "address_taken", typed: "noel-lea", suggestions: ["noel-lea-2"] },
+      },
+    });
+  });
+
+  it("changes a link's address, checked here before the API", async () => {
+    const api = fakeApi({
+      [`PUT /manage/share-links/${LINK}/address`]: () => json({ id: LINK, address: "pour-mamie" }),
+    });
+    expect(
+      (await run(actions.address, fakeEvent({ form: { id: LINK, address: "Pour Mamie" } }).event)).value,
+    ).toEqual({
+      address: { id: LINK, saved: "pour-mamie" },
+    });
+    const short = await run(actions.address, fakeEvent({ form: { id: LINK, address: "Léa" } }).event);
+    expect(short.value).toMatchObject({
+      status: 400,
+      data: { address: { id: LINK, error: "too_short", typed: "Léa", suggestions: [] } },
+    });
+    expect(
+      (await run(actions.address, fakeEvent({ form: { id: "nope", address: "pour-mamie" } }).event)).value,
+    ).toMatchObject({ status: 400, data: { address: { error: "not_found" } } });
+    expect(api.calls).toHaveLength(1);
+  });
+
+  it("says why the API refused, and removes an address", async () => {
+    fakeApi({
+      [`PUT /manage/share-links/${LINK}/address`]: () =>
+        json({ error: "address_invalid", reason: "reserved", address: "aide" }, 400),
+      [`DELETE /manage/share-links/${LINK}/address`]: () => json({ id: LINK, address: null }),
+    });
+    expect(
+      (await run(actions.address, fakeEvent({ form: { id: LINK, address: "salut-toi" } }).event)).value,
+    ).toMatchObject({ status: 400, data: { address: { error: "reserved" } } });
+    expect((await run(actions.removeAddress, fakeEvent({ form: { id: LINK } }).event)).value).toEqual({
+      address: { id: LINK, removed: true },
+    });
+  });
+
+  it("tells a refused removal, and sends a lost session to sign in", async () => {
+    fakeApi({
+      [`DELETE /manage/share-links/${LINK}/address`]: () => json({ error: "not_found" }, 404),
+      [`PUT /manage/share-links/${LINK}/address`]: () => json({ error: "unauthenticated" }, 401),
+    });
+    expect((await run(actions.removeAddress, fakeEvent({ form: { id: LINK } }).event)).value).toMatchObject({
+      status: 404,
+      data: { address: { error: "not_found" } },
+    });
+    expect((await run(actions.removeAddress, fakeEvent({ form: { id: "x" } }).event)).value).toMatchObject({
+      status: 400,
+    });
+    expect(
+      (
+        await run(
+          actions.address,
+          fakeEvent({ url: "https://app.test/partage", form: { id: LINK, address: "pour-mamie" } }).event,
+        )
+      ).thrown,
+    ).toMatchObject({ status: 303, location: "/connexion?retour=%2Fpartage" });
+  });
+
+  it("gives a public list's open link its address", async () => {
+    fakeApi({
+      [`PUT /manage/lists/${LIST}/address`]: () => json({ id: LIST, openAddress: "livres-lea" }),
+      [`DELETE /manage/lists/${LIST}/address`]: () => json({ id: LIST, openAddress: null }),
+    });
+    const { event } = fakeEvent({ form: { address: "Livres Léa" } });
+    expect((await run(() => saveAddress(event as never, "lists", LIST), null)).value).toEqual({
+      address: { id: LIST, saved: "livres-lea" },
+    });
+    const removal = fakeEvent({ form: {} }).event;
+    expect((await run(() => removeAddress(removal as never, "lists", LIST), null)).value).toEqual({
+      address: { id: LIST, removed: true },
     });
   });
 });

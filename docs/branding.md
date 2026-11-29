@@ -53,7 +53,8 @@ apart squares undo it. Three small rings (« ⋯ ») open a card's menu of the l
 question mark the help, a magnifier the search, bars of a barcode the camera scan, a square of
 squares the QR code, a paper plane « Envoyer… », two stacked squares several copies (« × 4 »), a
 calendar an occasion, lines of falling length with an arrow the sort by price, a clipboard pastes
-what was copied, two links of a chain mark a web address, an arrow into a tray fetches it. An icon alone always
+what was copied, two links of a chain mark a web address or a link's easy-to-type address
+([Easy-to-type addresses](addresses.md)), an arrow into a tray fetches it. An icon alone always
 carries its words as its accessible name and in a tip shown on hover and keyboard focus, which
 Escape hides (WCAG 1.4.13). A state is shown by an icon and a colour, never by colour alone.
 

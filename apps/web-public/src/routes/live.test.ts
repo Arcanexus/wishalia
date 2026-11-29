@@ -47,7 +47,7 @@ describe("the guests' live answer", () => {
 
   it("answers the same 404 for a malformed or unknown link, and 503 when the API is down", async () => {
     const calls = api(() => json({ error: "link_not_found" }, 404));
-    expect(await ask("court")).toMatchObject({ status: 404, body: { error: "link_not_found" } });
+    expect(await ask("..%2Fx")).toMatchObject({ status: 404, body: { error: "link_not_found" } });
     expect(calls).toHaveLength(0);
     expect((await ask()).status).toBe(404);
     api(() => json({ error: "internal" }, 500));

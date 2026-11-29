@@ -136,18 +136,36 @@ the delay), `canReveal` and `secretLifted`. Lifting the secret is final.
 
 ## Share links
 
-| Route                                 | Body                                                                         | Answer                                                                                 |
-| ------------------------------------- | ---------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
-| `GET /manage/share-links`             |                                                                              | The links, newest first, with `active`. Never their token.                             |
-| `POST /manage/share-links`            | `scope` (`list` or `event`), `listId` or `eventId`, `audience`, `expiresAt`? | `201`, the link with its `token` and `url`, given once. A past `expiresAt` is a `400`. |
-| `POST /manage/share-links/:id/revoke` |                                                                              | The link, revoked for good. Revoking twice changes nothing.                            |
-| `POST /manage/device-marker`          |                                                                              | `204`. For the "copy the link" button.                                                 |
+| Route                                    | Body                                                                         | Answer                                                                                 |
+| ---------------------------------------- | ---------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
+| `GET /manage/share-links`                |                                                                              | The links, newest first, with `active`. Never their token.                             |
+| `POST /manage/share-links`               | `scope` (`list` or `event`), `listId` or `eventId`, `audience`, `expiresAt`? | `201`, the link with its `token` and `url`, given once. A past `expiresAt` is a `400`. |
+| `POST /manage/share-links/:id/revoke`    |                                                                              | The link, revoked for good. Revoking twice changes nothing.                            |
+| `PUT /manage/share-links/:id/address`    | `address`                                                                    | The link with its easy-to-type `address` and `addressUrl`. See below.                  |
+| `DELETE /manage/share-links/:id/address` |                                                                              | The link without one: its long address keeps working.                                  |
+| `POST /manage/device-marker`             |                                                                              | `204`. For the "copy the link" button.                                                 |
 
 A link is made for one guest or one group (`audience`, such as « Mamie »), for one list or one
 event. Creating a link, and `POST /manage/device-marker`, set the **device marker**: a cookie
 (`__Secure-wishalia.owner_device`, HttpOnly, 400 days, on `COOKIE_DOMAIN`) holding the owner's id
 signed with `AUTH_SECRET`. The public view recognises the owner by it even without a session, and
 then shows no contribution. What the guests get is in [Public view API](public-api.md).
+
+### Easy-to-type addresses
+
+A link, and a public list's open link (`PUT`/`DELETE /manage/lists/:id/address`, also in the REST
+API v1), may have an **easy-to-type address**, « /noel-de-lea » on the public host
+([Easy-to-type addresses](addresses.md)). The `address` sent is normalised (lowercase, no accents,
+hyphens between words); the links carry `address` and `addressUrl`, the lists `openAddress` and
+`openAddressUrl`, null without one. `GET /manage/me` gives `publicOrigin`, the host written before it.
+
+- `400 address_invalid`, with `reason`: `too_short` (under 4 characters), `too_long` (over 40),
+  `invalid` or `reserved` (a word of the host's pages).
+- `409 address_taken`, with up to three free `suggestions`; `409 list_not_public` for a private list.
+- `404` for a link that is revoked, expired or someone else's; `429 rate_limited` past 20 tries a
+  minute.
+
+A former address leads to the new one for 30 days, and stays the owner's that long.
 
 ## Series
 

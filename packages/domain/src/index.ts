@@ -181,3 +181,19 @@ export {
 } from "./series.js";
 export { mergedOrder } from "./order.js";
 export { readScanned, spacedIsbn, validEan13, type Scanned } from "./barcode.js";
+export {
+  ADDRESS_HOLD_DAYS,
+  addressAlternatives,
+  addressProblem,
+  claimAddress,
+  isAddressHeld,
+  isWellFormedAddress,
+  MAX_ADDRESS_LENGTH,
+  MIN_ADDRESS_LENGTH,
+  normalizeAddress,
+  RESERVED_ADDRESSES,
+  suggestAddress,
+  type AddressClaim,
+  type AddressProblem,
+  type HeldAddress,
+} from "./addresses.js";

@@ -4,14 +4,23 @@ import { and, asc, count, eq, inArray, isNotNull, isNull, ne, sql } from "drizzl
 import type { FastifyPluginAsync } from "fastify";
 import { z } from "zod";
 
+import {
+  ADDRESS_CHANGES_PER_MINUTE,
+  addressInput,
+  addressUrl,
+  currentAddresses,
+  releaseAddress,
+  setAddress,
+} from "../../addresses.js";
 import { first, HttpError, notFound, parse, userId } from "../../http.js";
 import type { Tx } from "../../history.js";
 import { imagesOf, listPictureOf, removeInBackground } from "../../images.js";
 import { deleteItems } from "../../removal.js";
+import { createRateLimiter } from "../../rate-limit.js";
 import { hashToken, newToken } from "../../tokens.js";
 import type { ListDeps } from "./index.js";
 import { listImageRoutes } from "./list-images.js";
-import { ownerItem, ownerList } from "./serialize.js";
+import { type OpenLink, ownerItem, ownerList } from "./serialize.js";
 
 export const listInput = z.object({ name: z.string().trim().min(1).max(100) });
 export const listPatch = z
@@ -81,22 +90,41 @@ async function setVisibility(
     .where(openLinkOf(list.id));
   if (open) return;
   const token = newToken();
-  await tx.insert(schema.shareLinks).values({
-    ownerId: list.ownerId,
-    tokenHash: hashToken(token),
-    openToken: token,
-    scope: "list",
-    listId: list.id,
-    audience: OPEN_LINK_AUDIENCE,
-  });
+  const created = first(
+    await tx
+      .insert(schema.shareLinks)
+      .values({
+        ownerId: list.ownerId,
+        tokenHash: hashToken(token),
+        openToken: token,
+        scope: "list",
+        listId: list.id,
+        audience: OPEN_LINK_AUDIENCE,
+      })
+      .returning({ id: schema.shareLinks.id }),
+  );
+  // Public again: the readable address it had comes back with it (docs/addresses.md), since a
+  // private list's open link is revoked but keeps its address
+  const former = tx
+    .select({ id: schema.shareLinks.id })
+    .from(schema.shareLinks)
+    .where(and(eq(schema.shareLinks.listId, list.id), isNotNull(schema.shareLinks.openToken)));
+  await tx
+    .update(schema.shareAddresses)
+    .set({ shareLinkId: created.id })
+    .where(and(inArray(schema.shareAddresses.shareLinkId, former), isNull(schema.shareAddresses.releasedAt)));
 }
 
-/** List id → the address of its open link, for the public lists among them. */
+/** List id → its open link, for the public lists among them: its address, and its readable one. */
 export async function openUrlsOf(db: Database, publicOrigin: string, listIds: string[]) {
-  const urls = new Map<string, string>();
+  const urls = new Map<string, OpenLink>();
   if (listIds.length === 0) return urls;
   const rows = await db
-    .select({ listId: schema.shareLinks.listId, token: schema.shareLinks.openToken })
+    .select({
+      id: schema.shareLinks.id,
+      listId: schema.shareLinks.listId,
+      token: schema.shareLinks.openToken,
+    })
     .from(schema.shareLinks)
     .where(
       and(
@@ -105,9 +133,18 @@ export async function openUrlsOf(db: Database, publicOrigin: string, listIds: st
         isNull(schema.shareLinks.revokedAt),
       ),
     );
+  const addresses = await currentAddresses(
+    db,
+    rows.map((row) => row.id),
+  );
   for (const row of rows) {
-    if (row.listId && row.token)
-      urls.set(row.listId, new URL(`${SHARE_PATH}${row.token}`, publicOrigin).toString());
+    if (!row.listId || !row.token) continue;
+    const address = addresses.get(row.id) ?? null;
+    urls.set(row.listId, {
+      url: new URL(`${SHARE_PATH}${row.token}`, publicOrigin).toString(),
+      address,
+      addressUrl: address ? addressUrl(publicOrigin, address) : null,
+    });
   }
   return urls;
 }
@@ -117,6 +154,7 @@ export const listRoutes: FastifyPluginAsync<ListDeps> = async (app, { db, now, i
   const picture = (row: { icon: string | null; imageKey: string | null }) => listPictureOf(images, row);
 
   const openUrls = (listIds: string[]) => openUrlsOf(db, publicOrigin, listIds);
+  const addressLimiter = createRateLimiter(ADDRESS_CHANGES_PER_MINUTE);
 
   /**
    * The owner's lists, in their order, with the number of open items (the volumes of an open
@@ -213,7 +251,7 @@ export const listRoutes: FastifyPluginAsync<ListDeps> = async (app, { db, now, i
     });
     if (!list) throw notFound();
     if (replaced && images) await images.storage.delete(replaced).catch(() => undefined);
-    const urls = list.visibility === "public" ? await openUrls([list.id]) : new Map<string, string>();
+    const urls = list.visibility === "public" ? await openUrls([list.id]) : new Map<string, OpenLink>();
     return ownerList(list, 0, urls.get(list.id) ?? null, picture(list));
   });
 
@@ -267,7 +305,7 @@ export const listRoutes: FastifyPluginAsync<ListDeps> = async (app, { db, now, i
     const [list] = await db.select().from(schema.wishLists).where(mine);
     if (!list) throw notFound();
     if (list.revealMode !== "manual") throw new HttpError(409, "reveal_on_received");
-    const urls = list.visibility === "public" ? await openUrls([list.id]) : new Map<string, string>();
+    const urls = list.visibility === "public" ? await openUrls([list.id]) : new Map<string, OpenLink>();
     if (list.revealedAt) return ownerList(list, 0, urls.get(list.id) ?? null, picture(list));
     const row = first(await db.update(schema.wishLists).set({ revealedAt: now() }).where(mine).returning());
     return ownerList(row, 0, urls.get(row.id) ?? null, picture(row));
@@ -277,6 +315,49 @@ export const listRoutes: FastifyPluginAsync<ListDeps> = async (app, { db, now, i
    * The items of a list, open ones first in their order, then received and archived ones. The
    * volumes of a series come too, each with its parentId: the app shows them inside their series.
    */
+  /**
+   * The readable address of a public list's open link (docs/addresses.md): « /livres-de-lea » on
+   * the public host. Only while the list is public; it comes back with the list when it turns
+   * public again.
+   */
+  app.put("/lists/:listId/address", async (request) => {
+    const { listId } = parse(idParams, request.params);
+    const { address: typed } = parse(addressInput, request.body);
+    const ownerId = userId(request);
+    const at = now();
+    if (!addressLimiter.hit(ownerId, at).allowed) throw new HttpError(429, "rate_limited");
+    const list = await db.transaction(async (tx) => {
+      const [row] = await tx.select().from(schema.wishLists).where(ownedList(listId, ownerId));
+      if (!row) throw notFound();
+      const [open] = await tx
+        .select({ id: schema.shareLinks.id })
+        .from(schema.shareLinks)
+        .where(openLinkOf(listId));
+      if (row.visibility !== "public" || !open) throw new HttpError(409, "list_not_public");
+      await setAddress(tx, { id: open.id, ownerId }, typed, at);
+      return row;
+    });
+    const urls = await openUrls([list.id]);
+    return ownerList(list, 0, urls.get(list.id) ?? null, picture(list));
+  });
+
+  /** The open link keeps working by its long address only. */
+  app.delete("/lists/:listId/address", async (request) => {
+    const { listId } = parse(idParams, request.params);
+    const [list] = await db
+      .select()
+      .from(schema.wishLists)
+      .where(ownedList(listId, userId(request)));
+    if (!list) throw notFound();
+    const open = await db
+      .select({ id: schema.shareLinks.id })
+      .from(schema.shareLinks)
+      .where(and(eq(schema.shareLinks.listId, listId), isNotNull(schema.shareLinks.openToken)));
+    for (const row of open) await releaseAddress(db, row.id, now());
+    const urls = list.visibility === "public" ? await openUrls([list.id]) : new Map<string, OpenLink>();
+    return ownerList(list, 0, urls.get(list.id) ?? null, picture(list));
+  });
+
   app.get("/lists/:listId/items", async (request) => {
     const { listId } = parse(idParams, request.params);
     const [list] = await db
@@ -329,6 +410,22 @@ export const listRoutes: FastifyPluginAsync<ListDeps> = async (app, { db, now, i
         .update(schema.shareLinks)
         .set({ revokedAt: at })
         .where(and(eq(schema.shareLinks.listId, listId), isNull(schema.shareLinks.revokedAt)));
+      // Their readable addresses stop too, held for the owner a while (docs/addresses.md)
+      await tx
+        .update(schema.shareAddresses)
+        .set({ releasedAt: at })
+        .where(
+          and(
+            inArray(
+              schema.shareAddresses.shareLinkId,
+              tx
+                .select({ id: schema.shareLinks.id })
+                .from(schema.shareLinks)
+                .where(eq(schema.shareLinks.listId, listId)),
+            ),
+            isNull(schema.shareAddresses.releasedAt),
+          ),
+        );
       const items = await tx
         .select({ id: schema.wishes.id })
         .from(schema.wishes)

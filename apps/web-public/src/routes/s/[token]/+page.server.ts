@@ -1,8 +1,8 @@
-import { error, fail } from "@sveltejs/kit";
-import { parseAmount } from "@wishalia/domain";
+import { error, fail, redirect } from "@sveltejs/kit";
+import { isWellFormedAddress, parseAmount } from "@wishalia/domain";
 
 import { genericMeta } from "#lib/meta.ts";
-import { isWellFormedToken, loadGone, loadView, publicFetch } from "#lib/server/api.ts";
+import { isWellFormedKey, loadGone, loadView, publicFetch } from "#lib/server/api.ts";
 import {
   readGifts,
   readGuestName,
@@ -31,6 +31,9 @@ function myGifts(view: PublicView, kept: MyGift[]): MyGift[] {
 }
 
 export const load: PageServerLoad = async (event) => {
+  // A readable address is served at /<address> (src/hooks.ts), where its cookies live
+  const { token } = event.params;
+  if (isWellFormedAddress(token) && event.url.pathname.startsWith("/s/")) redirect(308, `/${token}`);
   // What the live page reloads while items are completed from their links (docs/live-updates.md)
   event.depends("wishalia:view");
   const view = await loadView(event, event.params.token);
@@ -83,7 +86,7 @@ export const actions: Actions = {
   /** « Je ne suis pas … » : what others give shows on this link, on this device. */
   unfold: async (event) => {
     const { token } = event.params;
-    if (!isWellFormedToken(token)) error(404, "link_not_found");
+    if (!isWellFormedKey(token)) error(404, "link_not_found");
     writeUnfolded(event.cookies, token, event.url.protocol === "https:");
     return { unfolded: true };
   },
@@ -95,7 +98,7 @@ export const actions: Actions = {
    */
   give: async (event) => {
     const { token } = event.params;
-    if (!isWellFormedToken(token)) error(404, "link_not_found");
+    if (!isWellFormedKey(token)) error(404, "link_not_found");
     const form = await event.request.formData();
     const itemIds = form.getAll("itemId").map(String);
     const seriesId = String(form.get("seriesId") ?? "");
@@ -200,7 +203,7 @@ export const actions: Actions = {
   /** Takes a gift back: by its withdraw key on this device, or by the person's account. */
   withdraw: async (event) => {
     const { token } = event.params;
-    if (!isWellFormedToken(token)) error(404, "link_not_found");
+    if (!isWellFormedKey(token)) error(404, "link_not_found");
     const id = String((await event.request.formData()).get("id") ?? "");
     if (!UUID.test(id)) return fail(400, { withdraw: { error: "invalid_request" } });
     const gifts = readGifts(event.cookies);

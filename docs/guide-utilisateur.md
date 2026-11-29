@@ -130,6 +130,13 @@ donne jamais accès à vos réglages.
 « Envoyer… » ouvre le menu de partage du téléphone (SMS, WhatsApp, e-mail…). Le bouton **QR code**
 montre un code à scanner avec l'appareil photo d'un proche, à imprimer ou à enregistrer comme image.
 
+Un lien peut aussi avoir une **adresse facile à taper** (le bouton en forme de chaîne) :
+`wish.example.com/noel-lea` au lieu d'une longue suite de lettres, facile à dicter au téléphone ou à
+écrire sur une carte. Wishalia en propose une à partir du nom de la liste et de votre prénom ; les
+accents et les espaces s'arrangent tout seuls. Une telle adresse se devine plus facilement : n'y
+mettez rien de secret. Vous pouvez la changer (l'ancienne mène à la nouvelle pendant 30 jours) ou la
+retirer quand vous voulez. Une liste publique peut en avoir une aussi, dans ses réglages.
+
 L'**œil** « Aperçu », sur une liste, montre ce que vos proches verront, avec des exemples à la place des vrais
 noms.
 

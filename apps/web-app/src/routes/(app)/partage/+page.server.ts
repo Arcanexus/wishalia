@@ -1,6 +1,8 @@
 import { fail, redirect } from "@sveltejs/kit";
+import { suggestAddress } from "@wishalia/domain";
 import { appMessages } from "@wishalia/i18n/messages/app";
 
+import { removeAddress, saveAddress, sendAddress } from "#lib/server/addresses.ts";
 import { ApiError, apiFetch, apiJson, forwardSetCookies } from "#lib/server/api.ts";
 import { qrPath } from "#lib/server/qr.ts";
 import type { CreatedShareLink, List, ShareLink, WishEvent } from "#lib/types.ts";
@@ -21,8 +23,19 @@ export const load: PageServerLoad = async (event) => {
   const evenement = event.url.searchParams.get("evenement");
   const preset = evenement ? `event:${evenement}` : liste ? `list:${liste}` : null;
   const m = appMessages(event.locals.locale).share;
+  // The readable address each target suggests (docs/addresses.md): its name, then the owner's
+  const { me } = await event.parent();
+  const names = new Map([
+    ...lists.map((list) => [`list:${list.id}`, list.name] as const),
+    ...events.map((wishEvent) => [`event:${wishEvent.id}`, wishEvent.name] as const),
+  ]);
+  const suggestions = Object.fromEntries(
+    [...names].map(([target, name]) => [target, suggestAddress(name, me.displayName) ?? ""]),
+  );
   return {
     links,
+    suggestions,
+    publicOrigin: me.publicOrigin,
     targets: [
       ...lists.map((list) => ({ value: `list:${list.id}`, label: m.targetList(list.name) })),
       ...events.map((wishEvent) => ({
@@ -44,7 +57,11 @@ export const actions: Actions = {
     const target = String(form.get("target") ?? "");
     const audience = String(form.get("audience") ?? "").trim();
     const expires = String(form.get("expires") ?? "");
-    const values = { target, audience, expires };
+    // An easy-to-type address, if the owner wants one now (docs/addresses.md)
+    const address = String(form.get("address") ?? "")
+      .trim()
+      .slice(0, 200);
+    const values = { target, audience, expires, address };
     const [scope, id = ""] = target.split(":");
     if ((scope !== "list" && scope !== "event") || !UUID.test(id)) {
       return fail(400, { create: { error: "invalid_target", ...values } });
@@ -72,9 +89,30 @@ export const actions: Actions = {
       return fail(response.status, { create: { error: code, ...values } });
     }
     forwardSetCookies(event.cookies, response);
+    // The easy-to-type address goes on the link just made; if it cannot, the link stays and the
+    // page says why next to it
+    let readable: { address: string; url: string } | null = null;
+    let addressError: { error: string; typed: string; suggestions: string[] } | null = null;
+    if (address) {
+      const sent = await sendAddress(event, "share-links", payload.id, address);
+      if (sent.ok) {
+        readable = { address: sent.saved, url: new URL(`/${sent.saved}`, payload.url).toString() };
+      } else {
+        const { error, typed, suggestions } = sent.failure;
+        addressError = { error, typed, suggestions };
+      }
+    }
+    const shown = readable?.url ?? payload.url;
     // Shown once, as the address: a QR code to scan from a phone, or to print for a grandparent
     return {
-      created: { id: payload.id, audience: payload.audience, url: payload.url, qr: qrPath(payload.url) },
+      created: {
+        id: payload.id,
+        audience: payload.audience,
+        url: payload.url,
+        readable,
+        addressError,
+        qr: qrPath(shown),
+      },
     };
   },
 
@@ -90,4 +128,10 @@ export const actions: Actions = {
       throw failure;
     }
   },
+
+  /** An easy-to-type address for a link (docs/addresses.md), or another one. */
+  address: (event) => saveAddress(event, "share-links"),
+
+  /** The link keeps working by its long address only. */
+  removeAddress: (event) => removeAddress(event, "share-links"),
 };

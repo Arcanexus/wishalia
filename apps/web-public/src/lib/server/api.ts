@@ -1,4 +1,5 @@
-import { error, type RequestEvent } from "@sveltejs/kit";
+import { error, redirect, type RequestEvent } from "@sveltejs/kit";
+import { isWellFormedAddress, normalizeAddress } from "@wishalia/domain";
 
 import type { GoneGift, PublicView } from "@wishalia/ui/public/types.ts";
 
@@ -12,6 +13,16 @@ type ApiEvent = Pick<RequestEvent, "request" | "getClientAddress">;
 
 /** A share token as the management app makes them: 32 random bytes in base64url. */
 export const isWellFormedToken = (value: string) => /^[A-Za-z0-9_-]{43}$/.test(value);
+
+/**
+ * What names a link in this host's addresses: its token (/s/<token>), or its readable address
+ * (/<address>, docs/addresses.md). The two forms never meet: a token has 43 characters, upper case
+ * and underscores, an address 40 at most, lowercase.
+ */
+export const isWellFormedKey = (value: string) => isWellFormedToken(value) || isWellFormedAddress(value);
+
+/** Where the link's page is, as the guest's browser sees it: the cookies of the link live there. */
+export const linkPath = (key: string) => (isWellFormedToken(key) ? `/s/${key}` : `/${key}`);
 
 export function apiUrl(): string {
   const url =
@@ -34,7 +45,7 @@ export async function publicFetch(
 ): Promise<Response> {
   const headers = new Headers({
     accept: "application/json",
-    "x-share-token": token,
+    [isWellFormedToken(token) ? "x-share-token" : "x-share-address"]: token,
     "x-forwarded-for": event.getClientAddress(),
     ...extra,
   });
@@ -54,9 +65,18 @@ export async function publicFetch(
  * answers the same for the three, and so does this page.
  */
 export async function loadView(event: ApiEvent, token: string): Promise<PublicView | null> {
-  if (!isWellFormedToken(token)) return null;
+  if (!isWellFormedKey(token)) return null;
   const response = await publicFetch(event, token, "/public/view");
-  if (response.status === 404) return null;
+  if (response.status === 404) {
+    // A readable address the owner changed: the guest goes on to the new one
+    const payload = (await response.json().catch(() => null)) as { error?: string; address?: string } | null;
+    if (payload?.error === "link_moved" && isWellFormedAddress(payload.address)) {
+      redirect(302, `/${payload.address}`);
+    }
+    return null;
+  }
+  // Somebody trying addresses one after the other
+  if (response.status === 429) throw error(429, "rate_limited");
   if (!response.ok) throw error(503, "unavailable");
   return (await response.json()) as PublicView;
 }
@@ -89,7 +109,7 @@ export interface PublicListEntry {
   /** Its picture (docs/list-pictures.md): the icon chosen (null: the default) or the owner's image. */
   icon?: string | null;
   image?: { small: string; medium: string } | null;
-  /** The open link: /s/<token>. */
+  /** The open link: /s/<token>, or its readable address /<address>. */
   path: string;
 }
 
@@ -115,7 +135,12 @@ export async function loadHome(event: ApiEvent, query: string): Promise<HomeData
   if (!response.ok) throw error(503, "unavailable");
   const data = (await response.json()) as HomeData;
   // Only addresses of this host: a result never sends anyone elsewhere
-  return { ...data, lists: data.lists.filter((list) => /^\/s\/[A-Za-z0-9_-]{43}$/.test(list.path)) };
+  return {
+    ...data,
+    lists: data.lists.filter(
+      (list) => /^\/s\/[A-Za-z0-9_-]{43}$/.test(list.path) || isWellFormedAddress(list.path.slice(1)),
+    ),
+  };
 }
 
 /**
@@ -127,6 +152,25 @@ export function tokenFromPasted(pasted: string): string | null {
   if (isWellFormedToken(text)) return text;
   const match = /\/s\/([A-Za-z0-9_-]{43})(?:[/?#]|$)/.exec(text);
   return match?.[1] ?? null;
+}
+
+/**
+ * Where to open what the person pasted or typed: a share link (/s/<token>), or a readable address,
+ * whole (« wish.example.com/Noël-de-Léa ») or alone (« noel-de-lea »). Null otherwise.
+ */
+export function pathFromPasted(pasted: string): string | null {
+  const token = tokenFromPasted(pasted);
+  if (token) return `/s/${token}`;
+  const text = pasted.trim();
+  // The whole address, any host: its path is the readable address, as typed from a card
+  const whole = /^(?:https?:\/\/)?[^/\s]+\.[^/\s]+\/([^/?#\s]+)\/?(?:[?#].*)?$/i.exec(text);
+  let address: string;
+  try {
+    address = whole?.[1] ? normalizeAddress(decodeURIComponent(whole[1])) : text.toLowerCase();
+  } catch {
+    return null;
+  }
+  return isWellFormedAddress(address) ? `/${address}` : null;
 }
 
 /**

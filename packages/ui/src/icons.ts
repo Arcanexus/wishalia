@@ -63,7 +63,7 @@ export const ICONS = {
     "M15 4.5h3a1 1 0 0 1 1 1V20a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V5.5a1 1 0 0 1 1-1h3",
     "M9 12h6M9 16h4",
   ],
-  /** A web address: two links of a chain. */
+  /** A web address, or a link's easy-to-type address (docs/addresses.md): two links of a chain. */
   link: [
     "M10 14a4 4 0 0 0 5.66 0l3-3a4 4 0 0 0-5.66-5.66l-1 1",
     "M14 10a4 4 0 0 0-5.66 0l-3 3a4 4 0 0 0 5.66 5.66l1-1",

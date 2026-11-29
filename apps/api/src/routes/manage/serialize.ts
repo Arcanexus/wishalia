@@ -45,16 +45,24 @@ export function ownerItem(row: WishRow, image: ItemImage | null = null) {
   };
 }
 
+/** A public list's open link: its long address, and its readable one (docs/addresses.md). */
+export interface OpenLink {
+  url: string;
+  address: string | null;
+  addressUrl: string | null;
+}
+
 /**
- * A list as its owner sees it; openUrl is the address of a public list's open link, picture its
- * icon and image (listPictureOf).
+ * A list as its owner sees it; open is a public list's open link (openUrl, and openAddress when it
+ * has a readable one), picture its icon and image (listPictureOf).
  */
 export function ownerList(
   row: ListRow,
   itemCount: number,
-  openUrl: string | null,
+  open: OpenLink | null,
   picture: ListPictureFields,
 ) {
+  const shown = row.visibility === "public" ? open : null;
   return {
     id: row.id,
     name: row.name,
@@ -65,7 +73,9 @@ export function ownerList(
     revealMode: row.revealMode,
     secretLifted: row.revealMode === "manual" && row.revealedAt !== null,
     visibility: row.visibility,
-    openUrl: row.visibility === "public" ? openUrl : null,
+    openUrl: shown?.url ?? null,
+    openAddress: shown?.address ?? null,
+    openAddressUrl: shown?.addressUrl ?? null,
     itemCount,
     createdAt: row.createdAt.toISOString(),
     archivedAt: row.archivedAt?.toISOString() ?? null,

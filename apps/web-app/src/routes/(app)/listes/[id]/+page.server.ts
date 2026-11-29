@@ -16,6 +16,7 @@ import {
   setItemStatus,
   deleteItem,
 } from "#lib/server/items.ts";
+import { removeAddress, saveAddress } from "#lib/server/addresses.ts";
 import { archiveList, deleteList, revealList, saveListSettings } from "#lib/server/lists.ts";
 import { giftsFor } from "#lib/server/events.ts";
 import type { Gift, HistoryEntry, Item, List } from "#lib/types.ts";
@@ -75,6 +76,9 @@ export const actions: Actions = {
   refresh: (event) => refreshItem(event),
   refreshAll: (event) => refreshList(event, event.params.id),
   settings: (event) => saveListSettings(event, event.params.id),
+  // The easy-to-type address of a public list (docs/addresses.md)
+  address: (event) => saveAddress(event, "lists", event.params.id),
+  removeAddress: (event) => removeAddress(event, "lists", event.params.id),
   reveal: (event) => revealList(event, event.params.id),
   archive: (event) => archiveList(event, event.params.id),
   deleteList: (event) => deleteList(event, event.params.id),

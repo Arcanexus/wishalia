@@ -8,6 +8,19 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- Easy-to-type addresses: a share link, or a public list's open link, can get a short address
+  chosen by the owner, `wish.example.com/noel-de-lea`, suggested from the list's name and their
+  first name, shown as it will be typed (accents and spaces sorted out, 4 to 40 characters, reserved
+  words refused, free ones offered when taken). It opens what the link opens; the home page's « Ouvrir
+  mon lien » takes it too. A changed address leads to the new one for 30 days and stays its owner's
+  that long. Ten misses a minute per client address and every address answers 429, so nobody
+  probes them. Table `share_addresses` (migration 0017), `PUT`/`DELETE
+  /manage/share-links/:id/address` and `/manage/lists/:id/address` (and `/v1/lists/:id/address`),
+  `X-Share-Address` on `/public`. See `docs/addresses.md` (wiki
+  « Easy-to-type-addresses »).
+- Chart: `config.clientAddress` (`ADDRESS_HEADER: X-Forwarded-For`, `XFF_DEPTH: 1` by default), so
+  that the frontends pass the visitor's own address to the API behind the ingress; the per-visitor
+  limits (address misses, open link gifts, sign-in) no longer count every visitor as the ingress.
 - A cache of the thumbnails in front of imgproxy (`images.cache`, on by default): nginx
   (unprivileged), inside the cluster only, keeping each size of each image once made, a year or
   until `maxSize`; whole answers only, and people opening the same list at once make each size
@@ -17,14 +30,12 @@ All notable changes to this project are documented here. The format follows
   whose disks are on the network (NFS): SQLite there stalls the whole of Garage. An existing Garage
   copies its metadata there at its next start, once, and keeps the old folder.
 - The image viewer fetches the images on either side of the one shown.
-
 - An item's image, three ways: a file of the device, an image pasted from the clipboard (Ctrl+V on
   the page, a clipboard button, or dragged onto it), or the address of an image, which the API
   fetches through the worker's SSRF guard (now shared in `@wishalia/storage`), 20 a minute per
   owner, the address never kept (`POST /manage/items/:id/image/url`).
 - A progress bar while an image is added (an item's or a list's): the share sent, then the server
   saving or fetching it, the image beside it.
-
 - Help on every page: a question mark in the header opens the user guide and the guide's sections
   about the page in hand (« Sur cette page »), and a small « ? » beside a few settings explains them
   in one sentence.
