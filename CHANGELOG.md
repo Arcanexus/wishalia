@@ -82,7 +82,9 @@ All notable changes to this project are documented here. The format follows
   being sent; the limit is now for imgproxy to start answering (30 s), never for the image to come.
   imgproxy waits 20 s for a file and 30 s for a thumbnail (`images.imgproxy.downloadTimeout`,
   `timeout`), instead of its own 5 and 10 s that dropped photos of a few MB on NFS.
-
+- Amazon: a Kindle book's link now gets its price (the plain `kindle-price`, or the price of the
+  format the link shows among the book's formats), and a free « 0,00 € » (Kindle Unlimited, Prime
+  Reading) is no longer taken as the price.
 - A series' volumes no longer cut their names letter by letter: each volume is named « Tome 33 » from
   the number in its title (its whole title on hover), and the shop shows by its name alone
   (« fnac.com »).
