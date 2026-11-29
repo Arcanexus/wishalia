@@ -58,5 +58,10 @@ data:
   # The worker's sweep of the unused files (docs/images.md#unused-files)
   IMAGE_CLEANUP_INTERVAL_HOURS: {{ .Values.images.cleanup.intervalHours | quote }}
   IMAGE_CLEANUP_GRACE_HOURS: {{ .Values.images.cleanup.graceHours | quote }}
-  IMGPROXY_URL: {{ printf "http://%s-imgproxy:%v" (include "wishalia.fullname" .) .Values.images.imgproxy.port | quote }}
+  # The thumbnails: through the cache in front of imgproxy when there is one (images.cache)
+  IMGPROXY_URL: {{ include "wishalia.thumbnailUrl" . | quote }}
+  {{- if .Values.images.cache.enabled }}
+  # The API and the worker have the cache make the sizes of each new image at once
+  IMAGE_CACHE_URL: {{ include "wishalia.thumbnailUrl" . | quote }}
+  {{- end }}
   {{- end }}

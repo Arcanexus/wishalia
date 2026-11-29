@@ -7,6 +7,7 @@
 {{- fail "images.garage.enabled: leave images.s3.endpoint empty, the chart points it at Garage" }}
 {{- end }}
 {{- $name := include "wishalia.garage.fullname" . }}
+{{- $meta := $garage.metadata.persistence }}
 # Garage (garagehq.deuxfleurs.fr): an S3 bucket for the images, on one node, inside the cluster only.
 # Its settings; the secrets (RPC secret, the key of the bucket) come from existingSecret.
 apiVersion: v1
@@ -18,7 +19,12 @@ metadata:
     app.kubernetes.io/component: garage
 data:
   garage.toml: |
+    {{- if $meta.enabled }}
+    # Its own volume (images.garage.metadata): SQLite is slow and stalls on a network disk (NFS)
+    metadata_dir = "/var/lib/garage-meta"
+    {{- else }}
     metadata_dir = "/var/lib/garage/meta"
+    {{- end }}
     data_dir = "/var/lib/garage/data"
     db_engine = "sqlite"
     replication_factor = 1
@@ -72,7 +78,7 @@ spec:
   template:
     metadata:
       annotations:
-        checksum/config: {{ .Values.images.s3.region | sha256sum }}
+        checksum/config: {{ printf "%s-%v" .Values.images.s3.region $meta.enabled | sha256sum }}
       labels:
         {{- include "wishalia.labels" . | nindent 8 }}
         app.kubernetes.io/component: garage
@@ -80,10 +86,42 @@ spec:
       automountServiceAccountToken: false
       securityContext:
         {{- toYaml .Values.podSecurityContext | nindent 8 }}
-      {{- if .Values.volumePermissions.enabled }}
+      {{- $user := .Values.podSecurityContext.runAsUser }}
+      {{- $group := default .Values.podSecurityContext.runAsUser .Values.podSecurityContext.runAsGroup }}
+      {{- if or .Values.volumePermissions.enabled $meta.enabled }}
       initContainers:
+        {{- if .Values.volumePermissions.enabled }}
         # volumePermissions: the data volume belongs to the user of the pod
-        {{- include "wishalia.volumePermissions" (dict "root" . "volume" "data" "path" "/var/lib/garage" "user" .Values.podSecurityContext.runAsUser "group" (default .Values.podSecurityContext.runAsUser .Values.podSecurityContext.runAsGroup)) | nindent 8 }}
+        {{- include "wishalia.volumePermissions" (dict "root" . "volume" "data" "path" "/var/lib/garage" "user" $user "group" $group) | nindent 8 }}
+        {{- if $meta.enabled }}
+        {{- include "wishalia.volumePermissions" (dict "root" . "volume" "meta" "path" "/var/lib/garage-meta" "user" $user "group" $group) | replace "name: volume-permissions" "name: volume-permissions-meta" | nindent 8 }}
+        {{- end }}
+        {{- end }}
+        {{- if $meta.enabled }}
+        # The metadata moves to its own volume once: when that volume is still empty, the folder
+        # Garage used until now (in the data volume) is copied there, Garage being stopped. That
+        # folder is left as it was, to go back (images.garage.metadata.persistence.enabled=false)
+        - name: metadata-move
+          image: {{ printf "%s/%s:%s" .Values.volumePermissions.image.registry .Values.volumePermissions.image.repository .Values.volumePermissions.image.tag | quote }}
+          imagePullPolicy: {{ .Values.volumePermissions.image.pullPolicy }}
+          command:
+            - sh
+            - -c
+            - |
+              if [ -z "$(ls -A /var/lib/garage-meta | grep -v '^lost+found$')" ] && [ -d /var/lib/garage/meta ]; then
+                cp -a /var/lib/garage/meta/. /var/lib/garage-meta/ && echo "metadata copied to its own volume"
+              fi
+          securityContext:
+            {{- toYaml .Values.securityContext | nindent 12 }}
+          resources:
+            {{- toYaml .Values.volumePermissions.resources | nindent 12 }}
+          volumeMounts:
+            - name: data
+              mountPath: /var/lib/garage
+              readOnly: true
+            - name: meta
+              mountPath: /var/lib/garage-meta
+        {{- end }}
       {{- end }}
       containers:
         - name: garage
@@ -141,10 +179,19 @@ spec:
               readOnly: true
             - name: data
               mountPath: /var/lib/garage
+            {{- if $meta.enabled }}
+            - name: meta
+              mountPath: /var/lib/garage-meta
+            {{- end }}
       volumes:
         - name: config
           configMap:
             name: {{ $name }}
+        {{- if $meta.enabled }}
+        - name: meta
+          persistentVolumeClaim:
+            claimName: {{ $meta.existingClaim | default (printf "%s-meta" $name) }}
+        {{- end }}
         {{- with $garage.persistence.existingClaim }}
         - name: data
           persistentVolumeClaim:
@@ -179,6 +226,29 @@ spec:
           requests:
             storage: {{ $garage.persistence.size }}
   {{- end }}
+{{- if and $meta.enabled (not $meta.existingClaim) }}
+---
+# Garage's metadata (images.garage.metadata), on its own volume. Kept on helm uninstall: without
+# it, the files of the data volume can no longer be read
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: {{ printf "%s-meta" $name }}
+  labels:
+    {{- include "wishalia.labels" . | nindent 4 }}
+    app.kubernetes.io/component: garage
+  annotations:
+    helm.sh/resource-policy: keep
+spec:
+  accessModes:
+    {{- toYaml $meta.accessModes | nindent 4 }}
+  {{- with $meta.storageClass }}
+  storageClassName: {{ if eq . "-" }}""{{ else }}{{ . }}{{ end }}
+  {{- end }}
+  resources:
+    requests:
+      storage: {{ $meta.size }}
+{{- end }}
 {{- if .Values.networkPolicy.enabled }}
 ---
 # The bucket: only the API and the worker (which write) and imgproxy (which reads)

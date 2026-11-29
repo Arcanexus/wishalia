@@ -5,7 +5,7 @@
 {{- $volume := include "wishalia.imageVolume" . }}
 {{- $imgproxy := .Values.images.imgproxy }}
 # imgproxy makes the thumbnails from the volume or the bucket (docs/images.md). Inside the cluster
-# only: the two frontends pass its answers on under /img/. It reads only the image files (local://
+# only: the two frontends pass its answers on under /img/, through the cache (images.cache). It reads only the image files (local://
 # or s3:// of the bucket), and only signed paths.
 apiVersion: apps/v1
 kind: Deployment
@@ -62,6 +62,13 @@ spec:
             - name: IMGPROXY_ALLOWED_SOURCES
               value: {{ printf "s3://%s/" .Values.images.s3.bucket | quote }}
             {{- end }}
+            # The longest a file may take to come from the bucket or the volume, and a whole
+            # request (file read, size made), in seconds: imgproxy's own 5 and 10 are too short
+            # for a 10 MB photo on a slow disk (NFS)
+            - name: IMGPROXY_DOWNLOAD_TIMEOUT
+              value: {{ $imgproxy.downloadTimeout | quote }}
+            - name: IMGPROXY_TIMEOUT
+              value: {{ $imgproxy.timeout | quote }}
             - name: IMGPROXY_MAX_SRC_RESOLUTION
               value: {{ $imgproxy.maxSrcResolution | quote }}
             - name: IMGPROXY_MAX_SRC_FILE_SIZE
@@ -141,7 +148,7 @@ spec:
       targetPort: http
 {{- if .Values.networkPolicy.enabled }}
 ---
-# Only the two frontends ask imgproxy for thumbnails
+# Only the cache asks imgproxy for thumbnails (images.cache), or without it the two frontends
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
@@ -155,7 +162,7 @@ spec:
   policyTypes: [Ingress]
   ingress:
     - from:
-        {{- range list "web-app" "web-public" }}
+        {{- range ($.Values.images.cache.enabled | ternary (list "image-cache") (list "web-app" "web-public")) }}
         - podSelector:
             matchLabels:
               {{- include "wishalia.selectorLabels" (dict "root" $ "component" .) | nindent 14 }}

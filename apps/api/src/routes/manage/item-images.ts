@@ -9,7 +9,7 @@ import { z } from "zod";
 
 import { recordHistory, type Tx } from "../../history.js";
 import { first, HttpError, parse, userId } from "../../http.js";
-import { imageOf, type Images } from "../../images.js";
+import { shownImageOf, type Images } from "../../images.js";
 import { createRateLimiter } from "../../rate-limit.js";
 import type { ManageDeps } from "./index.js";
 import { ownedItem } from "./items.js";
@@ -206,7 +206,7 @@ export const itemImageRoutes: FastifyPluginAsync<ManageDeps> = async (app, { db,
       throw error;
     }
     await Promise.allSettled(replaced.map((old) => settings.storage.delete(old)));
-    return ownerItem(updated, await imageOf(db, images, updated));
+    return ownerItem(updated, await shownImageOf(db, images, updated));
   }
 
   /**
@@ -307,7 +307,7 @@ export const itemImageRoutes: FastifyPluginAsync<ManageDeps> = async (app, { db,
       return row;
     });
     await Promise.allSettled(removed.map((key) => settings.storage.delete(key)));
-    return ownerItem(updated, await imageOf(db, images, updated));
+    return ownerItem(updated, await shownImageOf(db, images, updated));
   });
 
   /** Chooses the image shown (or none), and its frame. */
@@ -366,6 +366,6 @@ export const itemImageRoutes: FastifyPluginAsync<ManageDeps> = async (app, { db,
       ]);
       return row;
     });
-    return ownerItem(updated, await imageOf(db, images, updated));
+    return ownerItem(updated, await shownImageOf(db, images, updated));
   });
 };
