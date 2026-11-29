@@ -425,6 +425,7 @@ export const app = {
     back: "← Retour à la liste",
     done: {
       uploaded: "Votre image est enregistrée et s'affiche sur l'envie.",
+      fetched: "L'image de cette adresse est enregistrée et s'affiche sur l'envie.",
       chosen: "L'image choisie s'affiche sur l'envie.",
       cropped: "Le cadrage est enregistré.",
       whole: "L'image s'affiche entière.",
@@ -442,6 +443,17 @@ export const app = {
       images_off: "Les images ne sont pas activées sur ce serveur.",
       no_image: "Choisissez d'abord une image.",
       no_upload: "Vous n'avez pas envoyé d'image pour cette envie.",
+      no_url: "Saisissez ou collez d'abord l'adresse d'une image.",
+      invalid_url: "Cette adresse n'est pas valable. Elle commence par https:// (ou http://).",
+      url_refused:
+        "L'application ne va pas chercher d'image à cette adresse (adresse privée ou réseau local). Enregistrez l'image sur votre appareil, puis envoyez-la.",
+      url_unreachable:
+        "Le site de cette adresse ne répond pas ou refuse de donner l'image. Réessayez, ou enregistrez l'image sur votre appareil puis envoyez-la.",
+      rate_limited: "Beaucoup d'images ont été demandées en peu de temps. Réessayez dans une minute.",
+      no_paste:
+        "Le presse-papier ne contient pas d'image. Copiez une image (clic droit ou appui long, « Copier l'image »), puis collez-la ici.",
+      paste_denied:
+        "Le navigateur n'a pas laissé lire le presse-papier. Collez l'image avec Ctrl+V (⌘+V sur Mac), ou par un appui long puis « Coller ».",
     } as Record<string, string>,
     failed: "L'enregistrement n'a pas abouti. Réessayez dans un instant.",
     off: "Les images ne sont pas activées sur ce serveur. La personne qui l'installe peut les activer (stockage S3 et imgproxy).",
@@ -462,16 +474,32 @@ export const app = {
     noVolumeImage: "Aucun tome n'a encore d'image. Ajoutez des tomes avec un lien, ou envoyez votre image.",
     ofVolume: (volume: string, n: number) => (n > 1 ? `${volume}, image ${n}` : `${volume}`),
     show: "Afficher l'image choisie",
-    upload: "Envoyer votre image",
-    file: "Une photo ou une image de votre appareil",
-    fileHelp:
-      "JPEG, PNG, WebP, GIF, AVIF ou HEIC, 10 Mo au plus. Sur un téléphone, vous pouvez aussi prendre une photo.",
+    upload: "Ajouter votre image",
+    uploadHelp:
+      "Trois façons : une image de votre appareil, une image copiée, ou l'adresse d'une image sur Internet. JPEG, PNG, WebP, GIF, AVIF ou HEIC, 10 Mo au plus.",
+    file: "Choisir une image",
+    fileHelp: "Sur un téléphone, vous pouvez aussi prendre une photo.",
+    paste: "Coller",
+    pasteTip: "Coller l'image copiée",
+    pasteHelp:
+      "Vous pouvez aussi coller une image n'importe où sur cette page (Ctrl+V, ⌘+V sur Mac), ou la faire glisser ici.",
+    drop: "Déposez l'image ici",
+    url: "Ou l'adresse d'une image",
+    urlHelp: "Sur un site : clic droit ou appui long sur l'image, « Copier l'adresse de l'image ».",
+    urlPlaceholder: "https://…",
+    fetch: "Récupérer l'image",
     sending: "Envoi…",
     send: "Envoyer l'image",
     forgetWithLink:
       "Votre image est effacée, et l'envie reprend l'image de la page du lien : l'application relit la page.",
     forgetNoLink: "Votre image est effacée. Sans lien, l'envie n'aura plus d'image.",
     forget: "Retirer votre image",
+  },
+  imageProgress: {
+    preparing: "Préparation de l'image…",
+    sending: "Envoi de l'image…",
+    fetching: "Récupération de l'image sur le site…",
+    saving: "Enregistrement de l'image…",
   },
   listPicture: {
     title: (list: string) => `Image de la liste « ${list} »`,

@@ -63,8 +63,21 @@ Le genre dit ce que vos proches peuvent faire :
 
 ### Changer l'image
 
-Le **crayon sur l'image** ouvre « Image de … » : choisissez une image de la page du lien, envoyez
-une photo de votre appareil, ou recadrez celle qui s'affiche.
+Le **crayon sur l'image** ouvre « Image de … » : choisissez une image de la page du lien, ou
+ajoutez la vôtre de trois façons :
+
+- **« Choisir une image »** : une photo ou une image de votre appareil (sur un téléphone, vous
+  pouvez aussi prendre une photo) ;
+- **la coller** : copiez une image ailleurs (« Copier l'image » sur un site, une capture d'écran),
+  puis Ctrl+V (⌘+V sur Mac) sur la page, ou le bouton du presse-papier. Vous pouvez aussi la faire
+  glisser sur la page ;
+- **son adresse** : sur un site, « Copier l'adresse de l'image », puis collez-la dans le champ
+  « Ou l'adresse d'une image ».
+
+Une barre montre l'avancement pendant que l'image est envoyée puis enregistrée. Vous pouvez ensuite
+recadrer celle qui s'affiche.
+
+![Ajouter une image : fichier, collage ou adresse, et la barre d'avancement](images/app-item-image-add.png)
 
 ### Ranger les envies
 

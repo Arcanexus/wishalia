@@ -2,8 +2,9 @@
 
 Each item can show an image: on the owner's lists, in the preview, and on the page the family opens.
 The owner does nothing for most of them: when an item is added with a link, the worker takes **up to
-four images from the page** and the item shows the first. The owner can then pick another one, send
-their own photo, and frame it.
+four images from the page** and the item shows the first. The owner can then pick another one, add
+their own (a file of the device, the address of an image, or an image pasted from the clipboard),
+and frame it.
 
 ![The image of an item: the one shown, its frame, the page's images and sending one's own](images/app-item-image.png)
 
@@ -23,10 +24,26 @@ an item without one). Its page has, in this order, every choice saved at once:
   without it.
 - **Les images de la page**: the images found on the page of the link, and the owner's own, to
   choose from. While the worker is still reading the page, the page says so.
-- **Envoyer votre image**: a photo from the phone (or the camera) or a picture from the computer.
-  JPEG, PNG, WebP, GIF, AVIF or HEIC, 10 MB at most. A photo over 1.5 MB is made lighter on the
-  device before it leaves (2 048 px on its longest side, JPEG): quicker on a weak connection, and the
-  browser drops its EXIF data on the way. Sending a new image replaces the previous one sent.
+- **Ajouter votre image**, three ways, each one kept as the owner's own image and shown at once:
+  - **« Choisir une image »**: a photo from the phone (or the camera) or a picture from the computer.
+  - **Pasting** an image copied elsewhere (a screenshot, « Copier l'image » on a site): Ctrl+V (⌘+V
+    on a Mac) anywhere on the page, or the clipboard button (« Coller l'image copiée » in its tip,
+    where the browser can read the clipboard on demand; it asks first). Copied HTML gives its
+    first image's address, a `data:` image becomes a file. An image can also be **dragged** onto the
+    section, from the computer or another tab.
+  - **« Ou l'adresse d'une image »**: an `http(s)` address typed or pasted (a paste in the empty
+    field fetches it at once). The API fetches it **through the same SSRF guard as the worker**
+    (below), so an address on the local network, the cluster or a non-standard port is refused
+    (`url_refused`); a site that does not answer in 10 seconds gives `url_unreachable`. Twenty
+    addresses a minute per owner at most. The address itself is not kept, not even in the history.
+
+  JPEG, PNG, WebP, GIF, AVIF or HEIC, 10 MB at most, read from the bytes. A photo over 1.5 MB is
+  made lighter on the device before it leaves (2 048 px on its longest side, JPEG): quicker on a
+  weak connection, and the browser drops its EXIF data on the way. While an image is added, **a
+  progress bar** shows it, the image beside it: the share sent when the browser knows it (« Envoi de
+  l'image… 42 % »), then a moving bar while the server keeps it (« Enregistrement de l'image… ») or
+  fetches it (« Récupération de l'image sur le site… »); a screen reader hears each step once. The
+  same bar shows on the page of a list's own image. Adding a new image replaces the previous one.
   « Retirer votre image » erases it for good (the file too): the item goes back to the page's first
   image at once, and Wishalia reads the link again for fresh ones (without a link, the item has no
   image). « Ne plus afficher d'image » only hides it, to choose it again later.
@@ -78,7 +95,9 @@ and never the same photo twice.
 Each one is:
 
 - fetched with **the same guard as the page** (public addresses only, checked after the DNS answer
-  and at every redirect, standard ports, 10 seconds), and 10 MB at most;
+  and at every redirect, standard ports, 10 seconds), and 10 MB at most. The guard lives in
+  `@wishalia/storage` (`fetchImage`), shared by the worker and by the API for an address the owner
+  gives;
 - read again **from its bytes**: only a real JPEG, PNG, WebP, GIF, AVIF or HEIC is kept, never SVG
   (it can carry scripts) and never what the site's `Content-Type` claims;
 - at least 120 px on each side when its size is known, and 50 megapixels at most;
@@ -102,7 +121,8 @@ browser ──/img/<signature>/<options>/<source>.webp──▶ web-app / web-pu
   file or another size: imgproxy refuses what the API did not sign, and the frontends refuse any path
   that does not look signed before asking imgproxy.
 - The two frontends pass imgproxy's answer on under `/img/`, on their own host: the CSP keeps
-  `img-src 'self'`, and imgproxy and the files stay inside the cluster. A path names a file that
+  `img-src 'self'` (plus `data:`, and `blob:` on the management app for the image being added,
+  shown from the device), and imgproxy and the files stay inside the cluster. A path names a file that
   never changes, so the browsers keep it for a year.
 - imgproxy only reads the image files (`local:///` under the volume, mounted read-only, or
   `s3://<bucket>/`), never a URL, at most 10 MB and 50 megapixels, turns photos the

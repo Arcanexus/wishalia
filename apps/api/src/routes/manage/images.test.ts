@@ -1,10 +1,11 @@
 import { schema } from "@wishalia/db";
-import { memoryStorage } from "@wishalia/storage";
+import { FetchError, fetchImage, memoryStorage } from "@wishalia/storage";
 import { and, eq } from "drizzle-orm";
 import type { InjectOptions } from "fastify";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { createTestApp, OWNER_EMAIL, signIn, type TestApp } from "../../test/app.js";
+import { IMAGE_URLS_PER_MINUTE, urlRefusal } from "./item-images.js";
 
 const OTHER_EMAIL = "other-owner@example.test";
 const hex = "ab".repeat(32);
@@ -14,10 +15,38 @@ let off: TestApp;
 let owner: string;
 let other: string;
 
+/** The addresses asked for, as the API passed them to the fetcher. */
+const fetched: string[] = [];
+
+/**
+ * The image addresses of the tests: shop.example answers from here; any other address goes
+ * through the real guard, which refuses private or invalid ones before connecting.
+ */
+async function fakeFetchImage(url: string) {
+  fetched.push(url);
+  const answers: Record<string, () => Buffer> = {
+    "https://shop.example/photo.png": () => png(800, 600),
+    "https://shop.example/second.png": () => png(300, 300),
+    "https://shop.example/drawing.svg": () =>
+      Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>'),
+  };
+  const errors: Record<string, string> = {
+    "https://shop.example/page.html": "not_image",
+    "https://shop.example/huge.jpg": "too_large",
+    "https://down.example/photo.jpg": "timeout",
+  };
+  const answer = answers[url];
+  if (answer) return { url, bytes: answer(), contentType: "image/png" };
+  const code = errors[url];
+  if (code) throw new FetchError(code);
+  return fetchImage(url);
+}
+
 beforeAll(async () => {
   t = await createTestApp({ OWNER_EMAILS: `${OWNER_EMAIL},${OTHER_EMAIL}` }, undefined, {
     storage,
     imgproxy: { key: hex, salt: hex, source: "s3://wishalia/" },
+    fetchImage: fakeFetchImage,
   });
   owner = await signIn(t, OWNER_EMAIL);
   other = await signIn(t, OTHER_EMAIL);
@@ -86,6 +115,13 @@ describe("the images of an item", () => {
       payload: png(10, 10),
     });
     expect(refused.statusCode).toBe(503);
+    const byUrl = await off.app.inject({
+      method: "POST",
+      url: `/manage/items/${id}/image/url`,
+      headers: { cookie: offOwner },
+      payload: { url: "https://shop.example/photo.png" },
+    });
+    expect(byUrl.statusCode).toBe(503);
     const listed = await off.app.inject({
       method: "GET",
       url: `/manage/items/${id}/images`,
@@ -136,6 +172,80 @@ describe("the images of an item", () => {
     );
     expect((await upload(itemId, png(800, 600), "image/png", other)).status).toBe(404);
     expect((await as(other, "GET", `/manage/items/${itemId}/images`)).status).toBe(404);
+  });
+
+  it("fetches the image at an address the owner gives and keeps it as theirs, without the address", async () => {
+    const itemId = await newItem();
+    const sent = await as(owner, "POST", `/manage/items/${itemId}/image/url`, {
+      url: "  https://shop.example/photo.png ",
+    });
+    expect(sent.status).toBe(200);
+    expect(fetched.at(-1)).toBe("https://shop.example/photo.png");
+    expect(sent.body.image.small).toBeTruthy();
+    const [stored] = await t.db.select().from(schema.wishImages).where(eq(schema.wishImages.wishId, itemId));
+    expect(stored).toMatchObject({ source: "upload", contentType: "image/png", width: 800, height: 600 });
+
+    // Another address replaces it, as a second file would
+    const again = await as(owner, "POST", `/manage/items/${itemId}/image/url`, {
+      url: "https://shop.example/second.png",
+    });
+    expect(again.status).toBe(200);
+    expect(storage.objects.has(stored?.key ?? "")).toBe(false);
+    const listed = await as(owner, "GET", `/manage/items/${itemId}/images`);
+    expect(listed.body.images).toHaveLength(1);
+    expect(listed.body.images[0]).toMatchObject({ source: "upload", width: 300 });
+
+    const history = (await as(owner, "GET", `/manage/items/${itemId}/history`)).body;
+    const changes = history.filter((entry: { type: string }) => entry.type === "image_changed");
+    expect(changes.at(-1).payload).toEqual({ source: "upload", from: "url" });
+    expect(JSON.stringify(history)).not.toContain("shop.example");
+  });
+
+  it("refuses an address that is not public, gives no image, is too big or does not answer", async () => {
+    const itemId = await newItem();
+    const send = (url: unknown, cookie = owner) =>
+      as(cookie, "POST", `/manage/items/${itemId}/image/url`, { url });
+    for (const [url, status, error] of [
+      ["http://127.0.0.1/photo.png", 422, "url_refused"],
+      ["http://10.0.0.8/photo.png", 422, "url_refused"],
+      ["http://[::1]/photo.png", 422, "url_refused"],
+      ["http://wishalia.internal/photo.png", 422, "url_refused"],
+      ["https://shop.example:8443/photo.png", 422, "url_refused"],
+      ["file:///etc/passwd", 400, "invalid_url"],
+      ["javascript:alert(1)", 400, "invalid_url"],
+      ["pas une adresse", 400, "invalid_url"],
+      ["https://shop.example/page.html", 415, "not_an_image"],
+      ["https://shop.example/drawing.svg", 415, "not_an_image"],
+      ["https://shop.example/huge.jpg", 413, "too_heavy"],
+      ["https://down.example/photo.jpg", 502, "url_unreachable"],
+    ] as const) {
+      const refused = await send(url);
+      expect({ url, status: refused.status, error: refused.body.error }).toEqual({ url, status, error });
+    }
+    expect((await send("")).status).toBe(400);
+    expect((await send("https://x.example/" + "a".repeat(2100))).status).toBe(400);
+    expect(
+      (
+        await as(owner, "POST", `/manage/items/${itemId}/image/url`, {
+          url: "https://shop.example/photo.png",
+          more: 1,
+        })
+      ).status,
+    ).toBe(400);
+    // Someone else's item: not found, and nothing fetched
+    const before = fetched.length;
+    expect((await send("https://shop.example/photo.png", other)).status).toBe(404);
+    expect(fetched.length).toBe(before);
+    expect(
+      (await t.db.select().from(schema.wishImages).where(eq(schema.wishImages.wishId, itemId))).length,
+    ).toBe(0);
+  });
+
+  it("words every refusal of the fetcher", () => {
+    expect(urlRefusal(new FetchError("http_404")).code).toBe("url_unreachable");
+    expect(urlRefusal(new FetchError("too_many_redirects")).code).toBe("url_unreachable");
+    expect(urlRefusal(new Error("boom")).code).toBe("url_unreachable");
+    expect(urlRefusal(new FetchError("blocked_port")).code).toBe("url_refused");
   });
 
   it("chooses a proposal of the page, frames it, and shows none", async () => {
@@ -402,5 +512,16 @@ describe("the images of an item", () => {
     expect((await as(owner, "PATCH", `/manage/items/${t2}/image`, { imageId: pictures[1]?.id })).status).toBe(
       400,
     );
+  });
+
+  it("limits the addresses fetched per owner and per minute", async () => {
+    const created = await as(other, "POST", "/manage/items", { input: "Un cerf-volant" });
+    const send = () =>
+      as(other, "POST", `/manage/items/${created.body.id}/image/url`, {
+        url: "https://shop.example/page.html",
+      });
+    for (let index = 0; index < IMAGE_URLS_PER_MINUTE; index += 1) expect((await send()).status).toBe(415);
+    const limited = await send();
+    expect(limited).toMatchObject({ status: 429, body: { error: "rate_limited" } });
   });
 });

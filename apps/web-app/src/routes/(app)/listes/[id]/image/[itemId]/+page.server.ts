@@ -2,7 +2,14 @@ import { error } from "@sveltejs/kit";
 import { appMessages } from "@wishalia/i18n/messages/app";
 
 import { ApiError, apiJson } from "#lib/server/api.ts";
-import { chooseImage, cropImage, forgetUpload, removeImage, uploadImage } from "#lib/server/images.ts";
+import {
+  chooseImage,
+  cropImage,
+  forgetUpload,
+  imageFromUrl,
+  removeImage,
+  uploadImage,
+} from "#lib/server/images.ts";
 import type { Item, ItemImages, List } from "#lib/types.ts";
 
 import type { Actions, PageServerLoad } from "./$types";
@@ -36,6 +43,7 @@ export const load: PageServerLoad = async (event) => {
 
 export const actions: Actions = {
   upload: (event) => uploadImage(event, event.params.itemId),
+  fromUrl: (event) => imageFromUrl(event, event.params.itemId),
   choose: (event) => chooseImage(event, event.params.itemId),
   crop: (event) => cropImage(event, event.params.itemId),
   remove: (event) => removeImage(event, event.params.itemId),

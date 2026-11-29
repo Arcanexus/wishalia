@@ -42,6 +42,29 @@ export async function uploadImage(event: FormEvent, itemId: string) {
   }
 }
 
+/**
+ * The owner gives the address of an image (typed or pasted): the API fetches it, through its SSRF
+ * guard, and keeps it as their own image (docs/images.md).
+ */
+export async function imageFromUrl(event: FormEvent, itemId: string) {
+  const form = await event.request.formData();
+  const url = String(form.get("url") ?? "").trim();
+  if (!url) return fail(400, { image: { error: "no_url", url } });
+  if (url.length > 2048 || !/^https?:\/\//i.test(url))
+    return fail(400, { image: { error: "invalid_url", url } });
+  try {
+    await apiJson<Item>(event, `/manage/items/${encodeURIComponent(itemId)}/image/url`, {
+      method: "POST",
+      body: { url },
+    });
+    return { image: { done: "fetched" } };
+  } catch (failure) {
+    const refused = refusal(failure);
+    // The address stays in its field, to correct it
+    return fail(refused.status, { image: { ...refused.data.image, url } });
+  }
+}
+
 /** Shows one of the item's images: a proposal of the page, or the owner's own. */
 export async function chooseImage(event: FormEvent, itemId: string) {
   const form = await event.request.formData();
