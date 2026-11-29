@@ -138,6 +138,17 @@ describe("giving", () => {
     expect(box.set.find((cookie) => cookie.name === "wishalia.guest_name")?.value).toBe("Mamie");
   });
 
+  it("keeps a gift made through a readable address at that address (docs/addresses.md)", async () => {
+    const calls = api({ [`POST /public/items/${ITEM}/contributions`]: () => created() });
+    const { box, input } = event({ itemId: ITEM, eventId: EVENT, amount: "20", guestName: "Mamie" });
+    input.params.token = "noel-de-lea";
+    expect((await run(actions.give, input)).value).toEqual({ given: { itemId: ITEM } });
+    expect(calls[0]?.headers.get("x-share-address")).toBe("noel-de-lea");
+    expect(box.set.find((cookie) => cookie.name === GIFTS_COOKIE)?.options).toMatchObject({
+      path: "/noel-de-lea",
+    });
+  });
+
   it("reserves copies of an item, with or without an account", async () => {
     const calls = api({
       [`POST /public/items/${ITEM}/contributions`]: () => created({ amountCents: null, units: 2 }),

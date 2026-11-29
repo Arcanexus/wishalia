@@ -159,6 +159,31 @@ jobs:
               exit 1
             fi
           done
+          # Garage's metadata on its own volume: the claim, the folder, the one-time copy
+          meta=$(helm template t charts/wishalia $garage --set images.garage.metadata.persistence.enabled=true --set images.garage.metadata.persistence.storageClass=local-path --show-only templates/garage.yaml)
+          echo "$meta" | yq -e 'select(.kind == "ConfigMap") | .data."garage.toml" | test("metadata_dir = \"/var/lib/garage-meta\"")' > /dev/null
+          echo "$meta" | yq -e 'select(.kind == "PersistentVolumeClaim") | .metadata.name == "t-wishalia-garage-meta" and .spec.storageClassName == "local-path"' > /dev/null
+          echo "$meta" | yq -e 'select(.kind == "StatefulSet") | .spec.template.spec.initContainers[] | select(.name == "metadata-move") | .volumeMounts[0].readOnly == true' > /dev/null
+          echo "$meta" | yq -e 'select(.kind == "StatefulSet") | .spec.volumeClaimTemplates | length == 1' > /dev/null
+          if helm template t charts/wishalia $garage --show-only templates/garage.yaml | grep -q garage-meta; then
+            echo "::error::Garage's metadata moved while images.garage.metadata is off"
+            exit 1
+          fi
+          # The thumbnail cache: on by default, between the frontends and imgproxy
+          images="--set images.enabled=true --set existingSecret=s"
+          helm template t charts/wishalia $images --show-only templates/configmap.yaml \
+            | yq -e '.data.IMGPROXY_URL == "http://t-wishalia-image-cache:8080" and .data.IMAGE_CACHE_URL == "http://t-wishalia-image-cache:8080"' > /dev/null
+          helm template t charts/wishalia $images --show-only templates/imgproxy.yaml \
+            | yq -e 'select(.kind == "NetworkPolicy") | .spec.ingress[0].from | length == 1' > /dev/null
+          cache=$(helm template t charts/wishalia $images --show-only templates/image-cache.yaml)
+          echo "$cache" | yq -e 'select(.kind == "ConfigMap") | .data."nginx.conf" | test("server t-wishalia-imgproxy:8080;")' > /dev/null
+          echo "$cache" | yq -e 'select(.kind == "Deployment") | .spec.template.spec.volumes[] | select(.name == "cache") | .emptyDir.sizeLimit == "2Gi"' > /dev/null
+          echo "$cache" | yq -e 'select(.kind == "NetworkPolicy") | .spec.ingress[0].from | length == 4' > /dev/null
+          helm template t charts/wishalia $images --set images.cache.persistence.enabled=true --show-only templates/image-cache.yaml \
+            | yq -e 'select(.kind == "PersistentVolumeClaim") | .metadata.name == "t-wishalia-image-cache"' > /dev/null
+          # Without it, the frontends ask imgproxy, and nothing warms up
+          helm template t charts/wishalia $images --set images.cache.enabled=false --show-only templates/configmap.yaml \
+            | yq -e '.data.IMGPROXY_URL == "http://t-wishalia-imgproxy:8080" and .data.IMAGE_CACHE_URL == null' > /dev/null
           # Yours: the hook Job, DATABASE_URL from its Secret, no PostgreSQL
           yours=$(helm template t charts/wishalia --set postgresql.enabled=false --set externalDatabase.existingSecret=db)
           echo "$yours" | yq -e 'select(.kind == "Job") | .spec.template.spec.containers[0].env[0].valueFrom.secretKeyRef.name == "db"' > /dev/null

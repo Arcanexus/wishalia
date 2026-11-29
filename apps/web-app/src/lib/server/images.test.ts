@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { fakeApi, fakeEvent, json } from "../../test/event.ts";
-import { chooseImage, cropImage, forgetUpload, removeImage, uploadImage } from "./images.ts";
+import { chooseImage, cropImage, forgetUpload, imageFromUrl, removeImage, uploadImage } from "./images.ts";
 
 const ITEM = "0b6f8a4e-6a52-4a6c-9a39-6f4f3c0b9a11";
 const IMAGE = "4f1f3f2e-1c2d-4e5f-8a9b-0c1d2e3f4a5b";
@@ -45,6 +45,50 @@ describe("uploadImage", () => {
     });
     fakeApi({ [`PUT ${path}`]: () => json({ error: "FST_ERR_CTP_BODY_TOO_LARGE" }, 413) });
     expect(await uploadImage(withFile(text), ITEM)).toMatchObject({
+      data: { image: { error: "too_heavy" } },
+    });
+  });
+});
+
+describe("imageFromUrl", () => {
+  const withUrl = (url?: string) => {
+    const formData = new FormData();
+    if (url !== undefined) formData.set("url", url);
+    return fakeEvent({ formData }).event;
+  };
+
+  it("asks the API to fetch the address, trimmed", async () => {
+    const api = fakeApi({ [`POST ${path}/url`]: () => json({ id: ITEM }) });
+    expect(await imageFromUrl(withUrl("  https://shop.example/a.png "), ITEM)).toEqual({
+      image: { done: "fetched" },
+    });
+    expect(api.calls[0]?.body).toEqual({ url: "https://shop.example/a.png" });
+  });
+
+  it("refuses no address or one that is not http(s) without calling the API, and keeps it", async () => {
+    const api = fakeApi({});
+    expect(await imageFromUrl(withUrl(), ITEM)).toMatchObject({
+      status: 400,
+      data: { image: { error: "no_url", url: "" } },
+    });
+    expect(await imageFromUrl(withUrl("javascript:alert(1)"), ITEM)).toMatchObject({
+      status: 400,
+      data: { image: { error: "invalid_url", url: "javascript:alert(1)" } },
+    });
+    expect(await imageFromUrl(withUrl("https://x.example/" + "a".repeat(2048)), ITEM)).toMatchObject({
+      data: { image: { error: "invalid_url" } },
+    });
+    expect(api.calls).toHaveLength(0);
+  });
+
+  it("words the API's refusals and keeps the address to correct it", async () => {
+    fakeApi({ [`POST ${path}/url`]: () => json({ error: "url_refused" }, 422) });
+    expect(await imageFromUrl(withUrl("http://intranet.example/a.png"), ITEM)).toMatchObject({
+      status: 422,
+      data: { image: { error: "url_refused", url: "http://intranet.example/a.png" } },
+    });
+    fakeApi({ [`POST ${path}/url`]: () => json({ error: "too_heavy" }, 413) });
+    expect(await imageFromUrl(withUrl("https://shop.example/big.jpg"), ITEM)).toMatchObject({
       data: { image: { error: "too_heavy" } },
     });
   });

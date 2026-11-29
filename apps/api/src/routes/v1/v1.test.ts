@@ -172,6 +172,16 @@ describe("the REST API v1", () => {
     clock = before;
   });
 
+  it("gives a public list a readable address (docs/addresses.md)", async () => {
+    const { token: secret } = await token(owner);
+    const list = (await v1(secret, "POST", "/lists", { name: "Jeux" })).body;
+    expect((await v1(secret, "PUT", `/lists/${list.id}/address`, { address: "jeux" })).status).toBe(409);
+    await v1(secret, "PATCH", `/lists/${list.id}`, { visibility: "public" });
+    const set = await v1(secret, "PUT", `/lists/${list.id}/address`, { address: "Jeux d'Alex" });
+    expect(set.body).toMatchObject({ openAddress: "jeux-d-alex" });
+    expect((await v1(secret, "DELETE", `/lists/${list.id}/address`)).body.openAddress).toBeNull();
+  });
+
   it("only reads with a read-only token", async () => {
     const { token: secret } = await token(owner, { readOnly: true });
     expect((await v1(secret, "GET", "/lists")).status).toBe(200);

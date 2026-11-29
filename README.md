@@ -42,11 +42,11 @@ server, not hidden in the page.
 > (one card for a manga or book series, each volume given on its own), archiving and deleting lists
 > and items, a list's preview, events, sharing, settings, all saved as they change, with icons and
 > header menus, a help menu, a text size, a « ⋯ » menu on the cards, a reorder mode, a search, a
-> barcode scan and a QR code for each link), and the family sees a shared list or event in the public view, where
+> barcode scan, a QR code and an easy-to-type address such as `wish.example.com/noel-lea` for each link), and the family sees a shared list or event in the public view, where
 > they reserve a gift, share any gift by giving part of it (up to its price, when it has one), chip in to a pool, and withdraw, with chips to keep what is still to give, one occasion, the cheapest first or their
 > own gifts. The public host's home page welcomes visitors, signs them in,
 > and finds the lists their owners made public. The worker completes the items added with a link (title,
-> price, images; Amazon included), each step showing up live on the owner's and the guests' pages with no reload, and reads them again on demand, keeping what the owner typed, and the owner can choose, send and frame the image of each item (on a volume or in S3, through imgproxy);
+> price, images; Amazon included), each step showing up live on the owner's and the guests' pages with no reload, and reads them again on demand, keeping what the owner typed, and the owner can choose, add (a file, a pasted image or an image's address, with a progress bar) and frame the image of each item (on a volume or in S3, through imgproxy, each thumbnail made once as soon as the image is added and then kept in a cache);
 > a click opens an item's images big, to go through them with the arrows, the keyboard or a swipe.
 > The app installs on a phone, and a wish comes in from the share menu of any app (a Shortcut on iPhone).
 > Lists kept elsewhere come in by import: Wishlistr, a CSV or JSON file, or pasted text.
@@ -61,6 +61,7 @@ server, not hidden in the page.
 | 🤫 **Nothing spoiled**   | No amount, name or progress shown to the owner, link previews included.      |
 | 🎁 **Gifts together**    | Several contributions per item, across events, overshoot allowed.            |
 | 🔎 **Private or public** | Private lists by link only; public ones found from the home page.            |
+| 🔗 **Easy to type**      | A short address per link, `wish.example.com/noel-lea`, to read out or print. |
 | 📅 **Lists and events**  | Durable lists, recurring events, recurring wishes.                           |
 | 📚 **Series**            | The volumes of a series on one card, each reserved on its own.               |
 | 🎄 **A face per list**   | Sixteen icons in the theme's colours, or your own image.                     |
@@ -86,7 +87,8 @@ New to Wishalia? The [user guide](docs/user-guide.md) ([guide d'utilisation](doc
 en français) explains it to the whole family. Then see the [quick start](docs/quick-start.md), the [installation on Kubernetes](docs/installation.md),
 the [architecture](docs/architecture.md), the [data model](docs/data-model.md),
 [authentication](docs/authentication.md), the [management app](docs/management-app.md),
-[installing the app on a phone](docs/install-app.md), [languages](docs/i18n.md), the
+[installing the app on a phone](docs/install-app.md), [easy-to-type addresses](docs/addresses.md),
+[languages](docs/i18n.md), the
 [management API](docs/api.md) and
 [monitoring](docs/monitoring.md).
 

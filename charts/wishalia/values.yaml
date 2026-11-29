@@ -22,6 +22,13 @@ config:
   # Where the help link at the foot of every page leads (https). Empty: the user guide of the
   # project's wiki, in the page's language (docs/user-guide.md)
   helpUrl: ""
+  # How the frontends learn the visitor's address behind the ingress (adapter-node ADDRESS_HEADER
+  # and XFF_DEPTH): the API counts the misses of easy-to-type addresses and the gifts of open links
+  # per visitor (docs/addresses.md). Depth 1 is the address the ingress itself added; one more per
+  # proxy in front of it (a CDN). An empty header uses the TCP peer, for frontends reached directly.
+  clientAddress:
+    header: X-Forwarded-For
+    xffDepth: 1
 
 # Hosts of the two frontends. The public view and the management app are never served by the
 # same host (spec: separation of the public view and the management app).
@@ -180,6 +187,19 @@ images:
       # Empty: the cluster's default StorageClass; "-": no class
       storageClass: ""
       accessModes: [ReadWriteOnce]
+    # Garage's metadata (its SQLite database: which blocks make which file) on a volume of its own.
+    # SQLite is slow on a network disk (NFS) and stalls the whole of Garage while it writes: on
+    # such a cluster, give it a local, fast class (k3s: local-path), the files staying on the
+    # network disk. Turned on for an existing Garage, its metadata is copied there at the next
+    # start, once; the old folder stays in the data volume (docs/images.md#garage-on-a-network-disk)
+    metadata:
+      persistence:
+        enabled: false
+        existingClaim: ""
+        size: 1Gi
+        # Empty: the cluster's default StorageClass; "-": no class
+        storageClass: ""
+        accessModes: [ReadWriteOnce]
     resources:
       requests: { cpu: 25m, memory: 64Mi }
       limits: { memory: 256Mi }
@@ -217,6 +237,32 @@ images:
       resources:
         requests: { cpu: 10m, memory: 32Mi }
         limits: { memory: 128Mi }
+  # The cache of the thumbnails, in front of imgproxy (docs/images.md#the-thumbnail-cache): each
+  # size of each image is made once, then served from the cache, and the API and the worker have
+  # it made as soon as an image is kept. nginx (unprivileged), inside the cluster only.
+  cache:
+    enabled: true
+    image:
+      repository: nginxinc/nginx-unprivileged
+      tag: 1.30.4-alpine
+      pullPolicy: IfNotPresent
+    port: 8080
+    # The most the thumbnails take (nginx max_size: k, m or g); the least used go first. A
+    # thumbnail is 10 to 80 kB: 1g holds tens of thousands
+    maxSize: 1g
+    persistence:
+      # Off: kept on the node's disk (emptyDir of persistence.size), made again after the pod
+      # moves. On: a volume, so that they outlive the pod. Prefer a local, fast class (k3s:
+      # local-path) to a network one: they are only copies
+      enabled: false
+      existingClaim: ""
+      size: 2Gi
+      # Empty: the cluster's default StorageClass; "-": no class
+      storageClass: ""
+      accessModes: [ReadWriteOnce]
+    resources:
+      requests: { cpu: 10m, memory: 32Mi }
+      limits: { memory: 128Mi }
   # Largest request of the management app (adapter-node BODY_SIZE_LIMIT): an image is 10 MB at most.
   # With images off, the limit is 3M (the lists imported from a file, docs/import.md)
   uploadLimit: 12M
@@ -229,6 +275,10 @@ images:
     port: 8080
     # Largest image read, in megapixels (a decompression bomb past it)
     maxSrcResolution: 50
+    # Seconds a file may take to come from the bucket or the volume, and a whole thumbnail (file
+    # read and size made). imgproxy's own 5 and 10 cut photos of a few MB on a slow disk (NFS)
+    downloadTimeout: 20
+    timeout: 30
     resources:
       requests: { cpu: 50m, memory: 128Mi }
       limits: { memory: 512Mi }

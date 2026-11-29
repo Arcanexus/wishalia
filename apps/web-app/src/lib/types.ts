@@ -12,6 +12,8 @@ export interface Me {
   locale: LocaleChoice;
   /** What this server offers: images need its S3 bucket and imgproxy. */
   features?: { images: boolean };
+  /** The guests' host, shown before an easy-to-type address (docs/addresses.md). */
+  publicOrigin?: string;
 }
 
 export interface List {
@@ -29,6 +31,9 @@ export interface List {
   visibility: "private" | "public";
   /** The open link of a public list, null while private. */
   openUrl: string | null;
+  /** Its easy-to-type address (docs/addresses.md), « livres-de-lea », and that address whole. */
+  openAddress: string | null;
+  openAddressUrl: string | null;
   itemCount: number;
   createdAt: string;
   archivedAt: string | null;
@@ -148,6 +153,9 @@ export interface ShareLink {
   revokedAt: string | null;
   active: boolean;
   createdAt: string;
+  /** Its easy-to-type address (docs/addresses.md), « noel-de-lea », and that address whole. */
+  address: string | null;
+  addressUrl: string | null;
 }
 
 /** A link just made: its address is given once, never listed again. */

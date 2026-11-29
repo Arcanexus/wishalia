@@ -28,7 +28,8 @@ export default defineConfig({
           "default-src": ["self"],
           "script-src": ["self"],
           "style-src": ["self"],
-          "img-src": ["self", "data:"],
+          // blob: the image being added, shown from the device while it is sent (docs/images.md)
+          "img-src": ["self", "data:", "blob:"],
           "connect-src": ["self"],
           // The service worker (src/service-worker.ts) and the manifest, from this app only
           "worker-src": ["self"],

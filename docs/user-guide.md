@@ -61,8 +61,19 @@ The kind says what your relatives can do:
 
 ### Changing the image
 
-The **pencil on the image** opens « Image of … »: pick an image of the link's page, send a photo
-from your device, or frame the one shown.
+The **pencil on the image** opens « Image of … »: pick an image of the link's page, or add your own
+in three ways:
+
+- **« Choose an image »**: a photo or a picture from your device (on a phone, you can also take a
+  photo);
+- **paste it**: copy an image elsewhere (« Copy image » on a site, a screenshot), then Ctrl+V (⌘+V
+  on a Mac) on the page, or the clipboard button. You can also drag it onto the page;
+- **its address**: on a site, « Copy image address », then paste it in « Or the address of an
+  image ».
+
+A bar shows how far it is while the image is sent, then saved. You can then frame the one shown.
+
+![Adding an image: a file, a paste or an address, and the progress bar](images/app-item-image-add.png)
 
 ### Putting the wishes in order
 
@@ -111,6 +122,13 @@ your settings.
 
 « Send… » opens the phone's share menu (texts, WhatsApp, e-mail…). The **QR code** button shows a
 code to scan with a relative's camera, to print or to save as an image.
+
+A link can also get an **easy-to-type address** (the chain button): `wish.example.com/noel-lea`
+instead of a long string of letters, easy to read out on the phone or to write on a card. Wishalia
+suggests one from the list's name and your first name; accents and spaces are sorted out for you.
+Such an address is easier to guess: put nothing secret in it. You can change it (the old one leads to
+the new one for 30 days) or remove it whenever you like. A public list can have one too, in its
+settings.
 
 The **eye** « Preview », on a list, shows what your relatives will see, with examples in place of the
 real names.

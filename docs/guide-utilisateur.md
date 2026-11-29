@@ -63,8 +63,21 @@ Le genre dit ce que vos proches peuvent faire :
 
 ### Changer l'image
 
-Le **crayon sur l'image** ouvre « Image de … » : choisissez une image de la page du lien, envoyez
-une photo de votre appareil, ou recadrez celle qui s'affiche.
+Le **crayon sur l'image** ouvre « Image de … » : choisissez une image de la page du lien, ou
+ajoutez la vôtre de trois façons :
+
+- **« Choisir une image »** : une photo ou une image de votre appareil (sur un téléphone, vous
+  pouvez aussi prendre une photo) ;
+- **la coller** : copiez une image ailleurs (« Copier l'image » sur un site, une capture d'écran),
+  puis Ctrl+V (⌘+V sur Mac) sur la page, ou le bouton du presse-papier. Vous pouvez aussi la faire
+  glisser sur la page ;
+- **son adresse** : sur un site, « Copier l'adresse de l'image », puis collez-la dans le champ
+  « Ou l'adresse d'une image ».
+
+Une barre montre l'avancement pendant que l'image est envoyée puis enregistrée. Vous pouvez ensuite
+recadrer celle qui s'affiche.
+
+![Ajouter une image : fichier, collage ou adresse, et la barre d'avancement](images/app-item-image-add.png)
 
 ### Ranger les envies
 
@@ -116,6 +129,13 @@ donne jamais accès à vos réglages.
 
 « Envoyer… » ouvre le menu de partage du téléphone (SMS, WhatsApp, e-mail…). Le bouton **QR code**
 montre un code à scanner avec l'appareil photo d'un proche, à imprimer ou à enregistrer comme image.
+
+Un lien peut aussi avoir une **adresse facile à taper** (le bouton en forme de chaîne) :
+`wish.example.com/noel-lea` au lieu d'une longue suite de lettres, facile à dicter au téléphone ou à
+écrire sur une carte. Wishalia en propose une à partir du nom de la liste et de votre prénom ; les
+accents et les espaces s'arrangent tout seuls. Une telle adresse se devine plus facilement : n'y
+mettez rien de secret. Vous pouvez la changer (l'ancienne mène à la nouvelle pendant 30 jours) ou la
+retirer quand vous voulez. Une liste publique peut en avoir une aussi, dans ses réglages.
 
 L'**œil** « Aperçu », sur une liste, montre ce que vos proches verront, avec des exemples à la place des vrais
 noms.

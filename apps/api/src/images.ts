@@ -1,9 +1,11 @@
 import { type Database, schema } from "@wishalia/db";
 import { type Crop, isListIcon, type ListIcon } from "@wishalia/domain";
 import {
+  type Download,
   imagePath,
   imageSources,
   type ImageSources,
+  type ImageWarmer,
   type ImgproxySettings,
   type Storage,
 } from "@wishalia/storage";
@@ -15,6 +17,16 @@ import type { Tx } from "./history.js";
 export interface Images {
   storage: Storage;
   imgproxy: ImgproxySettings;
+  /**
+   * Fetches an image address the owner typed or pasted, through the SSRF guard of
+   * @wishalia/storage (fetchImage by default; the tests give their own).
+   */
+  fetchImage?: (url: string) => Promise<Download>;
+  /**
+   * The warm-up of the image cache (IMAGE_CACHE_URL): the sizes of an image just kept or framed
+   * are made at once, in the background. Null or absent: made on their first view.
+   */
+  warmer?: ImageWarmer | null;
 }
 
 interface WithImage {
@@ -78,6 +90,22 @@ export async function imagesOf(
 /** The same, for one item. */
 export async function imageOf(db: Database | Tx, images: Images | null, row: WithImage) {
   return (await imagesOf(db, images, [row])).get(row.id) ?? null;
+}
+
+/**
+ * Has the cache make the sizes of an image shown, in the background (docs/images.md): after an
+ * image was sent, fetched or framed, so that nobody waits for them on the list. Never waits.
+ */
+export function warmImage(images: Images | null, image: ImageSources | null): void {
+  if (!images?.warmer || !image) return;
+  void images.warmer.warm([image.small, image.medium, image.large]);
+}
+
+/** imageOf, then the warm-up of what it found: for the routes that change the image shown. */
+export async function shownImageOf(db: Database | Tx, images: Images | null, row: WithImage) {
+  const image = await imageOf(db, images, row);
+  warmImage(images, image);
+  return image;
 }
 
 /**

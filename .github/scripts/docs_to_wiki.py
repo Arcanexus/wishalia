@@ -36,6 +36,7 @@ PAGES: list[tuple[str, list[tuple[str, str]]]] = [
         ("management-app.md", "Management-app"),
         ("install-app.md", "Install-the-app"),
         ("public-view.md", "Public-view"),
+        ("addresses.md", "Easy-to-type-addresses"),
         ("enrichment.md", "Enrichment"),
         ("live-updates.md", "Live-updates"),
         ("images.md", "Images"),

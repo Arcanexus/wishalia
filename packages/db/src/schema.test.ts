@@ -56,6 +56,7 @@ describe("migrations", () => {
       "events",
       "item_events",
       "series",
+      "share_addresses",
       "share_links",
       "users",
       "wish_images",
@@ -162,5 +163,29 @@ describe("constraints", () => {
           .values({ ownerId: owner.id, tokenHash: "h2", scope: "list", listId, audience: "Léo" }),
       ),
     ).toMatch(/share_links_token_idx|duplicate/);
+  });
+
+  it("gives a link one current readable address, of the address form only", async () => {
+    const owner = first(await db.select({ id: schema.users.id }).from(schema.users).limit(1));
+    const listId = await aList();
+    const link = first(
+      await db
+        .insert(schema.shareLinks)
+        .values({ ownerId: owner.id, tokenHash: "h3", scope: "list", listId, audience: "Mamie" })
+        .returning(),
+    );
+    const address = (value: string) => ({ address: value, ownerId: owner.id, shareLinkId: link.id });
+    await db.insert(schema.shareAddresses).values(address("noel-lea"));
+    expect(await pgError(db.insert(schema.shareAddresses).values(address("noel-lea-2")))).toMatch(
+      /share_addresses_current_idx|duplicate/,
+    );
+    await db
+      .insert(schema.shareAddresses)
+      .values({ ...address("ancienne"), releasedAt: new Date("2026-11-01T00:00:00Z") });
+    for (const wrong of ["Noel", "noel--lea", "lea", "a".repeat(41)]) {
+      expect(
+        await pgError(db.insert(schema.shareAddresses).values({ ...address(wrong), releasedAt: new Date() })),
+      ).toMatch(/share_addresses_form/);
+    }
   });
 });

@@ -75,6 +75,8 @@ export function fakeEvent({
     params,
     cookies: jar.cookies,
     getClientAddress: () => "10.0.0.7",
+    /** The (app) layout's data: who is signed in. */
+    parent: async () => ({ me: { displayName: "Léa Martin", publicOrigin: "https://wishalia.test" } }),
     /** What a load said it depends on (invalidate), for the live pages. */
     depends: (...keys: string[]) => void dependencies.push(...keys),
     dependencies,

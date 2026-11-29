@@ -4,9 +4,8 @@ import { eq, type SQL } from "drizzle-orm";
 import { PgDialect } from "drizzle-orm/pg-core";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { memoryStorage } from "@wishalia/storage";
+import { FetchError, memoryStorage } from "@wishalia/storage";
 
-import { FetchError } from "./fetch.js";
 import { claim, enrichNext, RETRY_DELAY_MS, RUN_TIMEOUT_MS } from "./jobs.js";
 
 /** The one row a query gives, or the test fails. */
@@ -248,9 +247,15 @@ describe("the images of the page", () => {
   it("keeps four real, large enough images in the bucket, and shows the first", async () => {
     const storage = memoryStorage();
     const item = await wish();
-    expect(await enrichNext({ db, fetchPage: page(gallery), storage, fetchImage, now })).toBe("done");
+    const warmed: unknown[] = [];
+    const warmImages = (keys: readonly string[], shown: string | null) => warmed.push([keys, shown]);
+    expect(await enrichNext({ db, fetchPage: page(gallery), storage, fetchImage, warmImages, now })).toBe(
+      "done",
+    );
     const kept = await images(item.id);
     expect(kept).toHaveLength(4);
+    // The cache makes their thumbnails at once, every size of the one shown
+    expect(warmed).toEqual([[kept.map((image) => image.key), kept[0]?.key]]);
     expect(kept.map((image) => [image.width, image.height, image.source])).toEqual([
       [800, 800, "page"],
       [600, 400, "page"],
@@ -297,7 +302,13 @@ describe("the images of the page", () => {
       })
       .where(eq(schema.wishes.id, item.id));
 
-    expect(await enrichNext({ db, fetchPage: page(gallery), storage, fetchImage, now })).toBe("done");
+    const warmed: unknown[] = [];
+    const warmImages = (keys: readonly string[], shown: string | null) => warmed.push([keys.length, shown]);
+    expect(await enrichNext({ db, fetchPage: page(gallery), storage, fetchImage, warmImages, now })).toBe(
+      "done",
+    );
+    // The owner's own image stays shown: only the proposals' thumbnails
+    expect(warmed).toEqual([[4, null]]);
     const second = await images(item.id);
     expect(second).toHaveLength(5);
     expect(second.some((image) => first.some((old) => old.id === image.id && image.source === "page"))).toBe(
@@ -333,8 +344,13 @@ describe("the images of the page", () => {
         .where(eq(schema.wishes.id, item.id));
       return fetchImage(link);
     };
-    expect(await enrichNext({ db, fetchPage: page(gallery), storage, fetchImage: moving, now })).toBe("done");
+    const warmed: unknown[] = [];
+    const warmImages = (keys: readonly string[]) => warmed.push(keys);
+    expect(
+      await enrichNext({ db, fetchPage: page(gallery), storage, fetchImage: moving, warmImages, now }),
+    ).toBe("done");
     expect(storage.objects.size).toBe(0);
+    expect(warmed).toEqual([]);
     expect(await images(item.id)).toEqual([]);
     expect(await read(item.id)).toMatchObject({ title: "Lampe en laiton", enrichment: "running" });
     await db.update(schema.wishes).set({ enrichment: null }).where(eq(schema.wishes.id, item.id));

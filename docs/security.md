@@ -53,6 +53,11 @@ The API is internal: only the two frontends reach it, server side, and a Network
   management app's own pages (`camera=(self)`), for the barcode scan of the quick add: the browser
   asks the person first, the image never leaves the device (the browser's `BarcodeDetector` reads
   it), and only the number read is used. The guests' frontend keeps the camera off.
+- Easy-to-type addresses of share links ([Easy-to-type addresses](addresses.md)) can be guessed,
+  by design, and the owner is told so: at least 4 characters, reserved words for the host's pages,
+  ten misses a minute per client address before every address answers `429`, the same `404` as an
+  unknown token, and a released address held 30 days for its owner, so that nobody takes over the
+  guests of an address printed on a card.
 - Cookies: the session shared between the two hosts is `__Secure-` (a `__Host-` cookie cannot be
   shared), `__Host-` is kept for host-only cookies such as CSRF.
 - Sign-in: no password anywhere; OIDC, passkeys and single-use magic links (stored hashed), on
@@ -70,7 +75,9 @@ The API is internal: only the two frontends reach it, server side, and a Network
   address is public by design; it opens nothing once the list is private or archived. Through it,
   nobody else's name is shown, and gifts are limited to 5 a minute per address. The search gives
   names and counts only, never anything about a gift, and pages stay `noindex`.
-- Images: the worker fetches a page's images through the same SSRF guard as the page, and every
+- Images: the worker fetches a page's images through the same SSRF guard as the page, and the API
+  uses that guard (shared in `@wishalia/storage`) for an image address the owner gives, 20 a minute
+  per owner, the address never kept; every
   image (the page's or the owner's) is read from its bytes: JPEG, PNG, WebP, GIF, AVIF or HEIC only,
   never SVG, 10 MB and 50 megapixels at most. Browsers only get signed imgproxy paths, served on
   the frontends' own host (`img-src 'self'`); imgproxy reads only the image files (the volume, read-only, or the bucket), is reachable only from

@@ -1,6 +1,6 @@
 import { json } from "@sveltejs/kit";
 
-import { isWellFormedToken, publicFetch } from "#lib/server/api.ts";
+import { isWellFormedKey, publicFetch } from "#lib/server/api.ts";
 
 import type { RequestHandler } from "./$types";
 
@@ -14,7 +14,7 @@ const notFound = () =>
  */
 export const GET: RequestHandler = async (event) => {
   const { token } = event.params;
-  if (!isWellFormedToken(token)) return notFound();
+  if (!isWellFormedKey(token)) return notFound();
   const response = await publicFetch(event, token, "/public/live");
   if (response.status === 404) return notFound();
   if (!response.ok)

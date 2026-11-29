@@ -1,5 +1,7 @@
 import type { Cookies } from "@sveltejs/kit";
 
+import { linkPath } from "./api.ts";
+
 /**
  * What a guest without an account gave through a link, kept on their device so that they can see
  * it and withdraw it. The withdraw key the API gave once is the only proof that the gift is theirs:
@@ -55,7 +57,7 @@ export function readGifts(cookies: Cookies): StoredGift[] {
 }
 
 export function writeGifts(cookies: Cookies, token: string, gifts: StoredGift[], secure: boolean): void {
-  const path = `/s/${token}`;
+  const path = linkPath(token);
   if (gifts.length === 0) {
     cookies.delete(GIFTS_COOKIE, { path, secure });
     return;
@@ -84,7 +86,7 @@ export const readUnfolded = (cookies: Cookies) => cookies.get(UNFOLDED_COOKIE) =
 
 export function writeUnfolded(cookies: Cookies, token: string, secure: boolean): void {
   cookies.set(UNFOLDED_COOKIE, "1", {
-    path: `/s/${token}`,
+    path: linkPath(token),
     maxAge: MAX_AGE,
     httpOnly: true,
     sameSite: "lax",

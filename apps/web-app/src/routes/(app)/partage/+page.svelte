@@ -1,11 +1,14 @@
 <script lang="ts">
-  import { onMount } from "svelte";
+  import { onMount, untrack } from "svelte";
   import { enhance } from "$app/forms";
 
   import { appMessages } from "@wishalia/i18n/messages/app";
   import Icon from "@wishalia/ui/Icon.svelte";
   import { useI18n } from "@wishalia/ui/i18n.ts";
 
+  import { normalizeAddress } from "@wishalia/domain";
+
+  import AddressEditor from "#lib/AddressEditor.svelte";
   import IconButton from "#lib/IconButton.svelte";
 
   import type { ShareLink } from "#lib/types.ts";
@@ -32,6 +35,36 @@
   }
 
   const createValues = $derived(form?.create ?? null);
+  const ra = $derived(appMessages(i18n.locale).readableAddress);
+  // The guests' host, before an easy-to-type address (docs/addresses.md)
+  const origin = $derived(data.publicOrigin ?? "");
+  const host = $derived.by(() => {
+    try {
+      return new URL(origin).host;
+    } catch {
+      return "";
+    }
+  });
+  /** What the address failure of the page is about: one link, by its id. */
+  const addressResult = $derived(form && "address" in form ? form.address : null);
+  const failureFor = (id: string) =>
+    addressResult && addressResult.id === id && "error" in addressResult
+      ? (addressResult as { error: string; typed: string; suggestions: string[] })
+      : null;
+  const savedFor = (id: string) =>
+    Boolean(addressResult && addressResult.id === id && "saved" in addressResult);
+  const removedFor = (id: string) =>
+    Boolean(addressResult && addressResult.id === id && "removed" in addressResult);
+  // The new link's address: suggested from what is shared, until the person writes their own
+  let chosenTarget = $state(
+    untrack(() => form?.create?.target ?? data.preset ?? data.targets[0]?.value ?? ""),
+  );
+  let newAddress = $state(untrack(() => form?.create?.address ?? ""));
+  let wantsAddress = $state(untrack(() => Boolean(form?.create?.address)));
+  const newSuggestion = $derived(data.suggestions[chosenTarget] ?? "");
+  const shownUrl = $derived(
+    form && "created" in form && form.created ? (form.created.readable?.url ?? form.created.url) : "",
+  );
   let showQr = $state(false);
   let hydrated = $state(false);
   onMount(() => (hydrated = true));
@@ -58,9 +91,20 @@
       id="lien"
       type="text"
       readonly
-      value={form.created.url}
+      value={shownUrl}
       onfocus={(event) => event.currentTarget.select()}
     />
+    {#if form.created.readable}
+      <p class="muted help long">
+        <Icon name="link" />{m.alsoLong}
+        <span class="long-url">{form.created.url}</span>
+      </p>
+    {:else if form.created.addressError}
+      <p class="notice error" role="alert">
+        {ra.errors[form.created.addressError.error] ?? ra.failed}
+        {m.addressLater}
+      </p>
+    {/if}
     <div class="created-body">
       <div class="created-link">
         <div class="actions">
@@ -68,16 +112,12 @@
             <button
               type="button"
               class="accent"
-              onclick={() => navigator.share({ title: m.shareTitle, url: form.created.url }).catch(() => {})}
+              onclick={() => navigator.share({ title: m.shareTitle, url: shownUrl }).catch(() => {})}
             >
               <Icon name="send" />{m.send}
             </button>
           {/if}
-          <button
-            type="button"
-            class={canShare ? "secondary" : "accent"}
-            onclick={() => copy(form.created.url)}
-          >
+          <button type="button" class={canShare ? "secondary" : "accent"} onclick={() => copy(shownUrl)}>
             <Icon name={copied ? "check" : "copy"} />{copied ? m.copied : m.copy}
           </button>
           <IconButton
@@ -137,15 +177,22 @@
       action="?/create"
       use:enhance={() => {
         copied = false;
-        return async ({ update }) => update();
+        return async ({ result, update }) => {
+          await update();
+          // The next link starts without an address, until asked for
+          if (result.type === "success") {
+            wantsAddress = false;
+            newAddress = "";
+          }
+        };
       }}
     >
       <div class="fields">
         <div class="wide">
           <label for="cible">{m.target}</label>
-          <select id="cible" name="target" required>
+          <select id="cible" name="target" required bind:value={chosenTarget}>
             {#each data.targets as target (target.value)}
-              <option value={target.value} selected={(createValues?.target ?? data.preset) === target.value}>
+              <option value={target.value}>
                 {target.label}
               </option>
             {/each}
@@ -174,6 +221,42 @@
             aria-invalid={createValues?.error === "invalid_expires" ? "true" : undefined}
           />
           <p id="fin-aide" class="muted help">{m.untilHelp}</p>
+        </div>
+        <div class="wide">
+          {#if wantsAddress}
+            <label for="nouvelle-adresse">{ra.title} {m.optional}</label>
+            <div class="prefixed">
+              <span class="prefix" aria-hidden="true">{host}/</span>
+              <input
+                id="nouvelle-adresse"
+                name="address"
+                bind:value={newAddress}
+                placeholder={newSuggestion}
+                maxlength="60"
+                autocomplete="off"
+                autocapitalize="none"
+                spellcheck="false"
+                aria-describedby="nouvelle-adresse-aide"
+              />
+            </div>
+            <p id="nouvelle-adresse-aide" class="muted help">
+              {#if normalizeAddress(newAddress)}
+                {ra.preview} <strong>{host}/{normalizeAddress(newAddress)}</strong>.
+              {/if}
+              {ra.warning}
+            </p>
+          {:else}
+            <button
+              type="button"
+              class="secondary"
+              onclick={() => {
+                wantsAddress = true;
+                newAddress = newSuggestion;
+              }}
+            >
+              <Icon name="link" />{ra.add}
+            </button>
+          {/if}
         </div>
       </div>
       <button type="submit">{m.create}</button>
@@ -205,6 +288,21 @@
                 ? ` · ${m.expires(day(link.expiresAt))}`
                 : ""}
             </p>
+            {#key `${link.id}:${link.address}`}
+              <AddressEditor
+                uid="lien-{link.id}"
+                linkId={link.id}
+                current={link.address}
+                currentUrl={link.addressUrl}
+                suggestion={data.suggestions[
+                  link.scope === "list" ? `list:${link.listId}` : `event:${link.eventId}`
+                ] ?? ""}
+                {origin}
+                failure={failureFor(link.id)}
+                saved={savedFor(link.id)}
+                removed={removedFor(link.id)}
+              />
+            {/key}
           </div>
           <details class="revoke">
             <summary>{m.revoke}</summary>
@@ -341,6 +439,46 @@
   .help {
     font-size: 0.95rem;
     margin: 0.4rem 0 0;
+  }
+  .long {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.3rem 0.4rem;
+  }
+  .long-url {
+    overflow-wrap: anywhere;
+    font-size: 0.85rem;
+  }
+  .prefixed {
+    display: flex;
+    align-items: stretch;
+    border: 2px solid var(--border);
+    border-radius: 10px;
+    background: var(--surface);
+    overflow: hidden;
+  }
+  .prefixed:focus-within {
+    outline: 3px solid var(--focus);
+    outline-offset: 2px;
+  }
+  .prefix {
+    display: flex;
+    align-items: center;
+    padding: 0 0.1rem 0 0.75rem;
+    color: var(--text-2);
+    white-space: nowrap;
+    max-width: 55%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .prefixed input {
+    flex: 1;
+    min-width: 6rem;
+    border: 0;
+    border-radius: 0;
+    padding-left: 0.1rem;
+    outline: none;
   }
   .notice {
     margin: 0 0 1rem;

@@ -1,0 +1,245 @@
+import type { InjectOptions } from "fastify";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+
+import { ADDRESS_CHANGES_PER_MINUTE } from "../addresses.js";
+import { createTestApp, OWNER_EMAIL, signIn, type TestApp } from "../test/app.js";
+import { ADDRESS_MISSES_PER_MINUTE } from "./public/index.js";
+
+const FAMILY_EMAIL = "cousin@example.test";
+let clock = new Date("2026-12-01T10:00:00Z");
+const later = (days: number) => (clock = new Date(clock.getTime() + days * 24 * 3600 * 1000));
+let t: TestApp;
+let owner: string;
+let cousin: string;
+
+beforeAll(async () => {
+  t = await createTestApp({ OWNER_EMAILS: `${OWNER_EMAIL},${FAMILY_EMAIL}` }, () => clock);
+  owner = await signIn(t, OWNER_EMAIL);
+  cousin = await signIn(t, FAMILY_EMAIL);
+}, 30_000);
+
+afterAll(async () => {
+  await t.close();
+});
+
+interface Answer {
+  status: number;
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- JSON answers, read field by field
+  body: any;
+}
+
+async function send(options: InjectOptions): Promise<Answer> {
+  const response = await t.app.inject(options);
+  return { status: response.statusCode, body: response.body ? response.json() : null };
+}
+
+const manage = (
+  cookie: string,
+  method: NonNullable<InjectOptions["method"]>,
+  url: string,
+  payload?: object,
+) => send({ method, url: `/manage${url}`, headers: { cookie }, ...(payload ? { payload } : {}) });
+
+/** The guests' view through a readable address, from one client address. */
+const visit = (address: string, ip = "203.0.113.7") =>
+  send({ method: "GET", url: "/public/view", headers: { "x-share-address": address }, remoteAddress: ip });
+
+async function link(cookie: string, listId: string, audience: string) {
+  const created = await manage(cookie, "POST", "/share-links", { scope: "list", listId, audience });
+  expect(created.status).toBe(201);
+  return created.body as { id: string; token: string };
+}
+
+let listId: string;
+let cousinList: string;
+
+beforeAll(async () => {
+  listId = (await manage(owner, "POST", "/lists", { name: "Noël" })).body.id;
+  cousinList = (await manage(cousin, "POST", "/lists", { name: "Noël" })).body.id;
+  await manage(owner, "POST", "/items", { input: "Lampe", listId });
+});
+
+describe("a share link's readable address", () => {
+  it("is normalised, listed with the link, and opens what the link opens", async () => {
+    const mamie = await link(owner, listId, "Mamie");
+    const set = await manage(owner, "PUT", `/share-links/${mamie.id}/address`, { address: " Noël de Léa " });
+    expect(set.status).toBe(200);
+    expect(set.body).toMatchObject({
+      address: "noel-de-lea",
+      addressUrl: "https://wishalia.test/noel-de-lea",
+    });
+    const listed = (await manage(owner, "GET", "/share-links")).body.find(
+      (row: { id: string }) => row.id === mamie.id,
+    );
+    expect(listed.address).toBe("noel-de-lea");
+    const view = await visit("noel-de-lea");
+    expect(view.status).toBe(200);
+    expect(view.body.audience).toBe("Mamie");
+    // Asking again for the same changes nothing
+    expect(
+      (await manage(owner, "PUT", `/share-links/${mamie.id}/address`, { address: "noel-de-lea" })).status,
+    ).toBe(200);
+  });
+
+  it("refuses what cannot be an address, and says why", async () => {
+    const other = await link(owner, listId, "Les cousins");
+    for (const [typed, reason] of [
+      ["Léa", "too_short"],
+      ["a".repeat(50), "too_long"],
+      ["Préférences", "reserved"],
+    ] as const) {
+      const refused = await manage(owner, "PUT", `/share-links/${other.id}/address`, { address: typed });
+      expect(refused.status).toBe(400);
+      expect(refused.body).toMatchObject({ error: "address_invalid", reason });
+    }
+    expect((await manage(owner, "PUT", `/share-links/${other.id}/address`, {})).status).toBe(400);
+  });
+
+  it("is one person's: somebody else gets free ones to choose from", async () => {
+    const theirs = await link(cousin, cousinList, "Tata");
+    const taken = await manage(cousin, "PUT", `/share-links/${theirs.id}/address`, {
+      address: "noel-de-lea",
+    });
+    expect(taken.status).toBe(409);
+    expect(taken.body).toMatchObject({ error: "address_taken", address: "noel-de-lea" });
+    expect(taken.body.suggestions).toEqual(["noel-de-lea-2", "noel-de-lea-3", "noel-de-lea-4"]);
+    // Nobody changes another person's link
+    expect((await manage(cousin, "DELETE", `/share-links/${theirs.id}/address`)).status).toBe(200);
+    const [mamie] = (await manage(owner, "GET", "/share-links")).body.filter(
+      (row: { address: string | null }) => row.address,
+    );
+    expect(
+      (await manage(cousin, "PUT", `/share-links/${mamie.id}/address`, { address: "volee" })).status,
+    ).toBe(404);
+  });
+
+  it("changes: the former address leads to the new one for a while, then frees itself", async () => {
+    const mamie = (await manage(owner, "GET", "/share-links")).body.find(
+      (row: { address: string | null }) => row.address === "noel-de-lea",
+    );
+    const moved = await manage(owner, "PUT", `/share-links/${mamie.id}/address`, { address: "noel-mamie" });
+    expect(moved.body.address).toBe("noel-mamie");
+    expect(await visit("noel-de-lea")).toEqual({
+      status: 404,
+      body: { error: "link_moved", address: "noel-mamie" },
+    });
+    // Held for the owner: nobody else takes it
+    const theirs = await link(cousin, cousinList, "Tonton");
+    expect(
+      (await manage(cousin, "PUT", `/share-links/${theirs.id}/address`, { address: "noel-de-lea" })).status,
+    ).toBe(409);
+    later(31);
+    expect((await visit("noel-de-lea")).body).toEqual({ error: "link_not_found" });
+    const freed = await manage(cousin, "PUT", `/share-links/${theirs.id}/address`, {
+      address: "noel-de-lea",
+    });
+    expect(freed.status).toBe(200);
+    expect((await visit("noel-de-lea")).body.audience).toBe("Tonton");
+  });
+
+  it("moves an address between the owner's own links, and goes away with a revoked link", async () => {
+    const a = await link(owner, listId, "Parrain");
+    const b = await link(owner, listId, "Marraine");
+    await manage(owner, "PUT", `/share-links/${a.id}/address`, { address: "pour-parrain" });
+    const moved = await manage(owner, "PUT", `/share-links/${b.id}/address`, { address: "pour-parrain" });
+    expect(moved.status).toBe(200);
+    expect((await visit("pour-parrain")).body.audience).toBe("Marraine");
+    const listed = (await manage(owner, "GET", "/share-links")).body;
+    expect(listed.find((row: { id: string }) => row.id === a.id).address).toBeNull();
+
+    const revoked = await manage(owner, "POST", `/share-links/${b.id}/revoke`);
+    expect(revoked.body.address).toBeNull();
+    expect((await visit("pour-parrain")).status).toBe(404);
+    // A revoked link takes no address any more
+    expect(
+      (await manage(owner, "PUT", `/share-links/${b.id}/address`, { address: "autre-nom" })).status,
+    ).toBe(404);
+    // But the owner can give it to another of their links at once
+    expect(
+      (await manage(owner, "PUT", `/share-links/${a.id}/address`, { address: "pour-parrain" })).status,
+    ).toBe(200);
+    expect((await manage(owner, "DELETE", `/share-links/${a.id}/address`)).body.address).toBeNull();
+    expect((await visit("pour-parrain")).status).toBe(404);
+  });
+
+  it("slows down whoever tries addresses that open nothing", async () => {
+    const ip = "198.51.100.9";
+    for (let n = 0; n < ADDRESS_MISSES_PER_MINUTE; n += 1) {
+      expect((await visit(`prenom-${n}`, ip)).status).toBe(404);
+    }
+    // Past the limit, even an address that exists answers 429 to them
+    expect((await visit("noel-mamie", ip)).status).toBe(429);
+    expect((await visit("noel-mamie")).status).toBe(200);
+    // A malformed one too, and nothing is looked up
+    expect((await visit("NOEL", "192.0.2.1")).status).toBe(404);
+  });
+
+  it("limits how many addresses an owner tries in a minute", async () => {
+    const tries = await link(owner, listId, "Essais");
+    let last = 200;
+    for (let n = 0; n <= ADDRESS_CHANGES_PER_MINUTE; n += 1) {
+      last = (await manage(owner, "PUT", `/share-links/${tries.id}/address`, { address: `essai-${n}` }))
+        .status;
+    }
+    expect(last).toBe(429);
+    later(1);
+  });
+});
+
+describe("a public list's readable address", () => {
+  let publicList: string;
+
+  beforeAll(async () => {
+    publicList = (await manage(owner, "POST", "/lists", { name: "Livres" })).body.id;
+  });
+
+  it("only while the list is public", async () => {
+    const refused = await manage(owner, "PUT", `/lists/${publicList}/address`, { address: "livres-alex" });
+    expect(refused).toEqual({ status: 409, body: { error: "list_not_public" } });
+    expect(
+      (await manage(cousin, "PUT", `/lists/${publicList}/address`, { address: "livres-x" })).status,
+    ).toBe(404);
+  });
+
+  it("opens the open link, shows on the list and in the home page's search", async () => {
+    await manage(owner, "PATCH", `/lists/${publicList}`, { visibility: "public" });
+    const set = await manage(owner, "PUT", `/lists/${publicList}/address`, { address: "Livres d'Alex" });
+    expect(set.status).toBe(200);
+    expect(set.body).toMatchObject({
+      openAddress: "livres-d-alex",
+      openAddressUrl: "https://wishalia.test/livres-d-alex",
+    });
+    expect(set.body.openUrl).toMatch(/\/s\/[A-Za-z0-9_-]{43}$/);
+    expect((await visit("livres-d-alex")).body.list.name).toBe("Livres");
+    const home = await send({ method: "GET", url: "/public/home?q=livres" });
+    expect(home.body.lists.map((list: { path: string }) => list.path)).toContain("/livres-d-alex");
+  });
+
+  it("stops while the list is private, and comes back with it", async () => {
+    await manage(owner, "PATCH", `/lists/${publicList}`, { visibility: "private" });
+    expect((await visit("livres-d-alex")).status).toBe(404);
+    // Still the owner's: nobody takes it meanwhile
+    const theirs = await link(cousin, cousinList, "Mamie");
+    expect(
+      (await manage(cousin, "PUT", `/share-links/${theirs.id}/address`, { address: "livres-d-alex" })).status,
+    ).toBe(409);
+    const again = await manage(owner, "PATCH", `/lists/${publicList}`, { visibility: "public" });
+    expect(again.body.openAddress).toBe("livres-d-alex");
+    expect((await visit("livres-d-alex")).status).toBe(200);
+  });
+
+  it("can be removed, and goes with the deleted list", async () => {
+    const removed = await manage(owner, "DELETE", `/lists/${publicList}/address`);
+    expect(removed.body.openAddress).toBeNull();
+    await manage(owner, "PUT", `/lists/${publicList}/address`, { address: "livres-d-alex" });
+    expect((await manage(owner, "DELETE", `/lists/${publicList}`)).status).toBe(204);
+    expect((await visit("livres-d-alex")).status).toBe(404);
+    expect((await manage(owner, "DELETE", `/lists/${publicList}/address`)).status).toBe(404);
+  });
+});
+
+describe("the owner's details", () => {
+  it("give the guests' host, for the address field", async () => {
+    expect((await manage(owner, "GET", "/me")).body.publicOrigin).toBe("https://wishalia.test");
+  });
+});
