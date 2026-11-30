@@ -1,5 +1,5 @@
 import { error, redirect, type RequestEvent } from "@sveltejs/kit";
-import { isWellFormedAddress, normalizeAddress } from "@wishalia/domain";
+import { isWellFormedAddress, linkOfParticipationKey, normalizeAddress } from "@wishalia/domain";
 
 import type { GoneGift, PublicView } from "@wishalia/ui/public/types.ts";
 
@@ -15,14 +15,21 @@ type ApiEvent = Pick<RequestEvent, "request" | "getClientAddress">;
 export const isWellFormedToken = (value: string) => /^[A-Za-z0-9_-]{43}$/.test(value);
 
 /**
- * What names a link in this host's addresses: its token (/s/<token>), or its readable address
- * (/<address>, docs/addresses.md). The two forms never meet: a token has 43 characters, upper case
- * and underscores, an address 40 at most, lowercase.
+ * What names a link in this host's addresses: its token (/s/<token>), its readable address
+ * (/<address>, docs/addresses.md), or a participation key (/s/p.<link id>, the way back from
+ * « Mes participations » for whom gave signed in, docs/participations.md). The three never meet: a
+ * token has 43 characters, upper case and underscores, an address 40 at most, lowercase, and only
+ * a participation key has a dot.
  */
-export const isWellFormedKey = (value: string) => isWellFormedToken(value) || isWellFormedAddress(value);
+export const isWellFormedKey = (value: string) =>
+  isWellFormedToken(value) || isWellFormedAddress(value) || linkOfParticipationKey(value) !== null;
+
+/** The header that carries a key to the API: a token, an address, or a participation key. */
+const keyHeader = (key: string) =>
+  isWellFormedToken(key) ? "x-share-token" : linkOfParticipationKey(key) ? "x-share-via" : "x-share-address";
 
 /** Where the link's page is, as the guest's browser sees it: the cookies of the link live there. */
-export const linkPath = (key: string) => (isWellFormedToken(key) ? `/s/${key}` : `/${key}`);
+export const linkPath = (key: string) => (isWellFormedAddress(key) ? `/${key}` : `/s/${key}`);
 
 export function apiUrl(): string {
   const url =
@@ -45,7 +52,7 @@ export async function publicFetch(
 ): Promise<Response> {
   const headers = new Headers({
     accept: "application/json",
-    [isWellFormedToken(token) ? "x-share-token" : "x-share-address"]: token,
+    [keyHeader(token)]: token,
     "x-forwarded-for": event.getClientAddress(),
     ...extra,
   });

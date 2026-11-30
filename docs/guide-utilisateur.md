@@ -199,6 +199,14 @@ tous d'un coup.
 
 ![Offrir une envie](images/public-give.png)
 
+### Retrouver ses participations
+
+Connecté avant d'offrir, vous retrouvez vos cadeaux dans l'application : sous vos listes, **« Mes
+participations »** montre chaque liste où vous avez offert ou participé, avec ce que vous avez donné.
+Touchez la carte pour rouvrir la liste. Un cadenas veut dire que le lien de partage ne s'ouvre plus.
+
+![Mes participations](images/app-participations.png)
+
 ## Affichage, langue et application
 
 - Le bouton d'**affichage** (soleil, lune ou écran), en haut à droite, règle le mode clair ou sombre, le thème (Neutre, Noël)

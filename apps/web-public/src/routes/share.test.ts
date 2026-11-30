@@ -210,6 +210,26 @@ describe("the page of a readable address (docs/addresses.md)", () => {
   });
 });
 
+describe("the way back from « Mes participations » (docs/participations.md)", () => {
+  const KEY = "p.0b9e2c4a-1d2f-4e5a-9b8c-7d6e5f4a3b2c";
+
+  it("sends the participation key in its own header, with the session", async () => {
+    const calls = api(() => json(view()));
+    const { value } = await run(event(KEY, "wishalia.session_token=abc").event);
+    expect(value?.view.audience).toBe("Mamie");
+    expect(calls[0]?.headers.get("x-share-via")).toBe(KEY);
+    expect(calls[0]?.headers.get("x-share-token")).toBeNull();
+    expect(calls[0]?.headers.get("x-share-address")).toBeNull();
+    expect(calls[0]?.headers.get("cookie")).toBe("wishalia.session_token=abc");
+  });
+
+  it("stays at /s/<key>, and opens nothing for a key the API refuses", async () => {
+    api(() => json({ error: "link_not_found" }, 404));
+    const { thrown } = await run(event(KEY).event);
+    expect(thrown).toMatchObject({ status: 404 });
+  });
+});
+
 describe("/preferences", () => {
   const post = (retour: string, mode: App.Locals["mode"] = "device", fields: Record<string, string> = {}) => {
     const set = vi.fn();

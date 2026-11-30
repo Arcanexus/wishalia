@@ -1,6 +1,6 @@
 import type { Database } from "@wishalia/db";
 import { schema } from "@wishalia/db";
-import { isShareLinkActive, resolveViewer, type ViewerRole } from "@wishalia/domain";
+import { isShareLinkActive, linkOfParticipationKey, resolveViewer, type ViewerRole } from "@wishalia/domain";
 import { and, eq, isNull } from "drizzle-orm";
 import type { FastifyPluginAsync } from "fastify";
 
@@ -37,6 +37,11 @@ export const OPEN_LINK_GIFTS_PER_MINUTE = 5;
 export const SHARE_TOKEN_HEADER = "x-share-token";
 /** Or the readable address of the link (docs/addresses.md), when the guest typed that one. */
 export const SHARE_ADDRESS_HEADER = "x-share-address";
+/**
+ * Or a participation key (`p.<link id>`, docs/participations.md): the way back to a link from
+ * « Mes participations » in the app, for a signed-in person with an active gift through it.
+ */
+export const SHARE_VIA_HEADER = "x-share-via";
 /**
  * Addresses that open nothing, per minute and per client address: a family member mistyping is
  * fine; past it, every address answers 429 for the rest of the minute, so nobody can try a
@@ -88,7 +93,9 @@ export const publicRoutes: FastifyPluginAsync<PublicDeps> = async (app, deps) =>
     shared.addHook("onRequest", async (request, reply) => {
       const token = request.headers[SHARE_TOKEN_HEADER];
       const address = request.headers[SHARE_ADDRESS_HEADER];
+      const via = linkOfParticipationKey(request.headers[SHARE_VIA_HEADER]);
       let link: typeof schema.shareLinks.$inferSelect | undefined;
+      let session: Awaited<ReturnType<typeof auth.api.getSession>> | undefined;
       if (isWellFormedToken(token)) {
         [link] = await db
           .select()
@@ -106,6 +113,24 @@ export const publicRoutes: FastifyPluginAsync<PublicDeps> = async (app, deps) =>
         }
         link = resolved?.link;
         if (!link || !isShareLinkActive(link, at)) addressMisses.hit(request.ip, at);
+      } else if (via !== null) {
+        // The link's id is no secret: it opens only for whom gave through it, signed in
+        session = await auth.api.getSession({ headers: toHeaders(request) });
+        if (session) {
+          [link] = await db
+            .select({ link: schema.shareLinks })
+            .from(schema.shareLinks)
+            .innerJoin(schema.contributions, eq(schema.contributions.shareLinkId, schema.shareLinks.id))
+            .where(
+              and(
+                eq(schema.shareLinks.id, via),
+                eq(schema.contributions.contributorId, session.user.id),
+                eq(schema.contributions.status, "active"),
+              ),
+            )
+            .limit(1)
+            .then((rows) => rows.map((row) => row.link));
+        }
       }
       if (!link || !isShareLinkActive(link, now())) {
         return reply.status(404).send({ error: "link_not_found" });
@@ -132,7 +157,7 @@ export const publicRoutes: FastifyPluginAsync<PublicDeps> = async (app, deps) =>
             : [];
         if (!target) return reply.status(404).send({ error: "link_not_found" });
       }
-      const session = await auth.api.getSession({ headers: toHeaders(request) });
+      session ??= await auth.api.getSession({ headers: toHeaders(request) });
       const deviceMarkerUserIds = readDeviceMarker(
         secret,
         readCookie(request.headers.cookie, deviceMarkerCookieName(config)),

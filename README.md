@@ -68,6 +68,7 @@ server, not hidden in the page.
 | 🎄 **A face per list**   | Sixteen icons in the theme's colours, or your own image.                     |
 | 🗃️ **Tidy up**           | Archive a list or a wish and restore it, or delete it for good, at once.     |
 | 🔀 **Carry on**          | Move a wish to the next occasion's list with what was given, or copy it.     |
+| 🧾 **My participations** | The lists you gave to, with what you gave, a tap away from your own.         |
 | 👵 **For every age**     | Large touch targets, bigger text on demand, help on every page, no password. |
 | 💾 **Nothing to save**   | Every setting is saved as it changes: no « Save » button to forget.          |
 | 📱 **On the phone**      | Installs like an app; « Partager » from any shop adds a wish.                |

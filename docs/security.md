@@ -27,6 +27,9 @@ A gift made without an event keeps the secret of the list it was made on, wherev
 moved: moving a wish to a list whose secret is lifted shows nothing more
 ([Moving and copying](move-copy.md)). Moving and copying are always allowed, with the same answer,
 whatever was given.
+« Mes participations » shows a person only their own gifts, and never one on their own lists
+(`participationsOf`, [My participations](participations.md)); its way back to a list (a participation
+key, the link's id) opens only for a session with an active gift through that link.
 It also closes the indirect leaks: page titles and link previews never reflect the state of a list,
 the owner gets no notification of a contribution, and no Prometheus metric describes contributions
 (see [Monitoring](monitoring.md)).
@@ -37,7 +40,11 @@ the owner gets no notification of a contribution, and no Prometheus metric descr
 | ----------------- | -------------------------- | ------------------------ |
 | Host              | `<product>.<domain>`       | `app.<product>.<domain>` |
 | API routes        | `/public/*`                | `/manage/*`              |
-| Contribution data | after the anti-spoil check | never                    |
+| Contribution data | after the anti-spoil check | never (\*)               |
+
+(\*) But the person's own gifts on the lists of others, « Mes participations »
+(`GET /manage/participations`): never one on their own lists, never anybody else's
+([My participations](participations.md)).
 
 The [REST API v1](rest-api.md), when on, has its own host (`hosts.api`): the ingress only forwards
 `/v1` there, and the API refuses any other route on that host. It authenticates by personal access

@@ -66,6 +66,17 @@ export const app: AppMessages = {
     importQuestion: "Are your wishes on another site (Wishlistr, a spreadsheet…)?",
     importLink: "Import a list",
   },
+  participations: {
+    title: "Lists I give to",
+    help: "Your family's lists where you gave or chipped in, signed in.",
+    none: "Nothing yet. When you give or chip in on a family member's list while signed in, it shows here.",
+    forWhom: (names) => `For ${names}`,
+    open: (name) => `Open “${name}”`,
+    openTip: "Open the list",
+    closed: "This share link no longer opens",
+    gifts: (n) => (n === 1 ? "Your gift" : `Your ${n} gifts`),
+    reserved: (n) => (n === 1 ? "Reserved" : `${n} reserved`),
+  },
   quickAdd: {
     title: "Add a wish",
     label: "A link, or a few words",

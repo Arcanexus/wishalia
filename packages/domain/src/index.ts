@@ -215,3 +215,11 @@ export {
   type GiftEventChoice,
 } from "./events.js";
 export { cameAlong, copiedWish, giftListOf, type CopiedFields } from "./transfer.js";
+export {
+  linkOfParticipationKey,
+  participationKey,
+  participationsOf,
+  type Participation,
+  type ParticipationGift,
+  type ParticipationRow,
+} from "./participations.js";

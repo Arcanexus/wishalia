@@ -8,6 +8,15 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- « Mes participations » on « Mes listes » (`docs/participations.md`, wiki « My-participations »):
+  the lists of relatives where the person gave or chipped in while signed in, one card per share
+  link (an event's link is named after the event), with what they gave on each wish (amounts added
+  up, copies reserved), and a way back to the list on the guests' site. A revoked or expired link
+  shows a padlock instead. Only the person's own active gifts, never one on their own lists
+  (`participationsOf` of `@wishalia/domain`). New `GET /manage/participations`; the way back is a
+  participation key, `/s/p.<link id>` on the public host, sent as `X-Share-Via` and opened only for a
+  session with an active gift through that link.
+
 - Events of lists, and events shared by several people (`docs/events.md`, wiki « Events »). A list
   can be for an event (« Événement de la liste » in its settings, or « Créer un événement pour cette
   liste »): every wish of the list is in it, and the event's day is the list's end date, shown under

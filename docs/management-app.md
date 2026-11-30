@@ -277,6 +277,12 @@ See [Moving and copying a wish](move-copy.md).
 
 ![Editing an item into a pool, on a phone](images/app-edit-item.png)
 
+## My participations
+
+Under the person's lists, « Mes participations » shows the lists of relatives where they gave or
+chipped in while signed in, with what they gave on each, and a way back to each list on the guests'
+site. See [My participations](participations.md).
+
 ## Images
 
 The small pencil over an item's image (a « + » on an empty frame) opens its page. It shows the image

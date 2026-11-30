@@ -42,6 +42,31 @@ export interface List {
   archivedAt: string | null;
 }
 
+/**
+ * A list of someone else's where the person gave, signed in (docs/participations.md): only their
+ * own gifts, never anybody else's.
+ */
+export interface Participation {
+  key: string;
+  /** « event » when the link opens an event: the lists of several people. */
+  kind: "list" | "event";
+  name: string;
+  owners: string[];
+  /** The list's picture; null for an event. */
+  picture: { icon: string | null; image: ImageSources | null } | null;
+  /** The guests' page of the link; null once the link no longer opens. */
+  url: string | null;
+  lastAt: string;
+  gifts: {
+    id: string;
+    itemId: string;
+    title: string;
+    listName: string;
+    amountCents: number | null;
+    units: number | null;
+  }[];
+}
+
 export type ItemStatus = "open" | "received" | "archived";
 
 export interface Item {

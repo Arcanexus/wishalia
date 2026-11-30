@@ -17,6 +17,11 @@
   const i18n = useI18n();
   const m = $derived(appMessages(i18n.locale).home);
   const removal = $derived(appMessages(i18n.locale).removal);
+  const given = $derived(appMessages(i18n.locale).participations);
+
+  /** What the person gave: an amount, or the copies they reserved. */
+  const giftOf = (gift: { amountCents: number | null; units: number | null }) =>
+    gift.amountCents !== null ? i18n.fmt.money(gift.amountCents) : given.reserved(gift.units ?? 1);
 
   const firstName = $derived(data.me.displayName.split(" ")[0] || data.me.displayName);
 </script>
@@ -94,6 +99,59 @@
     {m.importQuestion}
     <a href={resolve("/(app)/importer")}>{m.importLink}</a>
   </p>
+</section>
+
+<!-- The lists of others where the person gave, signed in: only their own gifts (docs/participations.md) -->
+<section aria-labelledby="participations-titre" class="participations">
+  <h2 id="participations-titre">{given.title}</h2>
+  {#if data.participations.length === 0}
+    <p class="muted">{given.none}</p>
+  {:else}
+    <p class="muted">{given.help}</p>
+    <ul class="lists wide">
+      {#each data.participations as one (one.key)}
+        <li>
+          <svelte:element
+            this={one.url ? "a" : "div"}
+            class="card list given"
+            href={one.url ?? undefined}
+            aria-label={one.url ? given.open(one.name) : undefined}
+          >
+            <span class="head">
+              {#if one.picture}
+                <ListBadge picture={one.picture} size="medium" />
+              {:else}
+                <span class="event-badge" aria-hidden="true"><Icon name="people" /></span>
+              {/if}
+              <span class="text">
+                <span class="name">{one.name}</span>
+                <span class="muted">{given.forWhom(i18n.fmt.list(one.owners))}</span>
+              </span>
+              {#if one.url}
+                <span class="go" aria-hidden="true" title={given.openTip}><Icon name="external" /></span>
+              {:else}
+                <span class="go" role="img" aria-label={given.closed} title={given.closed}>
+                  <Icon name="lock" />
+                </span>
+              {/if}
+            </span>
+            <span class="visually-hidden">{given.gifts(one.gifts.length)}</span>
+            <ul class="gifts">
+              {#each one.gifts as gift (gift.id)}
+                <li>
+                  <Icon name="gift" size="1rem" />
+                  <span class="gift-title">
+                    {gift.title}{#if one.kind === "event"}<span class="muted"> · {gift.listName}</span>{/if}
+                  </span>
+                  <span class="gift-what">{giftOf(gift)}</span>
+                </li>
+              {/each}
+            </ul>
+          </svelte:element>
+        </li>
+      {/each}
+    </ul>
+  {/if}
 </section>
 
 {#if data.archived.length > 0}
@@ -186,6 +244,67 @@
   }
   .archived {
     margin-top: 2rem;
+  }
+  .participations {
+    margin-top: 2rem;
+  }
+  /* A participation: its gifts under the list's name, the way back on the right */
+  .wide {
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 22rem), 1fr));
+  }
+  .given {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .head {
+    display: flex;
+    align-items: center;
+    gap: 0.9rem;
+  }
+  /* A link that no longer opens is no link: no hover */
+  div.given:hover {
+    border-color: var(--border);
+  }
+  div.given:hover .name {
+    text-decoration: none;
+  }
+  .event-badge {
+    flex: none;
+    display: grid;
+    place-items: center;
+    width: 56px;
+    height: 56px;
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    background: var(--bg);
+    color: var(--action);
+  }
+  .gifts {
+    list-style: none;
+    padding: 0.6rem 0 0;
+    border-top: 1px solid var(--border);
+    margin: 0;
+    display: grid;
+    gap: 0.25rem;
+  }
+  .gifts li {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.4rem;
+  }
+  .gifts :global(svg) {
+    flex: none;
+    margin-top: 0.2em;
+    color: var(--action);
+  }
+  .gift-title {
+    flex: 1;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  .gift-what {
+    font-weight: 700;
+    white-space: nowrap;
   }
   .archived summary {
     min-height: 48px;
