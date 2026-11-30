@@ -255,7 +255,9 @@
       </div>
     </section>
 
-    <!-- How it looks and when the surprise lifts -->
+    <!-- Its picture, then how it looks and when the surprise lifts -->
+    <ListPictureSetting {list} />
+
     <section class="part" aria-labelledby="liste-affichage">
       <h3 id="liste-affichage">{m.otherSettings}</h3>
       <form
@@ -361,8 +363,6 @@
         </form>
       </details>
     </section>
-
-    <ListPictureSetting {list} />
 
     <!-- The danger zone: what cuts the relatives' access or never comes back, each asked first -->
     <section class="part danger" aria-labelledby="liste-danger" aria-describedby="liste-danger-aide">

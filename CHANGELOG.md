@@ -152,7 +152,7 @@ All notable changes to this project are documented here. The format follows
 
 - A list's settings start with « Nom et partage »: its name, who can see it, its public address and
   its share links, each with its easy-to-type address to choose, change or remove there, and
-  « Créer un lien de partage ». What cuts the family's access or cannot be undone moves to a red
+  « Créer un lien de partage ». Its picture comes next, above its theme. What cuts the family's access or cannot be undone moves to a red
   « Zone de danger » at the bottom: lifting the secret, cutting a share link (new there), archiving
   and deleting the list (`docs/management-app.md`, wiki « Management app »).
 - The image files of a deleted wish or list are removed in the background, after the answer; the
