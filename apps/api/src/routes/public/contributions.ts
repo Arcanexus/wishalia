@@ -1,11 +1,19 @@
 import { type Database, schema } from "@wishalia/db";
-import { cents, giftEvent, goneGift, isLifted, isSecretLifted, refuseContribution } from "@wishalia/domain";
-import { and, eq, inArray, or } from "drizzle-orm";
+import {
+  cents,
+  giftEvent,
+  giftListOf,
+  goneGift,
+  isLifted,
+  isSecretLifted,
+  refuseContribution,
+} from "@wishalia/domain";
+import { and, eq, inArray, isNull, or } from "drizzle-orm";
 import type { FastifyPluginAsync } from "fastify";
 import { z } from "zod";
 
 import { revealsOf } from "../../events.js";
-import { recordHistory } from "../../history.js";
+import { recordHistory, type Tx } from "../../history.js";
 import type { RateLimiter } from "../../rate-limit.js";
 import { first, HttpError, notFound, parse } from "../../http.js";
 import { hashToken, isWellFormedToken, newToken } from "../../tokens.js";
@@ -36,6 +44,23 @@ const goneInput = z
       .default([]),
   })
   .strict();
+
+/** A wish of the owner, not deleted, on a list that is not archived: where a moved wish went. */
+async function movedWish(tx: Tx, ownerId: string, wishId: string) {
+  const [row] = await tx
+    .select({ wish: schema.wishes })
+    .from(schema.wishes)
+    .innerJoin(schema.wishLists, eq(schema.wishLists.id, schema.wishes.listId))
+    .where(
+      and(
+        eq(schema.wishes.id, wishId),
+        eq(schema.wishLists.ownerId, ownerId),
+        isNull(schema.wishes.deletedAt),
+        isNull(schema.wishLists.archivedAt),
+      ),
+    );
+  return row?.wish;
+}
 
 /**
  * Contributions of the guests (spec §2.2): pledges and reservations, made through a share link,
@@ -220,15 +245,30 @@ export const contributionRoutes: FastifyPluginAsync<{
         contribution.withdrawKeyHash === hashToken(key);
       const bySession = sessionUser !== null && contribution.contributorId === sessionUser.id;
       if (!byKey && !bySession) throw notFound();
-      // An archived item too: the guest may take back what they had pledged to it
-      const wish = await itemInView(tx, link, contribution.wishId, { archived: true });
+      const [made] = contribution.shareLinkId
+        ? await tx
+            .select({ listId: schema.shareLinks.listId })
+            .from(schema.shareLinks)
+            .where(eq(schema.shareLinks.id, contribution.shareLinkId))
+        : [];
+      // An archived item too: the guest may take back what they had pledged to it. And one moved
+      // to another list (docs/move-copy.md), from the list they gave on: their gift went with it
+      const wish =
+        (await itemInView(tx, link, contribution.wishId, { archived: true })) ??
+        (link.scope === "list" && made?.listId && made.listId === link.listId
+          ? await movedWish(tx, link.ownerId, contribution.wishId)
+          : undefined);
       if (!wish) throw notFound();
       if (contribution.status === "withdrawn") return;
       if (contribution.eventId === null) {
-        // Without an event, the item and its list keep the secret: once lifted, nothing changes
+        // Without an event, the item and the list it was made on keep the secret: once lifted,
+        // nothing changes
         if (wish.status === "received") throw new HttpError(409, "item_closed");
         const list = first(
-          await tx.select().from(schema.wishLists).where(eq(schema.wishLists.id, wish.listId)),
+          await tx
+            .select()
+            .from(schema.wishLists)
+            .where(eq(schema.wishLists.id, giftListOf(made?.listId, wish.listId))),
         );
         if (isLifted(itemSecret(wish, list), at)) throw new HttpError(409, "list_closed");
       } else {
@@ -283,13 +323,19 @@ export const contributionRoutes: FastifyPluginAsync<{
     );
     if (!mine) return [];
     const rows = await db
-      .select({ contribution: schema.contributions, wish: schema.wishes, list: schema.wishLists })
+      .select({
+        contribution: schema.contributions,
+        wish: schema.wishes,
+        list: schema.wishLists,
+        madeOn: schema.shareLinks.listId,
+      })
       .from(schema.contributions)
       .innerJoin(schema.wishes, eq(schema.wishes.id, schema.contributions.wishId))
       .innerJoin(schema.wishLists, eq(schema.wishLists.id, schema.wishes.listId))
+      .leftJoin(schema.shareLinks, eq(schema.shareLinks.id, schema.contributions.shareLinkId))
       .where(and(mine, eq(schema.wishLists.ownerId, link.ownerId)));
     const at = now();
-    return rows.flatMap(({ contribution, wish, list }) => {
+    return rows.flatMap(({ contribution, wish, list, madeOn }) => {
       const proven =
         (sessionUser !== null && contribution.contributorId === sessionUser.id) ||
         (contribution.withdrawKeyHash !== null && keys.get(contribution.id) === contribution.withdrawKeyHash);
@@ -300,6 +346,8 @@ export const contributionRoutes: FastifyPluginAsync<{
           status: list.archivedAt && !wish.deletedAt ? "archived" : wish.status,
           deletedAt: wish.deletedAt,
           contribution,
+          // Given on this link's list, and gone to another one of the owner since
+          movedAway: link.scope === "list" && madeOn === link.listId && wish.listId !== link.listId,
         },
         at,
       );

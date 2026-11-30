@@ -13,6 +13,7 @@ import {
   quickAdd,
   refreshItem,
   refreshList,
+  sendToList,
   setItemStatus,
   deleteItem,
 } from "#lib/server/items.ts";
@@ -88,6 +89,8 @@ export const actions: Actions = {
   status: (event) => setItemStatus(event),
   edit: (event) => editItem(event),
   move: (event) => moveItem(event, event.params.id),
+  // To another list, moved with everything or copied (docs/move-copy.md)
+  transfer: (event) => sendToList(event, event.params.id),
   order: (event) => orderItems(event, event.params.id),
   refresh: (event) => refreshItem(event),
   refreshAll: (event) => refreshList(event, event.params.id),

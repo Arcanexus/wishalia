@@ -583,5 +583,7 @@ export const ITEM_EVENT_TYPES = [
   /** Put into a series (payload: the series), or taken out of one (docs/series.md). */
   "grouped",
   "ungrouped",
+  /** Copied to a list (docs/move-copy.md): on the original, payload the copy and its list. */
+  "copied",
 ] as const;
 export type ItemEventType = (typeof ITEM_EVENT_TYPES)[number];

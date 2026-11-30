@@ -107,6 +107,18 @@ view and comes back whenever you want. The **bin** deletes it: an « Undo » mes
 foot of the screen, to bring it back if you slipped. After that it is for good, and the relatives who
 had planned to give it are told.
 
+### Moving or copying a wish to another list
+
+In the card's **« ⋯ »** menu, **« Vers une autre liste »** asks which list, then:
+
+- **« Déplacer »** sends the wish there with everything: what was already given or reserved still
+  counts. A pool not reached at Christmas goes on for the birthday;
+- **« Dupliquer »** puts a copy there, with the same details and images but nothing given; the
+  original stays.
+
+You are never told whether something was given: the surprise stays whole. See
+[Moving and copying](move-copy.md).
+
 ## Occasions
 
 « Events » gathers your occasions (a birthday, Christmas…) and the wishes of each. The secret lifts

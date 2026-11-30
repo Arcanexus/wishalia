@@ -214,3 +214,4 @@ export {
   type EventVisibility,
   type GiftEventChoice,
 } from "./events.js";
+export { cameAlong, copiedWish, giftListOf, type CopiedFields } from "./transfer.js";

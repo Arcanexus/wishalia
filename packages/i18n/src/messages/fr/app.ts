@@ -379,6 +379,27 @@ export const app = {
     added: (title: string) => `« ${title} » est ajouté à la série.`,
     failed: "Ce changement de la série n'a pas abouti. Réessayez dans un instant.",
   },
+  /** Moving or copying a wish to another list (docs/move-copy.md). */
+  transfer: {
+    open: "Vers une autre liste",
+    openLabel: (title: string) => `Déplacer ou dupliquer « ${title} » vers une autre liste`,
+    title: (title: string) => `Où envoyer « ${title} » ?`,
+    legend: "Vers la liste",
+    here: (name: string) => `${name} (cette liste)`,
+    move: "Déplacer",
+    moveLabel: (title: string) => `Déplacer « ${title} » vers la liste choisie`,
+    moveHelp:
+      "L'envie part avec tout : ce qui a déjà été offert ou réservé, ses images et ses tomes. Une cagnotte continue là où elle en est.",
+    copy: "Dupliquer",
+    copyLabel: (title: string) => `Dupliquer « ${title} » dans la liste choisie`,
+    copyHelp: "Une copie avec les mêmes informations et images, sans rien d'offert. L'original reste ici.",
+    sameList: "Elle est déjà dans cette liste : choisissez-en une autre pour la déplacer.",
+    cancel: "Annuler",
+    moved: (title: string, list: string) => `« ${title} » est maintenant dans « ${list} ».`,
+    copied: (title: string, list: string) => `« ${title} » est dupliquée dans « ${list} ».`,
+    seeList: (list: string) => `Voir « ${list} »`,
+    failed: "L'envie n'a pas pu être envoyée. Réessayez dans un instant.",
+  },
   removal: {
     itemTitle: (title: string) => `Supprimer « ${title} » ?`,
     itemHelp:

@@ -2,6 +2,8 @@ import { schema } from "@wishalia/db";
 import {
   canSeeHistoryEntry,
   cleanUrl,
+  copiedWish,
+  giftListOf,
   diffWish,
   type EditableWish,
   inReadingOrder,
@@ -14,6 +16,8 @@ import {
 } from "@wishalia/domain";
 import type { Locale } from "@wishalia/i18n";
 import { apiMessages } from "@wishalia/i18n/messages/api";
+import { randomUUID } from "node:crypto";
+
 import { and, asc, eq, inArray, isNull, ne, notInArray, sql } from "drizzle-orm";
 import type { FastifyPluginAsync } from "fastify";
 import { z } from "zod";
@@ -75,6 +79,9 @@ export const itemPatch = z
   })
   .partial()
   .strict();
+
+/** The list a wish is copied to (docs/move-copy.md): another one, or its own. */
+export const copyInput = z.object({ listId: z.uuid() }).strict();
 
 const itemParams = z.object({ itemId: z.uuid() });
 const listParams = z.object({ listId: z.uuid() });
@@ -390,6 +397,10 @@ export const itemRoutes: FastifyPluginAsync<ManageDeps> = async (app, { db, now,
       const movedVolumes: string[] = [];
       if (targetListId !== undefined && targetListId !== before.listId) {
         await targetList(tx, ownerId, targetListId, request.locale);
+        // Moved with everything it has (docs/move-copy.md), first in its new list
+        if (parent.position === undefined && position === undefined) {
+          parent = { ...parent, position: beforeFirst(targetListId) };
+        }
         entries.push({
           wishId: itemId,
           type: "moved",
@@ -477,6 +488,35 @@ export const itemRoutes: FastifyPluginAsync<ManageDeps> = async (app, { db, now,
     const byId = new Map(events.map((event) => [event.id, event]));
     // The owner's own secret of each event: lifting it is per person (docs/events.md)
     const reveals = await revealsOf(db, eventIds, [list.ownerId]);
+    // A gift made without an event keeps the secret of the list it was made on, wherever its wish
+    // went since (docs/move-copy.md): the list of the link it came through
+    const contributionIds = [
+      ...new Set(
+        entries
+          .filter((entry) => entry.visibility === "sealed" && typeof entry.payload.eventId !== "string")
+          .map((entry) => entry.payload.contributionId)
+          .filter((id): id is string => typeof id === "string"),
+      ),
+    ];
+    const giftLists = new Map<string, string>();
+    if (contributionIds.length > 0) {
+      const rows = await db
+        .select({ id: schema.contributions.id, listId: schema.shareLinks.listId })
+        .from(schema.contributions)
+        .leftJoin(schema.shareLinks, eq(schema.shareLinks.id, schema.contributions.shareLinkId))
+        .where(inArray(schema.contributions.id, contributionIds));
+      for (const row of rows) giftLists.set(row.id, giftListOf(row.listId, item.listId));
+    }
+    const otherListIds = [...new Set(giftLists.values())].filter((id) => id !== list.id);
+    const lists = new Map([[list.id, list]]);
+    if (otherListIds.length > 0) {
+      for (const row of await db
+        .select()
+        .from(schema.wishLists)
+        .where(inArray(schema.wishLists.id, otherListIds))) {
+        lists.set(row.id, row);
+      }
+    }
     const at = now();
 
     // The REST API v1 never gives contribution data (CLAUDE.md, rule 2), not even once a secret
@@ -492,8 +532,11 @@ export const itemRoutes: FastifyPluginAsync<ManageDeps> = async (app, { db, now,
           : typeof eventId === "string"
             ? // An event that cannot be found keeps its secret
               { eventDate: "9999-12-31", revealDelayDays: 0, revealedAt: null }
-            : // A contribution without an event: its item and list keep the secret
-              itemSecret(item, list);
+            : // A contribution without an event: its item and the list it was made on keep the secret
+              itemSecret(
+                item,
+                lists.get(giftListOf(giftLists.get(String(entry.payload.contributionId)), list.id)) ?? list,
+              );
         return canSeeHistoryEntry(entry.visibility, "owner", state, at);
       })
       .map((entry) => ({
@@ -523,6 +566,129 @@ export const itemRoutes: FastifyPluginAsync<ManageDeps> = async (app, { db, now,
     // The files go after the answer: the person does not wait for the bucket
     void removeInBackground(images, files, request.log);
     return reply.code(204).send();
+  });
+
+  /**
+   * Copies a wish to a list (docs/move-copy.md), the same one or another: what describes it (words,
+   * link, price, kind, its images, a series' volumes), never what was given to it. The copy comes
+   * first in the list and is in no event. The answer is the same whatever was given (anti-spoil).
+   */
+  app.post("/items/:itemId/copy", async (request, reply) => {
+    const { itemId } = parse(itemParams, request.params);
+    const { listId } = parse(copyInput, request.body);
+    const ownerId = userId(request);
+
+    // What is copied, read first: the files are copied before the rows that name them
+    const { original, volumes } = await db.transaction(async (tx) => {
+      const original = await ownedItem(tx, ownerId, itemId);
+      await targetList(tx, ownerId, listId, request.locale);
+      const volumes = original.kind === "series" ? await volumesOf(tx, [itemId]) : [];
+      return { original, volumes };
+    });
+    const sources = [original, ...volumes];
+    const newIds = new Map(sources.map((wish) => [wish.id, randomUUID()]));
+    const imageRows = images
+      ? await db
+          .select()
+          .from(schema.wishImages)
+          .where(
+            inArray(
+              schema.wishImages.wishId,
+              sources.map((wish) => wish.id),
+            ),
+          )
+          .orderBy(asc(schema.wishImages.position))
+      : [];
+    // A file that cannot be copied leaves that image out of the copy, not the copy itself
+    const copiedImages = (
+      await Promise.all(
+        imageRows.map(async (image) => {
+          const wishId = newIds.get(image.wishId) ?? "";
+          const key = `wishes/${wishId}/${randomUUID()}`;
+          try {
+            await images?.storage.copy(image.key, key);
+            return [{ image, wishId, key }];
+          } catch (error) {
+            request.log.warn({ err: error, key: image.key }, "image not copied");
+            return [];
+          }
+        }),
+      )
+    ).flat();
+
+    const copy = await db.transaction(async (tx) => {
+      // Still there, still the owner's: it may have been deleted while the files were copied
+      await ownedItem(tx, ownerId, itemId);
+      const rows = sources.map((wish) => {
+        const fields = copiedWish(wish);
+        const isOriginal = wish.id === original.id;
+        return {
+          ...fields,
+          id: newIds.get(wish.id) ?? randomUUID(),
+          listId,
+          // A volume keeps where it stands in its series (received: already on the shelf)
+          status: isOriginal ? fields.status : wish.status,
+          parentId: isOriginal ? null : (newIds.get(wish.parentId ?? "") ?? null),
+          position: isOriginal ? beforeFirst(listId) : wish.position,
+          enrichmentStep: null,
+          createdAt: now(),
+          updatedAt: now(),
+        };
+      });
+      const inserted = await tx.insert(schema.wishes).values(rows).returning();
+      const imageIds = new Map<string, string>();
+      if (copiedImages.length > 0) {
+        const saved = await tx
+          .insert(schema.wishImages)
+          .values(
+            copiedImages.map(({ image, wishId, key }) => ({
+              wishId,
+              source: image.source,
+              key,
+              contentType: image.contentType,
+              bytes: image.bytes,
+              width: image.width,
+              height: image.height,
+              position: image.position,
+            })),
+          )
+          .returning({ id: schema.wishImages.id, key: schema.wishImages.key });
+        const byKey = new Map(saved.map((row) => [row.key, row.id]));
+        for (const { image, key } of copiedImages) imageIds.set(image.id, byKey.get(key) ?? "");
+      }
+      // Each copy shows the copy of the image its original shows
+      for (const wish of sources) {
+        const shown = wish.imageId ? imageIds.get(wish.imageId) : undefined;
+        if (shown) {
+          await tx
+            .update(schema.wishes)
+            .set({ imageId: shown })
+            .where(eq(schema.wishes.id, newIds.get(wish.id) ?? ""));
+        }
+      }
+      await recordHistory(tx, [
+        ...sources.map((wish) => ({
+          wishId: newIds.get(wish.id) ?? "",
+          type: "created" as const,
+          actorId: ownerId,
+          payload: { title: wish.title, url: wish.url, copyOf: wish.id },
+          visibility: "owner" as const,
+        })),
+        {
+          wishId: original.id,
+          type: "copied" as const,
+          actorId: ownerId,
+          payload: { to: newIds.get(original.id), listId },
+          visibility: "owner" as const,
+        },
+      ]);
+      const [row] = await tx
+        .select()
+        .from(schema.wishes)
+        .where(eq(schema.wishes.id, newIds.get(original.id) ?? ""));
+      return first(row ? [row] : inserted);
+    });
+    return reply.status(201).send(ownerItem(copy, await imageOf(db, images, copy)));
   });
 
   /**

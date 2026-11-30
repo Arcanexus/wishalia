@@ -11,7 +11,7 @@
 export const DELETED_NOTICE_DAYS = 30;
 const DAY_MS = 86_400_000;
 
-export type GoneState = "archived" | "deleted";
+export type GoneState = "archived" | "deleted" | "moved";
 
 export interface GoneSignals {
   /** The item's status: an archived item is out of the guests' view. */
@@ -20,6 +20,11 @@ export interface GoneSignals {
   deletedAt: Date | null;
   /** The guest's contribution. */
   contribution: { status: "active" | "withdrawn"; withdrawnAt: Date | null };
+  /**
+   * The item went to another list of the owner than the one the guest gave on (docs/move-copy.md):
+   * their gift went along with it.
+   */
+  movedAway?: boolean;
 }
 
 /**
@@ -30,6 +35,8 @@ export interface GoneSignals {
  *   and the guest may take it back.
  * - deleted: the item is gone for good and the gift was cancelled with it; said for
  *   DELETED_NOTICE_DAYS days.
+ * - moved: the item went to another list, and the gift with it: it still counts there, and the
+ *   guest may take it back.
  */
 export function goneGift(signals: GoneSignals, now: Date): GoneState | null {
   const { status, deletedAt, contribution } = signals;
@@ -41,8 +48,9 @@ export function goneGift(signals: GoneSignals, now: Date): GoneState | null {
     if (!cancelledByDeletion) return null;
     return now.getTime() - deletedAt.getTime() <= DELETED_NOTICE_DAYS * DAY_MS ? "deleted" : null;
   }
-  if (status === "archived" && contribution.status === "active") return "archived";
-  return null;
+  if (contribution.status !== "active") return null;
+  if (status === "archived") return "archived";
+  return signals.movedAway ? "moved" : null;
 }
 
 /**

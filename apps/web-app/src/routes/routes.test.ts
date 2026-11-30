@@ -520,6 +520,36 @@ describe("archived and deleted lists and items", () => {
     ).toMatchObject({ status: 404, data: { remove: { error: "not_found" } } });
   });
 
+  it("send a wish to another list, moved or copied", async () => {
+    const OTHER = "9a1b2c3d-4e5f-4a6b-8c7d-0e1f2a3b4c5d";
+    const api = fakeApi({
+      [`PATCH /manage/items/${ITEM}`]: () => json({ id: ITEM, title: "Vélo", listId: OTHER }),
+      [`POST /manage/items/${ITEM}/copy`]: () => json({ id: "copy", title: "Vélo", listId: LIST }, 201),
+    });
+    const send = (form: Record<string, string>) =>
+      run(listActions.transfer, fakeEvent({ form, params: { id: LIST } }).event as never);
+    expect((await send({ itemId: ITEM, listId: OTHER, how: "move", title: "Vélo" })).value).toEqual({
+      transfer: { how: "move", itemId: ITEM, title: "Vélo", listId: OTHER },
+    });
+    expect(api.calls.at(-1)).toMatchObject({ body: { listId: OTHER } });
+    expect((await send({ itemId: ITEM, listId: LIST, how: "copy" })).value).toEqual({
+      transfer: { how: "copy", itemId: ITEM, title: "Vélo", listId: LIST },
+    });
+    // Moving to the list it is on, or a wrong form: refused before the API
+    const calls = api.calls.length;
+    expect((await send({ itemId: ITEM, listId: LIST, how: "move" })).value).toMatchObject({
+      status: 409,
+      data: { transfer: { error: "same_list" } },
+    });
+    expect((await send({ itemId: ITEM, listId: OTHER, how: "fly" })).value).toMatchObject({ status: 400 });
+    expect(api.calls).toHaveLength(calls);
+    fakeApi({ [`POST /manage/items/${ITEM}/copy`]: () => json({ error: "not_found" }, 404) });
+    expect((await send({ itemId: ITEM, listId: OTHER, how: "copy" })).value).toMatchObject({
+      status: 404,
+      data: { transfer: { error: "not_found" } },
+    });
+  });
+
   it("delete an item for good only once confirmed", async () => {
     const api = fakeApi({ [`DELETE /manage/items/${ITEM}`]: () => new Response(null, { status: 204 }) });
     const ask = (form: Record<string, string>) =>

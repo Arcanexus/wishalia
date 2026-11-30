@@ -258,6 +258,10 @@ add, and anything that is not an `http(s)` address is refused. When something is
 keeps what was typed and the line under the form says what to fix. Moving an item to another list takes it off
 the page, and the page says so. The API writes the history: `updated`, `price_changed`, `moved`.
 
+The card's « ⋯ » menu also has **« Vers une autre liste »**: a dialog to **move** the wish with
+everything given to it (a pool goes on where it stands), or to **duplicate** it with nothing given.
+See [Moving and copying a wish](move-copy.md).
+
 ![Editing an item into a pool, on a phone](images/app-edit-item.png)
 
 ## Images

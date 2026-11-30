@@ -5,7 +5,14 @@ import type { Config } from "../../config.js";
 import { addressInput } from "../../addresses.js";
 import { eventInput, eventPatch, invitationInput } from "../manage/events.js";
 import { imagePatch } from "../manage/item-images.js";
-import { itemPatch, quickAddInput, seriesInput, volumeOrderInput, volumesInput } from "../manage/items.js";
+import {
+  copyInput,
+  itemPatch,
+  quickAddInput,
+  seriesInput,
+  volumeOrderInput,
+  volumesInput,
+} from "../manage/items.js";
 import { listInput, listPatch } from "../manage/lists.js";
 
 type Schema = Record<string, unknown>;
@@ -464,6 +471,15 @@ export function openApiDocument(config: Config) {
           responses: { 204: noContent, 404: json(ref("Error"), "Not a series") },
         },
       },
+      "/items/{itemId}/copy": {
+        parameters: [uuidParam("itemId")],
+        post: {
+          summary:
+            "Copy an item to a list (the same one or another): its words, link, images and volumes, nothing given to it. To move it with everything, PATCH its listId",
+          requestBody: body(copyInput),
+          responses: { 201: json(ref("Item"), "The copy"), 404: json(ref("Error"), "No such item or list") },
+        },
+      },
       "/items": {
         post: {
           summary: "Quick add: a URL and/or text; with parentId, the last volume of that series",
@@ -475,7 +491,8 @@ export function openApiDocument(config: Config) {
         parameters: [uuidParam("itemId")],
         get: { summary: "An item", responses: { 200: json(ref("Item")) } },
         patch: {
-          summary: "Edit an item; status archived hides it from the guests, open restores it",
+          summary:
+            "Edit an item; status archived hides it from the guests, open restores it; listId moves it with everything given to it",
           requestBody: body(itemPatch),
           responses: { 200: json(ref("Item")) },
         },
