@@ -69,6 +69,7 @@ export function fakeEvent({
   });
   const jar = fakeCookies(cookies);
   const dependencies: string[] = [];
+  const responseHeaders: Record<string, string> = {};
   const event = {
     request,
     url: new URL(url),
@@ -80,6 +81,9 @@ export function fakeEvent({
     /** What a load said it depends on (invalidate), for the live pages. */
     depends: (...keys: string[]) => void dependencies.push(...keys),
     dependencies,
+    /** The headers a load set on its answer (setHeaders). */
+    setHeaders: (set: Record<string, string>) => void Object.assign(responseHeaders, set),
+    headers: responseHeaders,
     locals: {
       themeChoice: "auto",
       mode: "device",

@@ -55,6 +55,11 @@ The API decides it with `resolveViewer` (`@wishalia/domain`), and the answer say
   any funding**.
 - `guest`: anyone else with the link, with or without an account.
 
+On an event link that shows the lists of several people ([Events](events.md)), the same rule runs
+for each item's owner: someone looking at the family's event is the owner of their own items only
+(`own: true`, `funding: null`) and a guest of the others'. `viewer` is `owner` only when every list
+shown is theirs. Each person's secret of the event is their own (`event_members.revealed_at`).
+
 ## Anti-spoil
 
 A list is not always tied to an event, so a contribution may have none. Its secret is then kept by
@@ -83,14 +88,14 @@ amount nor its message: those stay with their author (`mine`).
 
 ## Routes
 
-| Route                                      | Body                                                                                                                        | Answer                                                                                                                                                   |
-| ------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `GET /public/home?q=`                      | No share link                                                                                                               | Who is signed in, and the public lists (see above).                                                                                                      |
-| `GET /public/view`                         |                                                                                                                             | The list (with its picture: `icon`, `image`) or the event, its events and its items, with `funding` or null.                                             |
-| `GET /public/live`                         |                                                                                                                             | `{ version, live }`, never cached: see below.                                                                                                            |
-| `POST /public/items/:itemId/contributions` | `eventId`?, `amountCents` (pool, or a share of a unique gift) , `units`? (quantity), `guestName`?, `message`?, `anonymous`? | `201`, the contribution and its `withdrawKey`, given once.                                                                                               |
-| `DELETE /public/contributions/:id`         | header `X-Withdraw-Key`, or the session of its author                                                                       | `204`. Withdrawing twice changes nothing; anyone else gets `404`.                                                                                        |
-| `POST /public/gifts/gone`                  | `{ gifts: [{ id, key }] }` (the device's withdraw keys, 30 at most), and the session                                        | The person's own gifts whose item left the owner's lists: `id`, `itemId`, `title`, `state` (`archived` or `deleted`), `eventId`, `amountCents`, `units`. |
+| Route                                      | Body                                                                                                                        | Answer                                                                                                                                                                                                                                                                           |
+| ------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /public/home?q=`                      | No share link                                                                                                               | Who is signed in, and the public lists (see above).                                                                                                                                                                                                                              |
+| `GET /public/view`                         |                                                                                                                             | The list (with its picture: `icon`, `image`, and `eventId`, the event it is for) or the event, its events and its items, with `funding` or null. On an event link, `lists` (`id`, `name`, `ownerName`, `mine`, picture) and, per item, `listId` and `own` ([Events](events.md)). |
+| `GET /public/live`                         |                                                                                                                             | `{ version, live }`, never cached: see below.                                                                                                                                                                                                                                    |
+| `POST /public/items/:itemId/contributions` | `eventId`?, `amountCents` (pool, or a share of a unique gift) , `units`? (quantity), `guestName`?, `message`?, `anonymous`? | `201`, the contribution and its `withdrawKey`, given once.                                                                                                                                                                                                                       |
+| `DELETE /public/contributions/:id`         | header `X-Withdraw-Key`, or the session of its author                                                                       | `204`. Withdrawing twice changes nothing; anyone else gets `404`.                                                                                                                                                                                                                |
+| `POST /public/gifts/gone`                  | `{ gifts: [{ id, key }] }` (the device's withdraw keys, 30 at most), and the session                                        | The person's own gifts whose item left the owner's lists: `id`, `itemId`, `title`, `state` (`archived` or `deleted`), `eventId`, `amountCents`, `units`.                                                                                                                         |
 
 Each item of the view carries `stage`: `reading` or `images` while it is completed from its link,
 `null` otherwise (why a link failed is the owner's business). `GET /public/live` gives a fingerprint
@@ -111,8 +116,11 @@ A contribution:
   once shared, never `complete`);
 - a quantity item takes `units` copies, up to what is left (per event when it is repeatable);
 - a guest without an account gives a name (`guestName`); with an account, their name is used;
-- on a list link, `eventId` is optional: one of the item's events, or none; on an event link, it is
-  the link's event;
+- on a list link, `eventId` is optional: one of the item's events; left out, the event of the item's
+  list while its owner has not lifted their secret of it, or none; on an event link, it is the
+  link's event;
+- the owner of an item never gives to it (`403 owner_cannot_contribute`), even on an event link
+  that shows other people's lists too: the viewer is recognised item by item, by the owner of each;
 - a contribution with an event is taken and withdrawn until the secret of its event is lifted
   (`event_closed`); one without an event while the item is open (`item_closed`) and the secret of
   the list is kept (`list_closed`);

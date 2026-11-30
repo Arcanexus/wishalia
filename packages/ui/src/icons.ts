@@ -117,6 +117,30 @@ export const ICONS = {
   minus: ["M5 12h14"],
   up: ["M6 15l6-6 6 6"],
   down: ["M6 9l6 6 6-6"],
+  /** The people of a shared event: two heads side by side. */
+  people: [
+    "M9 5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7z",
+    "M2.5 20a6.5 6.5 0 0 1 13 0",
+    "M16 5.3a3.5 3.5 0 0 1 0 6.4",
+    "M18 14.2a6.5 6.5 0 0 1 3.5 5.8",
+  ],
+  /** Invite someone in: a person and a plus. */
+  invite: ["M10 4a4 4 0 1 0 0 8 4 4 0 0 0 0-8z", "M3 20.5a7 7 0 0 1 12.5-4.3", "M19 14v6M16 17h6"],
+  /** When something happens by itself: a clock. */
+  clock: ["M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z", "M12 7v5l3 2"],
+  /** Private: a padlock. */
+  lock: [
+    "M6 11h12a1 1 0 0 1 1 1v8a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1v-8a1 1 0 0 1 1-1z",
+    "M8 11V7a4 4 0 0 1 8 0v4",
+  ],
+  /** Leave an event: an arrow going out through a door. */
+  leave: ["M10 4H6a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h4", "M15 8l4 4-4 4", "M19 12H9"],
+  /** Take a list out of its event: the link, crossed out. */
+  unlink: [
+    "M10 14a4 4 0 0 0 5.66 0l3-3a4 4 0 0 0-5.66-5.66l-1 1",
+    "M14 10a4 4 0 0 0-5.66 0l-3 3a4 4 0 0 0 5.66 5.66l1-1",
+    "M4 4l16 16",
+  ],
 } as const;
 
 export type IconName = keyof typeof ICONS;

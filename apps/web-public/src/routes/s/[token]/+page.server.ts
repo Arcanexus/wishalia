@@ -2,7 +2,7 @@ import { error, fail, redirect } from "@sveltejs/kit";
 import { isWellFormedAddress, parseAmount } from "@wishalia/domain";
 
 import { genericMeta } from "#lib/meta.ts";
-import { isWellFormedKey, loadGone, loadView, publicFetch } from "#lib/server/api.ts";
+import { appOrigin, isWellFormedKey, loadGone, loadView, publicFetch } from "#lib/server/api.ts";
 import {
   readGifts,
   readGuestName,
@@ -73,6 +73,9 @@ export const load: PageServerLoad = async (event) => {
     mine: folded ? [] : myGifts(view, kept),
     gone,
     guestName: readGuestName(event.cookies),
+    // A public event: those who have an account may join it, in the management app
+    joinUrl:
+      view.event?.joinable && appOrigin() ? `${appOrigin()}/evenements/${view.event.id}/rejoindre` : null,
   };
 };
 

@@ -46,10 +46,15 @@ export const ADDRESS_MISSES_PER_MINUTE = 10;
 
 export interface ShareContext {
   link: typeof schema.shareLinks.$inferSelect;
-  /** The open link of a public list: anyone may be looking, so the guests' names stay out. */
+  /** The open link of a public list or event: anyone may be looking, so the guests' names stay out. */
   open: boolean;
   /** Who is looking, by the single rule (resolveViewer): the owner wins over the link. */
   viewer: ViewerRole;
+  /**
+   * Who is looking at the items of this person, by the same rule: an event link may show the
+   * lists of several people (docs/events.md), and each one is the owner of their own items only.
+   */
+  viewerOf: (ownerId: string) => ViewerRole;
   /** The signed-in person, when there is a session (a family member with an account). */
   sessionUser: { id: string; displayName: string } | null;
 }
@@ -77,7 +82,7 @@ export const publicRoutes: FastifyPluginAsync<PublicDeps> = async (app, deps) =>
   });
   app.get("/ping", async (request) => ({ scope: request.scope }));
   // The home page (« Trouver une liste »): the public lists only, no share link needed
-  await app.register(homeRoutes, { auth, db, images });
+  await app.register(homeRoutes, { auth, db, images, now });
 
   await app.register(async (shared) => {
     shared.addHook("onRequest", async (request, reply) => {
@@ -105,10 +110,10 @@ export const publicRoutes: FastifyPluginAsync<PublicDeps> = async (app, deps) =>
       if (!link || !isShareLinkActive(link, now())) {
         return reply.status(404).send({ error: "link_not_found" });
       }
-      // An open link only opens a list that is still public (revoked when it turns private; this
-      // holds even if a revocation was missed)
+      // An open link only opens a list or an event that is still public (revoked when it turns
+      // private; this holds even if a revocation was missed)
       if (link.openToken !== null) {
-        const [list] = link.listId
+        const [target] = link.listId
           ? await db
               .select({ id: schema.wishLists.id })
               .from(schema.wishLists)
@@ -119,23 +124,31 @@ export const publicRoutes: FastifyPluginAsync<PublicDeps> = async (app, deps) =>
                   isNull(schema.wishLists.archivedAt),
                 ),
               )
-          : [];
-        if (!list) return reply.status(404).send({ error: "link_not_found" });
+          : link.eventId
+            ? await db
+                .select({ id: schema.events.id })
+                .from(schema.events)
+                .where(and(eq(schema.events.id, link.eventId), eq(schema.events.visibility, "public")))
+            : [];
+        if (!target) return reply.status(404).send({ error: "link_not_found" });
       }
       const session = await auth.api.getSession({ headers: toHeaders(request) });
       const deviceMarkerUserIds = readDeviceMarker(
         secret,
         readCookie(request.headers.cookie, deviceMarkerCookieName(config)),
       );
-      request.share = {
-        link,
-        open: link.openToken !== null,
-        viewer: resolveViewer({
-          ownerId: link.ownerId,
+      const viewerOf = (ownerId: string) =>
+        resolveViewer({
+          ownerId,
           sessionUserId: session?.user.id ?? null,
           deviceMarkerUserIds,
           hasValidShareLink: true,
-        }),
+        });
+      request.share = {
+        link,
+        open: link.openToken !== null,
+        viewer: viewerOf(link.ownerId),
+        viewerOf,
         sessionUser: session ? { id: session.user.id, displayName: session.user.name } : null,
       };
     });

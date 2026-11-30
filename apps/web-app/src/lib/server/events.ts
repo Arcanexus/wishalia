@@ -18,7 +18,7 @@ export interface EventForm {
  * The fields of the event form, checked enough to say what is wrong in plain words; the API
  * checks them again. Returns the fields, or a failure that keeps what was typed.
  */
-export async function readEventForm(event: FormEvent, key: "create" | "update") {
+export async function readEventForm(event: FormEvent, key: "create" | "update" | "newEvent") {
   const form = await event.request.formData();
   const values = {
     name: String(form.get("name") ?? "").trim(),

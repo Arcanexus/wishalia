@@ -35,6 +35,7 @@
   import { changes } from "#lib/changes.svelte.ts";
   import { dropIndex, moveId, shownOrder } from "#lib/reorder.ts";
   import { itemStage } from "#lib/stage.ts";
+  import { today } from "#lib/format.ts";
   import type { Item } from "#lib/types.ts";
 
   import type { PageProps } from "./$types";
@@ -426,7 +427,25 @@
       label={appMessages(i18n.locale).listPicture.change.label(data.list.name)}
       tip={appMessages(i18n.locale).listPicture.change.tip}
     />
-    <h1>{data.list.name}</h1>
+    <div class="named">
+      <h1>{data.list.name}</h1>
+      {#if data.list.event}
+        <!-- Its event's day is its end date (docs/events.md) -->
+        {@const le = appMessages(i18n.locale).listEvent}
+        {@const day = i18n.fmt.day(data.list.event.date)}
+        <a
+          class="ends"
+          class:ended={data.list.event.date < today()}
+          href={resolve("/(app)/evenements/[id]", { id: data.list.event.id })}
+          title={le.endTip}
+        >
+          <Icon name="calendar" size="1rem" />
+          <span>
+            {data.list.event.name} · {data.list.event.date < today() ? le.endedOn(day) : le.endsOn(day)}
+          </span>
+        </a>
+      {/if}
+    </div>
   </div>
   <div class="actions">
     {#if linked}
@@ -474,7 +493,7 @@
   </p>
 {/if}
 
-<ListSettings list={data.list} {form} bind:open={settingsOpen} />
+<ListSettings list={data.list} events={data.events} {form} bind:open={settingsOpen} />
 
 <QuickAdd listName={data.list.name} result={form?.add && !("parentId" in form.add) ? form.add : null} />
 
@@ -1146,6 +1165,27 @@
     align-items: center;
     gap: 0.75rem;
     min-width: 0;
+  }
+  .named {
+    display: flex;
+    flex-direction: column;
+    gap: 0.15rem;
+    min-width: 0;
+  }
+  .ends {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    color: var(--text-2);
+    font-weight: 600;
+    text-decoration: none;
+  }
+  .ends:hover {
+    color: var(--action);
+  }
+  .ends.ended {
+    color: var(--text-2);
+    font-weight: 400;
   }
   .heading h1 {
     margin: 0;

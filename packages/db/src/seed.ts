@@ -80,6 +80,8 @@ export async function seedDemo(
     if (!christmas) {
       throw new Error("seed: event not created");
     }
+    // Its organiser is its first person (docs/events.md)
+    await tx.insert(schema.eventMembers).values({ eventId: christmas.id, userId: owner.id });
 
     const coffee = byTitle("Machine à café");
     const glasses = byTitle("Verres à vin");

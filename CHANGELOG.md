@@ -8,6 +8,39 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- Events of lists, and events shared by several people (`docs/events.md`, wiki « Events »). A list
+  can be for an event (« Événement de la liste » in its settings, or « Créer un événement pour cette
+  liste »): every wish of the list is in it, and the event's day is the list's end date, shown under
+  its name and on « Mes listes » with a calendar icon. A gift through the list's link counts for that
+  event by default. An event can be shared: its organiser's invitation link (shown once, hashed,
+  replaced by a new one, stoppable) lets a signed-in relative join it and bring their lists; only
+  the organiser changes the event. The event's share link, made by any of its people, shows
+  everyone's lists, one part per list. Each person keeps their own secret: lifting it shows them
+  who gave them what, never the others', and someone looking at the family's event is the owner of
+  their own items only (`own`, no funding, no giving) and a guest of the others'. Table
+  `event_members` with each person's `revealed_at`, `wish_lists.event_id`,
+  `events.invite_token_hash` (migration 0018, which makes every organiser the first person of their
+  event and drops `events.revealed_at`); `POST /manage/events` takes `listId`, `PATCH
+  /manage/lists/:id` takes `eventId`, new `POST`/`DELETE /manage/events/:id/invitation`, `POST
+  /manage/events/invitation` and `/manage/events/join` (and under `/v1`); the app's page
+  `/evenements/rejoindre/<token>`.
+
+- Public or private events, leaving an event, and a secret that lifts by itself at midnight
+  (`docs/events.md`). The organiser makes an event public (globe) or private (padlock): a public
+  event gets an open link that the home page's search finds while its day is to come, with an
+  easy-to-type address like a public list's, and anyone signed in joins it from there (« Rejoindre
+  l'événement », `/evenements/<id>/rejoindre`), or comes back after leaving. Anyone but the organiser
+  leaves an event (the door): their lists and chosen wishes leave with them, their links for it
+  stop, and their secret stays kept, lifted by hand only. The secret of the people still in an event
+  lifts by itself at midnight at the end of the delay (« Sans rien faire, il se lèvera tout seul le
+  … à minuit »), and by hand from the end of the event's day; midnight is that of the new
+  `TIME_ZONE` (chart `config.timeZone`, `Europe/Paris`). `events.visibility` and
+  `event_members.left_at` (migration 0019); `PATCH /manage/events/:id` takes `visibility`, new
+  `PUT`/`DELETE /manage/events/:id/address`, `GET`/`POST /manage/events/:id/join` and `POST
+  /manage/events/:id/leave` (and under `/v1`); `GET /public/home` gives the public `events`, and the
+  public view `event.joinable`.
+- The home page's search opens a public list by its easy-to-type address again (it pointed to a
+  wrong address).
 - Move or copy a wish to another list: « Vers une autre liste » in the card's « ⋯ » menu (a wish or
   a series) opens a dialog to choose the list, then **« Déplacer »**, which takes everything along
   (what was given or reserved, images, volumes, events, history: a pool not reached at Christmas

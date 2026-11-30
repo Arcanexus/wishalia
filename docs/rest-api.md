@@ -56,9 +56,10 @@ any OpenAPI client. Its request bodies come from the schemas the routes validate
 | `POST /v1/lists/:id/series`; `POST /v1/items/:id/volumes`, `/order`, `/ungroup`                     | Grouping items into a series, adding volumes, ordering them, undoing it ([Series](series.md)).                            |
 | `PUT`, `DELETE /v1/lists/:id/image`                                                                 | The list's own image, shown instead of its icon (`icon` in `PATCH`); [Pictures of the lists](list-pictures.md).           |
 | `GET /v1/items/:id/images`; `PUT`, `PATCH /v1/items/:id/image`; `DELETE /v1/items/:id/image/upload` | The images of an item: send one, choose one, frame it, remove the one sent ([Images](images.md)).                         |
-| `GET`, `POST /v1/events`; `PATCH /v1/events/:id`                                                    | Events.                                                                                                                   |
-| `GET /v1/events/:id/items`; `PUT`, `DELETE .../:itemId`                                             | The items an event selects.                                                                                               |
-| `POST /v1/events/:id/reveal`                                                                        | Lifting the secret of an event.                                                                                           |
+| `GET`, `POST /v1/events`; `PATCH /v1/events/:id`                                                    | Events, those the token's owner organises or joined ([Events](events.md)). `POST` takes `listId` to make one for a list.  |
+| `GET /v1/events/:id/items`; `PUT`, `DELETE .../:itemId`                                             | The owner's items in an event: those of their lists for it, and those picked.                                             |
+| `POST /v1/events/:id/reveal`                                                                        | Lifting the owner's own secret of an event.                                                                               |
+| `POST`, `DELETE /v1/events/:id/invitation`; `POST /v1/events/invitation`, `/v1/events/join`         | An event's invitation link (organiser), what an invitation is for, joining it.                                            |
 
 The answers and errors are those of the [Management API](api.md). Share links and tokens are not in
 the API v1.

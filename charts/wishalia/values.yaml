@@ -18,6 +18,9 @@ config:
   # Language for a reader whose browser asks for none we speak (fr or en, docs/i18n.md). Each
   # person can still choose theirs in the settings.
   defaultLocale: fr
+  # The time zone whose midnight ends an event's day (an IANA name): the secret of an event lifts
+  # by itself at that midnight, at the end of its delay (docs/events.md)
+  timeZone: Europe/Paris
   logLevel: info
   # Where the help link at the foot of every page leads (https). Empty: the user guide of the
   # project's wiki, in the page's language (docs/user-guide.md)

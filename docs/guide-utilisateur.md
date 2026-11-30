@@ -13,8 +13,8 @@ Wishalia a deux côtés :
 
 ## La règle d'or : la surprise
 
-Vous ne voyez **jamais** qui offre quoi, ni combien, avant de **lever le secret**, quelques jours
-après l'occasion (un anniversaire, Noël…). Vos proches, eux, voient ce qui est déjà pris, pour ne
+Vous ne voyez **jamais** qui offre quoi, ni combien, avant que le **secret soit levé** : tout seul à
+minuit, quelques jours après l'occasion (un anniversaire, Noël…), ou par vous, dès le lendemain. Vos proches, eux, voient ce qui est déjà pris, pour ne
 pas offrir deux fois la même chose.
 
 ## Se connecter
@@ -128,8 +128,28 @@ Rien ne vous dit si quelque chose a été offert : la surprise reste entière. V
 
 ## Les occasions
 
-« Événements » réunit vos occasions (un anniversaire, Noël…) et les envies de chacune. Après la date,
-« Lever le secret » vous montre enfin qui vous a offert quoi, pour pouvoir remercier.
+« Événements » réunit vos occasions (un anniversaire, Noël…) et les envies de chacune. Le secret se
+lève tout seul à minuit le dernier jour du délai (3 jours après l'événement par défaut), et vous
+montre qui vous a offert quoi, pour pouvoir remercier. Pas la patience ? « Lever le secret » le fait
+dès le lendemain de l'événement.
+
+Une liste peut être **pour un événement** : dans ses réglages (la roue dentée), « Événement de la
+liste » la rattache à un événement, ou en crée un pour elle. Toutes ses envies en font alors partie,
+et la date de l'événement devient la date de fin de la liste, affichée sous son nom avec un
+calendrier. L'événement passé, la liste reste : rattachez-la au suivant, une cagnotte pas encore
+remplie continue.
+
+Un événement peut être **commun** à toute la famille : sur sa page, le bouton « inviter » donne un
+lien à envoyer à vos proches qui ont un compte. En l'ouvrant, ils rejoignent l'événement et y
+rattachent leur liste. Le lien de partage de l'événement montre alors les listes de chacun. Chacun
+garde son propre secret : vous ne voyez jamais ce qu'on vous offre, même en regardant l'événement de
+la famille, mais vous voyez où en sont les envies des autres.
+
+Un événement est **privé** (seuls ceux qui reçoivent le lien d'invitation y entrent) ou **public** (le
+globe, dans ses réglages) : chacun de ceux qui ont un compte le rejoint alors depuis son lien ou la
+recherche de la page d'accueil, et son lien prend une adresse facile à taper. « Quitter l'événement »
+(la porte) en retire vos listes ; ce qu'on vous a offert reste secret, et vous levez ensuite votre
+secret vous-même.
 
 ![Un événement de Noël](images/app-event-christmas.png)
 

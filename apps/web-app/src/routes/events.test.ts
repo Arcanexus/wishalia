@@ -73,6 +73,9 @@ describe("an event page", () => {
       selected: [items(ITEM)],
       choices: [{ list: { id: LIST, name: "Mes envies" }, items: [items(OTHER)] }],
       gifts: {},
+      // The person's lists that may join it, and the names of the event's items' lists
+      attachable: [{ id: LIST, name: "Mes envies", event: null }],
+      listNames: { [LIST]: "Mes envies" },
     });
     expect(event.locals.christmas).toBe(true);
     // The secret is kept: no history asked

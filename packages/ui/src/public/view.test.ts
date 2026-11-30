@@ -181,6 +181,8 @@ describe("giving helpers", () => {
     expect(canGive(item({ status: "received" }), guest)).toBe(false);
     expect(canGive(item({ funding: funding({ reservedUnits: 1 }) }), guest)).toBe(false);
     expect(canGive(item(), { viewer: "guest", event: { ...event, open: false } })).toBe(false);
+    // The viewer's own item on an event shared with others (docs/events.md)
+    expect(canGive(item({ own: true }), guest)).toBe(false);
   });
 
   it("names the button after the item", () => {
@@ -548,5 +550,45 @@ describe("a series' volumes given together", () => {
     expect(givableTogether([volume("a"), volume("b")], { viewer: "owner", event: null })).toEqual([]);
     const many = Array.from({ length: MAX_GIVEN_TOGETHER + 1 }, (_, index) => volume(`v${index}`));
     expect(givableTogether(many, guest)).toEqual([]);
+  });
+});
+
+describe("an event shared by several people", () => {
+  const lea = { id: "l1", name: "Noël de Léa", ownerName: "Léa", mine: false };
+  const tom = { id: "l2", name: "Noël de Tom", ownerName: "Tom", mine: true };
+
+  it("groups the cards list by list, in the lists' order", () => {
+    const cards = [
+      { id: "a", listId: "l2" },
+      { id: "b", listId: "l1" },
+      { id: "c", listId: "l2" },
+      { id: "d", listId: "other" },
+    ];
+    expect(view.groupByList(cards, [lea, tom])).toEqual([
+      { list: lea, items: [{ id: "b", listId: "l1" }] },
+      {
+        list: tom,
+        items: [
+          { id: "a", listId: "l2" },
+          { id: "c", listId: "l2" },
+        ],
+      },
+      { list: null, items: [{ id: "d", listId: "other" }] },
+    ]);
+    // Nothing to group with one list, or none
+    expect(view.groupByList(cards, [lea])).toEqual([{ list: null, items: cards }]);
+    expect(view.groupByList(cards, undefined)).toEqual([{ list: null, items: cards }]);
+    // A list with nothing left to show goes
+    expect(view.groupByList([{ id: "b", listId: "l1" }], [lea, tom])).toEqual([
+      { list: lea, items: [{ id: "b", listId: "l1" }] },
+    ]);
+  });
+
+  it("names everyone whose wishes the link shows", () => {
+    expect(view.ownersOf({ owner: { displayName: "Alex" } })).toEqual(["Alex"]);
+    expect(view.ownersOf({ owner: { displayName: "Alex" }, lists: [] })).toEqual(["Alex"]);
+    expect(
+      view.ownersOf({ owner: { displayName: "Alex" }, lists: [lea, tom, { ...tom, id: "l3" }] }),
+    ).toEqual(["Léa", "Tom"]);
   });
 });

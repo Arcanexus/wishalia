@@ -20,8 +20,11 @@ export interface AddressFailure {
   suggestions: string[];
 }
 
-/** The API's path for the address of a share link, or of a list's open link. */
-const pathOf = (kind: "share-links" | "lists", id: string) => `/manage/${kind}/${id}/address`;
+/** A share link, or the open link of a public list or event. */
+export type AddressKind = "share-links" | "lists" | "events";
+
+/** The API's path for the address of a share link, or of a list's or event's open link. */
+const pathOf = (kind: AddressKind, id: string) => `/manage/${kind}/${id}/address`;
 
 export type SentAddress =
   { ok: true; saved: string } | { ok: false; status: number; failure: AddressFailure };
@@ -29,7 +32,7 @@ export type SentAddress =
 /** Sends the address the owner typed; checked here first, then by the API (it may be taken). */
 export async function sendAddress(
   event: FormEvent,
-  kind: "share-links" | "lists",
+  kind: AddressKind,
   id: string,
   typed: string,
 ): Promise<SentAddress> {
@@ -57,12 +60,12 @@ export async function sendAddress(
     const free = (payload?.suggestions ?? []).filter((one) => addressProblem(one) === null);
     return failed(response.status, code, free);
   }
-  const saved = (kind === "lists" ? payload?.openAddress : payload?.address) ?? normalizeAddress(text);
+  const saved = (kind === "share-links" ? payload?.address : payload?.openAddress) ?? normalizeAddress(text);
   return { ok: true, saved };
 }
 
 /** The address of a link, or of a list's open link, as the form sends it. */
-export async function saveAddress(event: FormEvent, kind: "share-links" | "lists", fixedId?: string) {
+export async function saveAddress(event: FormEvent, kind: AddressKind, fixedId?: string) {
   const form = await event.request.formData();
   const id = fixedId ?? String(form.get("id") ?? "");
   const sent = await sendAddress(event, kind, id, String(form.get("address") ?? ""));
@@ -71,7 +74,7 @@ export async function saveAddress(event: FormEvent, kind: "share-links" | "lists
 }
 
 /** Removes it: the link keeps working by its long address. */
-export async function removeAddress(event: FormEvent, kind: "share-links" | "lists", fixedId?: string) {
+export async function removeAddress(event: FormEvent, kind: AddressKind, fixedId?: string) {
   const form = await event.request.formData();
   const id = fixedId ?? String(form.get("id") ?? "");
   if (!UUID.test(id)) return fail(400, { address: { id, error: "not_found", typed: "", suggestions: [] } });

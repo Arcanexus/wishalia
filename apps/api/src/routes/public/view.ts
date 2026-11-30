@@ -28,6 +28,7 @@ import type { Tx } from "../../history.js";
 import { HttpError } from "../../http.js";
 import { imagesOf, listPictureOf, type Images } from "../../images.js";
 import { eventLive, listLive } from "../../live.js";
+import { inEvent, type Reveals, revealsOf } from "../../events.js";
 import { itemSecret, revealState } from "../../secrets.js";
 import type { ShareContext } from "./index.js";
 
@@ -57,7 +58,7 @@ export async function itemInView(
       archived ? isNull(schema.wishes.deletedAt) : ne(schema.wishes.status, "archived"),
     );
   const [row] = await tx
-    .select({ wish: schema.wishes })
+    .select({ wish: schema.wishes, listEventId: schema.wishLists.eventId })
     .from(schema.wishes)
     .innerJoin(schema.wishLists, eq(schema.wishLists.id, schema.wishes.listId))
     // An archived list is out of a list link's view; an event link still finds its archived items
@@ -79,6 +80,8 @@ export async function itemInView(
   }
   if (link.scope === "list" && link.listId) return wish.listId === link.listId ? wish : undefined;
   if (link.scope === "event" && link.eventId) {
+    // Every item of a list for the event is in it (docs/events.md)
+    if (row.listEventId === link.eventId) return wish;
     // The event selects the series, and with it every volume
     const [selected] = await tx
       .select({ wishId: schema.eventWishes.wishId })
@@ -94,20 +97,61 @@ export async function itemInView(
   return undefined;
 }
 
-/** The events of the owner an item is in, for the contribution picker of a list link. */
-export async function eventsOfItem(
+/**
+ * The events an item is in, by date: those that selected it (a volume, its series) and the event
+ * of its list (docs/events.md). Only events its owner is one of the people of.
+ */
+export async function eventsOfItems(
   tx: Tx,
-  ownerId: string,
-  wish: { id: string; parentId: string | null },
-): Promise<EventRow[]> {
-  // A volume is in the events of its series
-  const rows = await tx
-    .select({ event: schema.events })
-    .from(schema.eventWishes)
-    .innerJoin(schema.events, eq(schema.events.id, schema.eventWishes.eventId))
-    .where(and(eq(schema.eventWishes.wishId, wish.parentId ?? wish.id), eq(schema.events.ownerId, ownerId)))
-    .orderBy(asc(schema.events.date));
-  return rows.map((row) => row.event);
+  items: readonly Pick<WishRow, "id" | "parentId" | "listId">[],
+  lists: ReadonlyMap<string, Pick<ListRow, "id" | "ownerId" | "eventId">>,
+): Promise<Map<string, EventRow[]>> {
+  const found = new Map<string, EventRow[]>();
+  if (items.length === 0) return found;
+  const heads = [...new Set(items.map((item) => item.parentId ?? item.id))];
+  const listEventIds = [
+    ...new Set([...lists.values()].map((list) => list.eventId).filter((id) => id !== null)),
+  ];
+  const [selected, ofLists, members] = await Promise.all([
+    tx
+      .select({ wishId: schema.eventWishes.wishId, event: schema.events })
+      .from(schema.eventWishes)
+      .innerJoin(schema.events, eq(schema.events.id, schema.eventWishes.eventId))
+      .where(inArray(schema.eventWishes.wishId, heads)),
+    listEventIds.length > 0
+      ? tx.select().from(schema.events).where(inArray(schema.events.id, listEventIds))
+      : Promise.resolve([] as EventRow[]),
+    tx
+      .select({ eventId: schema.eventMembers.eventId, userId: schema.eventMembers.userId })
+      .from(schema.eventMembers)
+      .where(
+        inArray(schema.eventMembers.userId, [...new Set([...lists.values()].map((list) => list.ownerId))]),
+      ),
+  ]);
+  const isMember = new Set(members.map((row) => `${row.eventId}:${row.userId}`));
+  const byHead = new Map<string, EventRow[]>();
+  for (const row of selected) byHead.set(row.wishId, [...(byHead.get(row.wishId) ?? []), row.event]);
+  const listEvents = new Map(ofLists.map((event) => [event.id, event]));
+  for (const item of items) {
+    const list = lists.get(item.listId);
+    if (!list) continue;
+    const events = new Map<string, EventRow>();
+    for (const event of byHead.get(item.parentId ?? item.id) ?? []) events.set(event.id, event);
+    const own = list.eventId ? listEvents.get(list.eventId) : undefined;
+    if (own) events.set(own.id, own);
+    found.set(
+      item.id,
+      [...events.values()]
+        .filter((event) => isMember.has(`${event.id}:${list.ownerId}`))
+        .sort((a, b) => a.date.localeCompare(b.date)),
+    );
+  }
+  return found;
+}
+
+/** The events of one item, for the contribution picker of a list link. */
+export async function eventsOfItem(tx: Tx, wish: WishRow, list: ListRow): Promise<EventRow[]> {
+  return (await eventsOfItems(tx, [wish], new Map([[list.id, list]]))).get(wish.id) ?? [];
 }
 
 interface ContributionRow {
@@ -141,6 +185,10 @@ interface ViewData {
         event: EventRow;
       };
   ownerName: string;
+  /** User id → display name: the owners of the lists shown (an event may hold several). */
+  ownerNames: Map<string, string>;
+  /** `${eventId}:${userId}` → when that person lifted their secret of that event. */
+  reveals: Reveals;
   items: WishRow[];
   /** Item id → the events it is in. */
   itemEvents: Map<string, EventRow[]>;
@@ -161,6 +209,7 @@ async function loadView(db: Database, link: LinkRow): Promise<ViewData> {
 
   let title: ViewData["title"];
   let items: WishRow[];
+  let titleList: ListRow | null = null;
   if (link.scope === "list" && link.listId) {
     const [list] = await db
       .select()
@@ -183,35 +232,34 @@ async function loadView(db: Database, link: LinkRow): Promise<ViewData> {
     // The volumes of an archived series leave with it
     const shown = new Set(items.map((item) => item.id));
     items = items.filter((item) => item.parentId === null || shown.has(item.parentId));
+    titleList = list;
   } else if (link.scope === "event" && link.eventId) {
     const [event] = await db.select().from(schema.events).where(eq(schema.events.id, link.eventId));
     if (!event) throw new HttpError(404, "link_not_found");
     title = { kind: "event", event };
+    // Everyone's: the lists for the event and the items chosen for it, person by person, then in
+    // each one's order (docs/events.md); a series selected brings its volumes
     const rows = await db
       .select({ wish: schema.wishes })
-      .from(schema.eventWishes)
-      .innerJoin(schema.wishes, eq(schema.wishes.id, schema.eventWishes.wishId))
-      // The items of an archived list are out of the event's view too
+      .from(schema.wishes)
       .innerJoin(schema.wishLists, eq(schema.wishLists.id, schema.wishes.listId))
-      .where(
+      .innerJoin(
+        schema.eventMembers,
         and(
-          eq(schema.eventWishes.eventId, event.id),
-          ne(schema.wishes.status, "archived"),
-          isNull(schema.wishLists.archivedAt),
+          eq(schema.eventMembers.eventId, event.id),
+          eq(schema.eventMembers.userId, schema.wishLists.ownerId),
         ),
       )
-      .orderBy(asc(schema.eventWishes.position), asc(schema.eventWishes.addedAt));
+      .where(inEvent(event.id))
+      .orderBy(
+        asc(schema.eventMembers.joinedAt),
+        asc(schema.wishLists.position),
+        asc(schema.wishes.position),
+        asc(schema.wishes.createdAt),
+      );
     items = rows.map((row) => row.wish);
-    // A series selected brings its volumes, in their order (docs/series.md)
-    const seriesIds = items.filter((item) => item.kind === "series").map((item) => item.id);
-    if (seriesIds.length > 0) {
-      const volumes = await db
-        .select()
-        .from(schema.wishes)
-        .where(and(inArray(schema.wishes.parentId, seriesIds), ne(schema.wishes.status, "archived")))
-        .orderBy(asc(schema.wishes.position), asc(schema.wishes.createdAt));
-      items = [...items, ...volumes];
-    }
+    const shown = new Set(items.map((item) => item.id));
+    items = items.filter((item) => item.parentId === null || shown.has(item.parentId));
   } else {
     throw new HttpError(404, "link_not_found");
   }
@@ -219,27 +267,29 @@ async function loadView(db: Database, link: LinkRow): Promise<ViewData> {
   const ids = items.map((item) => item.id);
   const listIds = [...new Set(items.map((item) => item.listId))];
   const lists = new Map<string, ListRow>();
+  // The list of a list link, even empty: its event says when it ends
+  if (titleList) lists.set(titleList.id, titleList);
   if (listIds.length > 0) {
     for (const row of await db.select().from(schema.wishLists).where(inArray(schema.wishLists.id, listIds))) {
       lists.set(row.id, row);
     }
   }
-  const itemEvents = new Map<string, EventRow[]>();
   const contributions = new Map<string, ContributionRow[]>();
+  const itemEvents = await eventsOfItems(db, items, lists);
+  const ownerIds = [...new Set([...lists.values()].map((list) => list.ownerId))];
+  const ownerNames = new Map<string, string>([[link.ownerId, owner.displayName]]);
+  const missing = ownerIds.filter((id) => !ownerNames.has(id));
+  if (missing.length > 0) {
+    const rows = await db
+      .select({ id: schema.users.id, displayName: schema.users.displayName })
+      .from(schema.users)
+      .where(inArray(schema.users.id, missing));
+    for (const row of rows) ownerNames.set(row.id, row.displayName);
+  }
+  const eventIds = new Set<string>();
+  if (title.kind === "event") eventIds.add(title.event.id);
+  for (const events of itemEvents.values()) for (const event of events) eventIds.add(event.id);
   if (ids.length > 0) {
-    const links = await db
-      .select({ wishId: schema.eventWishes.wishId, event: schema.events })
-      .from(schema.eventWishes)
-      .innerJoin(schema.events, eq(schema.events.id, schema.eventWishes.eventId))
-      .where(and(inArray(schema.eventWishes.wishId, ids), eq(schema.events.ownerId, link.ownerId)))
-      .orderBy(asc(schema.events.date));
-    for (const row of links) {
-      itemEvents.set(row.wishId, [...(itemEvents.get(row.wishId) ?? []), row.event]);
-    }
-    // A volume is in the events of its series
-    for (const item of items) {
-      if (item.parentId) itemEvents.set(item.id, itemEvents.get(item.parentId) ?? []);
-    }
     const rows = await db
       .select({
         id: schema.contributions.id,
@@ -263,6 +313,7 @@ async function loadView(db: Database, link: LinkRow): Promise<ViewData> {
       .orderBy(asc(schema.contributions.createdAt));
     for (const row of rows) {
       contributions.set(row.wishId, [...(contributions.get(row.wishId) ?? []), row]);
+      if (row.eventId) eventIds.add(row.eventId);
     }
     // The lists the gifts that came along with a moved wish were made on: they keep their secret
     const giftLists = [...new Set(rows.flatMap((row) => (row.linkListId ? [row.linkListId] : [])))].filter(
@@ -277,7 +328,17 @@ async function loadView(db: Database, link: LinkRow): Promise<ViewData> {
       }
     }
   }
-  return { title, ownerName: owner.displayName, items, itemEvents, contributions, lists };
+  const reveals = await revealsOf(db, [...eventIds], ownerIds);
+  return {
+    title,
+    ownerName: owner.displayName,
+    ownerNames,
+    reveals,
+    items,
+    itemEvents,
+    contributions,
+    lists,
+  };
 }
 
 /**
@@ -291,15 +352,25 @@ function publicFunding(
   lists: Map<string, ListRow>,
   events: EventRow[],
   contributions: ContributionRow[],
-  context: { viewer: ViewerRole; sessionUserId: string | null; now: Date; open: boolean; eventId?: string },
+  context: {
+    viewer: ViewerRole;
+    sessionUserId: string | null;
+    now: Date;
+    open: boolean;
+    eventId?: string;
+    reveals: Reveals;
+  },
 ) {
-  const { viewer, sessionUserId, now, open, eventId } = context;
+  const { viewer, sessionUserId, now, open, eventId, reveals } = context;
+  // The item's owner's own secrets (docs/events.md): a list that cannot be found keeps them all
+  const ownerId = lists.get(wish.listId)?.ownerId ?? "";
   // Every secret that covers this item: its events, the events of its contributions, and the item
   // itself for the contributions without an event, or when it is in no event at all
   const relevant = new Map<string, SecretState>();
-  for (const event of events) relevant.set(event.id, revealState(event));
+  for (const event of events) relevant.set(event.id, revealState(event, ownerId, reveals));
   for (const contribution of contributions) {
-    if (contribution.event) relevant.set(contribution.event.id, revealState(contribution.event));
+    if (contribution.event)
+      relevant.set(contribution.event.id, revealState(contribution.event, ownerId, reveals));
   }
   // A list that cannot be found keeps the secret
   const listSecret = (listId: string): SecretState => {
@@ -374,13 +445,18 @@ function publicFunding(
   };
 }
 
-const publicEvent = (event: EventRow, now: Date) => ({
+/**
+ * An event as the guests see it. Gifts close for a person's items when that person lifts their
+ * secret: the event is open while one of the people shown has not.
+ */
+const publicEvent = (event: EventRow, ownerIds: readonly string[], reveals: Reveals, now: Date) => ({
   id: event.id,
   name: event.name,
   kind: event.kind,
   date: event.date,
-  // Contributions close when the owner lifts the secret
-  open: !isSecretLifted(revealState(event), now),
+  open: ownerIds.some((ownerId) => !isSecretLifted(revealState(event, ownerId, reveals), now)),
+  /** A public event: anyone signed in may join it, from the management app. */
+  joinable: event.visibility === "public",
 });
 
 /**
@@ -415,7 +491,7 @@ export const viewRoutes: FastifyPluginAsync<{
   });
 
   app.get("/view", async (request) => {
-    const { link, open, viewer, sessionUser } = shareOf(request);
+    const { link, open, viewer: linkViewer, viewerOf, sessionUser } = shareOf(request);
     const at = now();
     const data = await loadView(db, link);
     const pictures = await imagesOf(db, images, data.items);
@@ -423,6 +499,22 @@ export const viewRoutes: FastifyPluginAsync<{
     const events = new Map<string, EventRow>();
     if (data.title.kind === "event") events.set(data.title.event.id, data.title.event);
     else for (const list of data.itemEvents.values()) for (const event of list) events.set(event.id, event);
+    // Whose lists are shown: on an event link, everyone's who brought one (docs/events.md)
+    const shownLists = [...new Set(data.items.map((item) => item.listId))]
+      .map((id) => data.lists.get(id))
+      .filter((list): list is ListRow => list !== undefined);
+    const ownerIds = [...new Set(shownLists.map((list) => list.ownerId))];
+    if (ownerIds.length === 0) ownerIds.push(link.ownerId);
+    // On an event link, the page is the owner's only when every list shown is theirs: someone
+    // looking at the family's event sees the others' gifts, never their own
+    const viewer =
+      link.scope === "event"
+        ? ownerIds.every((id) => viewerOf(id) === "owner")
+          ? "owner"
+          : (ownerIds.map(viewerOf).find((role) => role !== "owner") ?? linkViewer)
+        : linkViewer;
+    const ownerOf = (wish: WishRow) => data.lists.get(wish.listId)?.ownerId ?? link.ownerId;
+    const listEvent = data.title.kind === "list" ? data.lists.get(data.title.id)?.eventId : null;
 
     return {
       audience: link.audience,
@@ -440,14 +532,29 @@ export const viewRoutes: FastifyPluginAsync<{
               theme: data.title.theme,
               // Its icon or the owner's image (docs/list-pictures.md), signed thumbnails only
               ...listPictureOf(images, data.title),
+              // The event it is for: its day is the list's end date (docs/events.md)
+              eventId: listEvent ?? null,
             }
           : null,
-      event: data.title.kind === "event" ? publicEvent(data.title.event, at) : null,
-      events: [...events.values()].map((event) => publicEvent(event, at)),
+      event: data.title.kind === "event" ? publicEvent(data.title.event, ownerIds, data.reveals, at) : null,
+      events: [...events.values()].map((event) => publicEvent(event, ownerIds, data.reveals, at)),
+      // On an event link, the lists shown and whose they are, so that the page groups the items
+      lists:
+        link.scope === "event"
+          ? shownLists.map((list) => ({
+              id: list.id,
+              name: list.name,
+              ownerName: data.ownerNames.get(list.ownerId) ?? "",
+              mine: viewerOf(list.ownerId) === "owner",
+              ...listPictureOf(images, list),
+            }))
+          : [],
       items: data.items.map((wish) => {
         const itemEvents = data.itemEvents.get(wish.id) ?? [];
+        const itemViewer = viewerOf(ownerOf(wish));
         return {
           id: wish.id,
+          listId: wish.listId,
           kind: wish.kind,
           // The series it is a volume of (docs/series.md): the page shows it inside its card
           parentId: wish.parentId,
@@ -463,12 +570,15 @@ export const viewRoutes: FastifyPluginAsync<{
           targetCents: wish.targetCents,
           quantity: wish.quantity,
           status: wish.status,
+          // The viewer's own item, on an event link that shows others' too: nothing to give, nothing seen
+          own: itemViewer === "owner",
           eventIds: itemEvents.map((event) => event.id),
           funding: publicFunding(wish, data.lists, itemEvents, data.contributions.get(wish.id) ?? [], {
-            viewer,
+            viewer: itemViewer,
             sessionUserId: sessionUser?.id ?? null,
             now: at,
             open,
+            reveals: data.reveals,
             ...(eventId ? { eventId } : {}),
           }),
         };

@@ -30,10 +30,10 @@ export const publicSite: PublicMessages = {
     yourListsHelp: "Add a wish, share a list, prepare an occasion.",
     openLists: "Open my lists",
     accountHelp: "Sign in to manage your lists, or to find what you are giving on all your devices.",
-    find: "Find a public list",
+    find: "Find a public list or event",
     findHelp:
-      "Some lists are open to all: anyone can take part. The others stay private, and can only be seen with the link you were sent.",
-    search: "The person's first name, or the name of their list",
+      "Some lists and events are open to all: anyone can take part. The others stay private, and can only be seen with the link you were sent.",
+    search: "The person's first name, the name of their list or of the event",
     searchButton: "Search",
     noMatch: (query) =>
       `No public list matches “${query}”. Check the spelling, or ask the person for the link.`,
@@ -45,6 +45,10 @@ export const publicSite: PublicMessages = {
     see: "See the list",
     seeLabel: (list, owner) => `See “${list}”, ${owner}'s wishes`,
     more: "Other lists match: narrow your search.",
+    events: "Public events to come",
+    eventBy: (who, day) => `Organised by ${who}, on ${day}`,
+    seeEvent: "See the event",
+    seeEventLabel: (name) => `See the event “${name}”`,
   },
   list: {
     own: {
@@ -52,6 +56,10 @@ export const publicSite: PublicMessages = {
       text: " You see the list as your family does, but without anything they give you: the surprise stays whole.",
     },
     notOwner: (owner) => `Aren't you ${owner}?`,
+    listBy: (owner) => `by ${owner}`,
+    ownList: "Your list: you see nothing of what you are given, the surprise stays whole.",
+    join: "Join the event",
+    joinHelp: "You have an account? Join this public event to bring your lists.",
     folded: (owner) =>
       `What your family gives stays hidden for now, in case this device is ${owner}'s. Tell us it isn't, and you will see what is already taken, and can give in turn.`,
     unfold: (owner) => `I'm not ${owner}, show the gifts`,

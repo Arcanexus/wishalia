@@ -1,7 +1,7 @@
 import { formatters, type Locale } from "@wishalia/i18n";
 import { viewMessages } from "@wishalia/i18n/messages/view";
 
-import type { Funding, MyGift, PublicEvent, PublicItem } from "./types.ts";
+import type { Funding, MyGift, PublicEvent, PublicEventList, PublicItem } from "./types.ts";
 
 /**
  * What the guests' page shows, as pure functions. The API gives the owner's order and never sorts
@@ -167,7 +167,7 @@ export function unitsLeft(item: PublicItem): number {
 
 /** Whether a guest can still give this item something. */
 export function canGive(item: PublicItem, view: { viewer: string; event: PublicEvent | null }): boolean {
-  if (view.viewer === "owner" || item.status !== "open") return false;
+  if (view.viewer === "owner" || item.own || item.status !== "open") return false;
   if (view.event && !view.event.open) return false;
   if (sharing(item)) return item.funding?.state !== "complete";
   return item.kind === "pool" || unitsLeft(item) > 0;
@@ -375,4 +375,31 @@ export function givableTogether(
     (volume) => canGive(volume, view) && volume.kind === "unique" && !volume.repeatable && !sharing(volume),
   );
   return free.length >= 2 && free.length <= MAX_GIVEN_TOGETHER ? free : [];
+}
+
+/**
+ * The cards of an event's link, list by list (docs/events.md): in the order of the lists, each
+ * keeping the order it was given. Grouped only when the link shows the lists of several people's,
+ * or several lists: otherwise a single group without a heading.
+ */
+export function groupByList<T extends { listId?: string }>(
+  cards: readonly T[],
+  lists: readonly PublicEventList[] | undefined,
+): { list: PublicEventList | null; items: T[] }[] {
+  if (!lists || lists.length < 2) return [{ list: null, items: [...cards] }];
+  const groups = lists.map((list) => ({ list, items: cards.filter((card) => card.listId === list.id) }));
+  const known = new Set(lists.map((list) => list.id));
+  const rest = cards.filter((card) => !card.listId || !known.has(card.listId));
+  return [...groups, ...(rest.length > 0 ? [{ list: null, items: rest }] : [])].filter(
+    (group) => group.items.length > 0,
+  );
+}
+
+/** Whose wishes a link shows: the owner, or on an event shared by several, each of them. */
+export function ownersOf(view: {
+  owner: { displayName: string };
+  lists?: readonly PublicEventList[];
+}): string[] {
+  const names = [...new Set((view.lists ?? []).map((list) => list.ownerName).filter(Boolean))];
+  return names.length > 0 ? names : [view.owner.displayName];
 }

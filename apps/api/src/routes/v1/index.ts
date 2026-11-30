@@ -86,6 +86,6 @@ export const v1Routes: FastifyPluginAsync<V1Deps> = async (app, { config, db, no
     await secured.register(listRoutes, { db, now, images, publicOrigin: config.PUBLIC_ORIGIN });
     await secured.register(itemRoutes, { db, now, images });
     await secured.register(refreshRoutes, { db, now, images });
-    await secured.register(eventRoutes, { db, now, images });
+    await secured.register(eventRoutes, { db, now, images, publicOrigin: config.PUBLIC_ORIGIN });
   });
 };

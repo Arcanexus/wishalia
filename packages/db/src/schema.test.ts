@@ -52,6 +52,7 @@ describe("migrations", () => {
       "auth_sessions",
       "auth_verifications",
       "contributions",
+      "event_members",
       "event_wishes",
       "events",
       "item_events",

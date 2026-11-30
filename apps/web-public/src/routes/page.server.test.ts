@@ -65,6 +65,16 @@ describe("home page load", () => {
         { name: "Anniversaire", ownerName: "Léa", itemCount: 3, path: `/s/${TOKEN}` },
         { name: "Ailleurs", ownerName: "X", itemCount: 1, path: "https://evil.test/" },
       ],
+      events: [
+        {
+          name: "Fête des voisins",
+          kind: "other",
+          date: "2026-12-20",
+          organizerName: "Alex",
+          path: "/fete-des-voisins",
+        },
+        { name: "Ailleurs", kind: "other", date: "2026-12-20", organizerName: "X", path: "//evil.test/x" },
+      ],
       more: false,
     });
     const { event, headers } = loadEvent("?q=l%C3%A9a", "wishalia.session=1");
@@ -81,6 +91,9 @@ describe("home page load", () => {
     });
     // Only addresses of this host
     expect(data && "home" in data ? data.home.lists : []).toHaveLength(1);
+    expect(data && "home" in data ? data.home.events.map((one: { path: string }) => one.path) : []).toEqual([
+      "/fete-des-voisins",
+    ]);
   });
 
   it("answers 503 when the API fails", async () => {

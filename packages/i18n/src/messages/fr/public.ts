@@ -31,10 +31,10 @@ export const publicSite = {
     openLists: "Ouvrir mes listes",
     accountHelp:
       "Connectez-vous pour gérer vos listes, ou pour retrouver ce que vous offrez sur tous vos appareils.",
-    find: "Trouver une liste publique",
+    find: "Trouver une liste ou un événement public",
     findHelp:
-      "Certaines listes sont ouvertes à tous : tout le monde peut y participer. Les autres restent privées, et ne se voient qu'avec le lien que l'on vous a envoyé.",
-    search: "Le prénom de la personne, ou le nom de sa liste",
+      "Certaines listes et certains événements sont ouverts à tous : tout le monde peut y participer. Les autres restent privés, et ne se voient qu'avec le lien que l'on vous a envoyé.",
+    search: "Le prénom de la personne, le nom de sa liste ou de l'événement",
     searchButton: "Chercher",
     noMatch: (query: string) =>
       `Aucune liste publique ne correspond à « ${query} ». Vérifiez l'orthographe, ou demandez le lien à la personne.`,
@@ -47,6 +47,10 @@ export const publicSite = {
     see: "Voir la liste",
     seeLabel: (list: string, owner: string) => `Voir « ${list} », les envies de ${owner}`,
     more: "D'autres listes correspondent : précisez votre recherche.",
+    events: "Événements publics à venir",
+    eventBy: (who: string, day: string) => `Organisé par ${who}, le ${day}`,
+    seeEvent: "Voir l'événement",
+    seeEventLabel: (name: string) => `Voir l'événement « ${name} »`,
   },
   list: {
     own: {
@@ -54,6 +58,11 @@ export const publicSite = {
       text: " Vous voyez la liste comme vos proches, mais sans rien de ce qu'ils vous offrent : la surprise reste entière.",
     },
     notOwner: (owner: string) => `Vous n'êtes pas ${owner} ?`,
+    /** An event shared by several people (docs/events.md): one part per list. */
+    listBy: (owner: string) => `de ${owner}`,
+    ownList: "Votre liste : vous ne voyez rien de ce qu'on vous offre, la surprise reste entière.",
+    join: "Rejoindre l'événement",
+    joinHelp: "Vous avez un compte ? Rejoignez cet événement public pour y mettre vos listes.",
     folded: (owner: string) =>
       `Ce que vos proches offrent reste caché pour l'instant, au cas où cet appareil serait celui de ${owner}. Dites-nous que ce n'est pas le cas, et vous verrez ce qui est déjà pris, et pourrez offrir à votre tour.`,
     unfold: (owner: string) => `Je ne suis pas ${owner}, voir les cadeaux`,

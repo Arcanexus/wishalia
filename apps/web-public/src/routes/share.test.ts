@@ -111,6 +111,16 @@ describe("the page of a share link", () => {
     expect(JSON.stringify(value?.meta)).not.toContain("Secret");
   });
 
+  it("offers to join a public event, in the management app", async () => {
+    vi.stubEnv("APP_ORIGIN", "https://app.wishalia.test");
+    const event_ = { id: "e1", name: "Fête des voisins", kind: "other", date: "2026-12-20", open: true };
+    api(() => json(view({ list: null, event: { ...event_, joinable: true } } as Partial<PublicView>)));
+    const joinable = (await run(event().event)).value as unknown as { joinUrl: string | null };
+    expect(joinable.joinUrl).toBe("https://app.wishalia.test/evenements/e1/rejoindre");
+    api(() => json(view({ list: null, event: event_ } as Partial<PublicView>)));
+    expect(((await run(event().event)).value as unknown as { joinUrl: string | null }).joinUrl).toBeNull();
+  });
+
   it("titles it in the reader's language", async () => {
     api(() => json(view()));
     const english = event();

@@ -32,7 +32,9 @@
     formatDay,
     formatEuros,
     givableTogether,
+    groupByList,
     heading,
+    ownersOf,
     myGiftLine,
     volumesOf,
     withdrawError,
@@ -45,7 +47,12 @@
   const m = $derived(publicMessages(i18n.locale).list);
   const v = $derived(viewMessages(i18n.locale).page);
   const view = $derived(data.view);
-  const owner = $derived(view.owner.displayName);
+  // Whose wishes: on an event shared by several people, each of them (docs/events.md)
+  const owner = $derived(i18n.fmt.list(ownersOf(view)));
+  const listsById = $derived(new Map((view.lists ?? []).map((list) => [list.id, list])));
+  /** The person an item is for: its list's owner on an event's link. */
+  const ownerOfItem = (item: PublicItem) =>
+    (item.listId && listsById.get(item.listId)?.ownerName) || view.owner.displayName;
   const volumes = $derived(volumesOf(view.items));
   const openEvents = $derived(view.events.filter((event) => event.open));
   const eventsById = $derived(new Map(view.events.map((event) => [event.id, event])));
@@ -87,6 +94,9 @@
     new Intl.DateTimeFormat(i18n.fmt.tag, { day: "numeric", month: "long", timeZone: "UTC" }),
   );
   const short = (date: string) => shortDay.format(new Date(`${date}T00:00:00Z`));
+  // A list for an event ends on its day (docs/events.md)
+  const listEvent = $derived(view.list?.eventId ? eventsById.get(view.list.eventId) : undefined);
+  const groups = $derived(groupByList(shown, view.lists));
 
   // While the owner's items are completed from their links, the page follows them live
   // (docs/live-updates.md): a few-byte question now and then, a reload only when something moved,
@@ -156,8 +166,19 @@
     <h1 id="titre" tabindex="-1">{heading(view, i18n.locale)}</h1>
   {/if}
   <p class="muted lead">
-    {view.event ? v.wishesOfFor(owner, formatDay(view.event.date, i18n.locale)) : v.wishesOf(owner)}
+    {view.event
+      ? v.wishesOfFor(owner, formatDay(view.event.date, i18n.locale))
+      : listEvent
+        ? v.wishesOfFor(owner, formatDay(listEvent.date, i18n.locale))
+        : v.wishesOf(owner)}
   </p>
+  {#if data.joinUrl && view.viewer !== "owner"}
+    <p class="join">
+      <span class="muted">{m.joinHelp}</span>
+      <!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- the management app's host -->
+      <a class="button secondary" href={data.joinUrl} rel="external"><Icon name="people" />{m.join}</a>
+    </p>
+  {/if}
 
   {#if view.viewer === "owner"}
     <div class="notice owner" role="note">
@@ -290,23 +311,35 @@
     {#if shown.length === 0}
       <p class="card empty">{f.none}</p>
     {/if}
-    <ul class="items">
-      {#each shown as item (item.id)}
-        {#if item.kind === "series"}
-          <!-- One card for the series, each volume inside it given on its own (docs/series.md) -->
-          <SeriesCard
-            series={item}
-            volumes={volumes.get(item.id) ?? []}
-            events={view.events}
-            scope={view.scope}
-            volume={giving}
-            all={givingAll}
-          />
-        {:else}
-          <ItemCard {item} events={view.events} scope={view.scope}>{@render giving(item)}</ItemCard>
+    {#each groups as group (group.list?.id ?? "")}
+      {#if group.list}
+        <!-- An event shared by several people: one part per list, with whose it is (docs/events.md) -->
+        <div class="list-part">
+          <ListBadge picture={group.list} size="small" />
+          <h2>{group.list.name} <span class="muted by">{m.listBy(group.list.ownerName)}</span></h2>
+        </div>
+        {#if group.list.mine}
+          <p class="notice owner" role="note">{m.ownList}</p>
         {/if}
-      {/each}
-    </ul>
+      {/if}
+      <ul class="items">
+        {#each group.items as item (item.id)}
+          {#if item.kind === "series"}
+            <!-- One card for the series, each volume inside it given on its own (docs/series.md) -->
+            <SeriesCard
+              series={item}
+              volumes={volumes.get(item.id) ?? []}
+              events={view.events}
+              scope={view.scope}
+              volume={giving}
+              all={givingAll}
+            />
+          {:else}
+            <ItemCard {item} events={view.events} scope={view.scope}>{@render giving(item)}</ItemCard>
+          {/if}
+        {/each}
+      </ul>
+    {/each}
   {/if}
 
   <div class="visually-hidden" role="status">{heard}</div>
@@ -319,14 +352,14 @@
   <!-- « Offrir les N tomes restants »: each free volume bought whole, in one form (docs/series.md) -->
   {@const free = givableTogether(volumes.get(series.id) ?? [], view)}
   {#if form?.given?.itemId === series.id}
-    <p class="notice thanks">{m.thanks(owner)}</p>
+    <p class="notice thanks">{m.thanks(ownerOfItem(series))}</p>
   {/if}
-  {#if !data.folded && free.length > 0}
+  {#if !data.folded && free.length > 0 && !series.own}
     {@const prices = free.flatMap((volume) => volume.priceCents ?? [])}
     <GiveForm
       item={series}
       events={giftEvents(series.eventIds)}
-      {owner}
+      owner={ownerOfItem(series)}
       needsName={view.me === null}
       guestName={data.guestName}
       failed={form?.give && form.give.itemId === series.id ? form.give : null}
@@ -368,14 +401,14 @@
   {/each}
 
   {#if form?.given?.itemId === item.id}
-    <p class="notice thanks">{m.thanks(owner)}</p>
+    <p class="notice thanks">{m.thanks(ownerOfItem(item))}</p>
   {/if}
 
   {#if !data.folded && canGive(item, view)}
     <GiveForm
       {item}
       events={giftEvents(item.eventIds)}
-      {owner}
+      owner={ownerOfItem(item)}
       needsName={view.me === null}
       guestName={data.guestName}
       failed={form?.give && form.give.itemId === item.id ? form.give : null}
@@ -430,6 +463,18 @@
     margin: 0;
     overflow-wrap: anywhere;
   }
+  .join {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem 1rem;
+    margin: 0 0 1rem;
+  }
+  .join .button {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+  }
   .lead {
     margin-top: 0;
   }
@@ -438,6 +483,20 @@
   }
   .owner p {
     margin: 0;
+  }
+  .list-part {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    margin: 2rem 0 0;
+  }
+  .list-part h2 {
+    margin: 0;
+    font-size: 1.35rem;
+  }
+  .list-part .by {
+    font-size: 1rem;
+    font-weight: 400;
   }
   .items {
     list-style: none;

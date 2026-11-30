@@ -9,6 +9,7 @@ import type { Mailer } from "./auth/mailer.js";
 import type { Config } from "./config.js";
 import type { Images } from "./images.js";
 import { createPageFetcher, type FetchPage } from "./remote.js";
+import { useEventTimeZone } from "./secrets.js";
 import { registerErrorHandler } from "./http.js";
 import { authRoutes } from "./routes/auth.js";
 import { healthRoutes } from "./routes/health.js";
@@ -52,6 +53,7 @@ export async function buildApp(
     genReqId: () => crypto.randomUUID(),
   });
 
+  useEventTimeZone(config.TIME_ZONE);
   app.decorateRequest("scope", null);
   app.decorateRequest("user", null);
   app.decorateRequest("share", null);

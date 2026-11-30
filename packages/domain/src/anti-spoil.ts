@@ -3,8 +3,8 @@
  * see the contributions of an event. Every API calls it; nothing else may decide.
  *
  * - The owner of the list (recognised by their session OR by the long-lived device marker) sees
- *   nothing until they lift the secret, which is only possible once the event date plus the reveal
- *   delay has passed.
+ *   nothing until the secret is lifted: by their hand once the event day is over, or by itself at
+ *   midnight at the end of the reveal delay (docs/events.md).
  * - A guest (a valid share link) sees the contributions, before and after the event.
  * - An unidentified visitor sees them too; the public view folds them behind a confirmation click.
  */
@@ -37,42 +37,125 @@ export function resolveViewer(signals: ViewerSignals): ViewerRole {
 export interface RevealState {
   /** Date of the event (a calendar day), as YYYY-MM-DD. */
   eventDate: string;
-  /** Days after the event before the owner may lift the secret (3 by default). */
+  /** Days after the event until the secret lifts by itself, at midnight (3 by default). */
   revealDelayDays: number;
-  /** When the owner lifted the secret, null while it is kept. */
+  /** When the owner lifted the secret by hand, null while they have not. */
   revealedAt: Date | null;
+  /**
+   * Whether the secret lifts by itself at the end of the delay (autoRevealAt): true for the
+   * people of the event, false for someone who left it (they lift it by hand only).
+   */
+  autoReveal?: boolean;
+  /** The time zone whose midnight ends a day (an IANA name), UTC by default. */
+  timeZone?: string;
 }
 
 export const DEFAULT_REVEAL_DELAY_DAYS = 3;
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-/**
- * First instant at which the owner may lift the secret: the end of the event day plus the delay,
- * in UTC. Using the end of the day keeps a late-evening contribution sealed.
- */
-export function revealAvailableAt({ eventDate, revealDelayDays }: Omit<RevealState, "revealedAt">): Date {
-  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(eventDate);
-  if (!match) {
-    throw new RangeError(`An event date is YYYY-MM-DD, got ${eventDate}`);
+const offsetFormats = new Map<string, Intl.DateTimeFormat>();
+
+/** How far a time zone's clocks are ahead of UTC at this instant, in milliseconds. */
+function zoneOffset(instant: number, timeZone: string): number {
+  let format = offsetFormats.get(timeZone);
+  if (!format) {
+    format = new Intl.DateTimeFormat("en-US", {
+      timeZone,
+      hourCycle: "h23",
+      year: "numeric",
+      month: "numeric",
+      day: "numeric",
+      hour: "numeric",
+      minute: "numeric",
+      second: "numeric",
+    });
+    offsetFormats.set(timeZone, format);
   }
-  if (!Number.isInteger(revealDelayDays) || revealDelayDays < 0) {
-    throw new RangeError(`The reveal delay is a whole number of days, got ${revealDelayDays}`);
-  }
-  const [, year, month, day] = match;
-  const endOfEventDay = Date.UTC(Number(year), Number(month) - 1, Number(day) + 1);
-  return new Date(endOfEventDay + revealDelayDays * DAY_MS);
+  const parts = Object.fromEntries(
+    format.formatToParts(new Date(instant)).map((part) => [part.type, Number(part.value)]),
+  ) as Record<string, number>;
+  const local = Date.UTC(
+    parts.year ?? 0,
+    (parts.month ?? 1) - 1,
+    parts.day ?? 1,
+    parts.hour ?? 0,
+    parts.minute ?? 0,
+    parts.second ?? 0,
+  );
+  return local - (instant - (instant % 1000));
 }
 
-/** Whether the owner may lift the secret now. */
-export function canRevealSecret(state: Omit<RevealState, "revealedAt">, now: Date): boolean {
+/** Whether the runtime knows this IANA time zone (« Europe/Paris », « UTC »). */
+export function isTimeZone(value: string): boolean {
+  try {
+    new Intl.DateTimeFormat("en-US", { timeZone: value });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Midnight at the end of a calendar day (YYYY-MM-DD) plus some days, in a time zone: the evening's
+ * midnight, as the people of the event live it.
+ */
+export function endOfDay(day: string, timeZone = "UTC", plusDays = 0): Date {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(day);
+  if (!match) {
+    throw new RangeError(`An event date is YYYY-MM-DD, got ${day}`);
+  }
+  if (!Number.isInteger(plusDays) || plusDays < 0) {
+    throw new RangeError(`The reveal delay is a whole number of days, got ${plusDays}`);
+  }
+  const [, year, month, date] = match;
+  const wall = Date.UTC(Number(year), Number(month) - 1, Number(date) + 1 + plusDays);
+  // The wall-clock midnight, moved by the zone's offset (checked again across a change of time)
+  const first = wall - zoneOffset(wall, timeZone);
+  return new Date(wall - zoneOffset(first, timeZone));
+}
+
+/**
+ * First instant at which the owner may lift the secret by hand: the end of the event day (its
+ * midnight). Using the end of the day keeps a late-evening contribution sealed.
+ */
+export function revealAvailableAt({
+  eventDate,
+  timeZone,
+}: Pick<RevealState, "eventDate" | "timeZone">): Date {
+  return endOfDay(eventDate, timeZone);
+}
+
+/** When the secret lifts by itself: the midnight that ends the delay's last day. */
+export function autoRevealAt({
+  eventDate,
+  revealDelayDays,
+  timeZone,
+}: Pick<RevealState, "eventDate" | "revealDelayDays" | "timeZone">): Date {
+  return endOfDay(eventDate, timeZone, revealDelayDays);
+}
+
+/** The day (YYYY-MM-DD) at whose midnight the secret lifts by itself: the event's day plus the delay. */
+export function autoRevealDay({
+  eventDate,
+  revealDelayDays,
+}: Pick<RevealState, "eventDate" | "revealDelayDays">): string {
+  const end = endOfDay(eventDate, "UTC", revealDelayDays);
+  return new Date(end.getTime() - DAY_MS).toISOString().slice(0, 10);
+}
+
+/** Whether the owner may lift the secret by hand now. */
+export function canRevealSecret(state: Pick<RevealState, "eventDate" | "timeZone">, now: Date): boolean {
   return now.getTime() >= revealAvailableAt(state).getTime();
 }
 
-/** Whether the secret is lifted: asked by the owner, and the reveal date reached. */
+/**
+ * Whether the secret is lifted: by the owner's hand (once the event day is over), or by itself at
+ * the end of the delay for the people still in the event.
+ */
 export function isSecretLifted(state: RevealState, now: Date): boolean {
-  return (
-    state.revealedAt !== null && canRevealSecret(state, now) && state.revealedAt.getTime() <= now.getTime()
-  );
+  const byHand =
+    state.revealedAt !== null && canRevealSecret(state, now) && state.revealedAt.getTime() <= now.getTime();
+  return byHand || (state.autoReveal === true && now.getTime() >= autoRevealAt(state).getTime());
 }
 
 /**

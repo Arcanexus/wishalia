@@ -15,6 +15,9 @@ describe("loadConfig", () => {
     expect(loadConfig({}).METRICS_PORT).toBe(0);
     expect(loadConfig({ METRICS_PORT: "9464" }).METRICS_PORT).toBe(9464);
     expect(() => loadConfig({ METRICS_PORT: "70000" })).toThrow(/METRICS_PORT/);
+    expect(() => loadConfig({ TIME_ZONE: "Mars/Olympus" })).toThrow(/TIME_ZONE/);
+    expect(loadConfig({ TIME_ZONE: "Europe/Paris" }).TIME_ZONE).toBe("Europe/Paris");
+    expect(loadConfig({}).TIME_ZONE).toBe("UTC");
   });
 
   it("lists every invalid variable", () => {
