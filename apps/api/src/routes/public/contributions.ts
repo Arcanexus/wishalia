@@ -242,7 +242,7 @@ export const contributionRoutes: FastifyPluginAsync<{
           .from(schema.wishLists)
           .where(eq(schema.wishLists.id, wish.listId));
         const ownerId = list?.ownerId ?? "";
-        const reveals = event ? await revealsOf(tx, [event.id], [ownerId]) : new Map<string, Date | null>();
+        const reveals = event ? await revealsOf(tx, [event.id], [ownerId]) : new Map();
         if (event && isSecretLifted(revealState(event, ownerId, reveals), at)) {
           throw new HttpError(409, "event_closed");
         }

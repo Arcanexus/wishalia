@@ -25,6 +25,23 @@ All notable changes to this project are documented here. The format follows
   /manage/events/invitation` and `/manage/events/join` (and under `/v1`); the app's page
   `/evenements/rejoindre/<token>`.
 
+- Public or private events, leaving an event, and a secret that lifts by itself at midnight
+  (`docs/events.md`). The organiser makes an event public (globe) or private (padlock): a public
+  event gets an open link that the home page's search finds while its day is to come, with an
+  easy-to-type address like a public list's, and anyone signed in joins it from there (« Rejoindre
+  l'événement », `/evenements/<id>/rejoindre`), or comes back after leaving. Anyone but the organiser
+  leaves an event (the door): their lists and chosen wishes leave with them, their links for it
+  stop, and their secret stays kept, lifted by hand only. The secret of the people still in an event
+  lifts by itself at midnight at the end of the delay (« Sans rien faire, il se lèvera tout seul le
+  … à minuit »), and by hand from the end of the event's day; midnight is that of the new
+  `TIME_ZONE` (chart `config.timeZone`, `Europe/Paris`). `events.visibility` and
+  `event_members.left_at` (migration 0019); `PATCH /manage/events/:id` takes `visibility`, new
+  `PUT`/`DELETE /manage/events/:id/address`, `GET`/`POST /manage/events/:id/join` and `POST
+  /manage/events/:id/leave` (and under `/v1`); `GET /public/home` gives the public `events`, and the
+  public view `event.joinable`.
+- The home page's search opens a public list by its easy-to-type address again (it pointed to a
+  wrong address).
+
 - Easy-to-type addresses: a share link, or a public list's open link, can get a short address
   chosen by the owner, `wish.example.com/noel-de-lea`, suggested from the list's name and their
   first name, shown as it will be typed (accents and spaces sorted out, 4 to 40 characters, reserved

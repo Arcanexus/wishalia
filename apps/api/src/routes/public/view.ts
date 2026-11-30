@@ -430,6 +430,8 @@ const publicEvent = (event: EventRow, ownerIds: readonly string[], reveals: Reve
   kind: event.kind,
   date: event.date,
   open: ownerIds.some((ownerId) => !isSecretLifted(revealState(event, ownerId, reveals), now)),
+  /** A public event: anyone signed in may join it, from the management app. */
+  joinable: event.visibility === "public",
 });
 
 /**

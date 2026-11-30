@@ -1,7 +1,11 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { fakeApi, fakeEvent, json, outcome } from "../test/event.ts";
-import { actions as eventActions } from "./(app)/evenements/[id]/+page.server.ts";
+import {
+  actions as publicJoinActions,
+  load as publicJoinPage,
+} from "./(app)/evenements/[id]/rejoindre/+page.server.ts";
+import { actions as eventActions, load as eventPage } from "./(app)/evenements/[id]/+page.server.ts";
 import {
   actions as joinActions,
   load as joinPage,
@@ -175,5 +179,136 @@ describe("joining an event", () => {
       data: { join: { error: "invitation_not_found" } },
     });
     expect((await run(joinActions.join, at("short", {}))).value).toMatchObject({ status: 404 });
+  });
+});
+
+describe("a public event, and leaving one", () => {
+  const at = (form: Record<string, string> = {}) =>
+    fakeEvent({ url: "https://app.test/evenements/x", params: { id: EVENT }, form }).event;
+
+  it("turns public or private, for its organiser", async () => {
+    const api = fakeApi({ [`PATCH /manage/events/${EVENT}`]: () => json({ id: EVENT }) });
+    expect((await run(eventActions.visibility, at({ visibility: "public" }))).value).toEqual({
+      visibility: { saved: "public" },
+    });
+    expect(api.calls[0]?.body).toEqual({ visibility: "public" });
+    expect((await run(eventActions.visibility, at({ visibility: "everyone" }))).value).toMatchObject({
+      status: 400,
+    });
+    fakeApi({ [`PATCH /manage/events/${EVENT}`]: () => json({ error: "organizer_only" }, 403) });
+    expect((await run(eventActions.visibility, at({ visibility: "private" }))).value).toMatchObject({
+      status: 403,
+      data: { visibility: { error: "organizer_only" } },
+    });
+  });
+
+  it("gives its open link an easy-to-type address, and removes it", async () => {
+    const api = fakeApi({
+      [`PUT /manage/events/${EVENT}/address`]: () => json({ id: EVENT, openAddress: "fete-des-voisins" }),
+      [`DELETE /manage/events/${EVENT}/address`]: () => json({ id: EVENT, openAddress: null }),
+    });
+    expect((await run(eventActions.address, at({ address: "Fête des voisins" }))).value).toEqual({
+      address: { id: EVENT, saved: "fete-des-voisins" },
+    });
+    expect((await run(eventActions.removeAddress, at())).value).toEqual({
+      address: { id: EVENT, removed: true },
+    });
+    expect(api.calls.map((call) => call.method)).toEqual(["PUT", "DELETE"]);
+  });
+
+  it("leaves once confirmed, and comes back to a public one", async () => {
+    const api = fakeApi({
+      [`POST /manage/events/${EVENT}/leave`]: () => json({ id: EVENT, left: true }),
+      [`POST /manage/events/${EVENT}/join`]: () => json({ id: EVENT, left: false }),
+    });
+    expect((await run(eventActions.leave, at())).value).toMatchObject({ status: 400 });
+    expect((await run(eventActions.leave, at({ confirm: "oui" }))).value).toEqual({ leave: { left: true } });
+    expect((await run(eventActions.rejoin, at())).value).toEqual({ leave: { rejoined: true } });
+    expect(api.calls.map((call) => call.path)).toEqual([
+      `/manage/events/${EVENT}/leave`,
+      `/manage/events/${EVENT}/join`,
+    ]);
+    fakeApi({ [`POST /manage/events/${EVENT}/leave`]: () => json({ error: "organizer_cannot_leave" }, 403) });
+    expect((await run(eventActions.leave, at({ confirm: "oui" }))).value).toMatchObject({
+      status: 403,
+      data: { leave: { error: "organizer_cannot_leave" } },
+    });
+  });
+
+  it("shows only the secret to who left", async () => {
+    const left = {
+      id: EVENT,
+      name: "Noël",
+      kind: "christmas",
+      date: "2026-12-25",
+      left: true,
+      secretLifted: false,
+    };
+    const api = fakeApi({
+      "GET /manage/events": () => json([left]),
+      "GET /manage/lists": () => json([{ id: LIST, name: "Mes envies" }]),
+    });
+    expect((await run(eventPage, at())).value).toEqual({
+      event: left,
+      selected: [],
+      choices: [],
+      gifts: {},
+      attachable: [],
+      listNames: {},
+    });
+    // Nothing of the event's items is asked: they are no longer theirs to see
+    expect(api.calls.map((call) => call.path)).toEqual(["/manage/events", "/manage/lists"]);
+  });
+
+  describe("joining it from its open link", () => {
+    const preview = {
+      id: EVENT,
+      name: "Fête des voisins",
+      kind: "other",
+      date: "2026-12-20",
+      visibility: "public",
+      organizer: { displayName: "Alex" },
+      joined: false,
+    };
+    const open = (id = EVENT, form?: Record<string, string>) =>
+      fakeEvent({ params: { id }, ...(form ? { form } : {}) }).event;
+
+    it("says what it is, with the person's lists", async () => {
+      fakeApi({
+        [`GET /manage/events/${EVENT}/join`]: () => json(preview),
+        "GET /manage/lists": () => json([{ id: LIST, name: "Mes envies", event: null }]),
+      });
+      expect((await run(publicJoinPage, open())).value).toEqual({
+        invitation: preview,
+        lists: [{ id: LIST, name: "Mes envies", event: null }],
+      });
+    });
+
+    it("says a private or missing event cannot be joined so", async () => {
+      fakeApi({
+        [`GET /manage/events/${EVENT}/join`]: () => json({ error: "not_found" }, 404),
+        "GET /manage/lists": () => json([]),
+      });
+      expect((await run(publicJoinPage, open())).value).toEqual({ invitation: null, lists: [] });
+      expect((await run(publicJoinPage, open("nope"))).value).toEqual({ invitation: null, lists: [] });
+    });
+
+    it("joins, brings a list if asked, and opens the event", async () => {
+      const api = fakeApi({
+        [`POST /manage/events/${EVENT}/join`]: () => json({ id: EVENT }),
+        [`PATCH /manage/lists/${LIST}`]: () => json({ id: LIST }),
+      });
+      expect((await run(publicJoinActions.join, open(EVENT, { listId: LIST }))).thrown).toMatchObject({
+        status: 303,
+        location: `/evenements/${EVENT}`,
+      });
+      expect(api.calls.map((call) => call.method)).toEqual(["POST", "PATCH"]);
+      fakeApi({ [`POST /manage/events/${EVENT}/join`]: () => json({ error: "not_found" }, 404) });
+      expect((await run(publicJoinActions.join, open(EVENT, {}))).value).toMatchObject({
+        status: 404,
+        data: { join: { error: "not_found" } },
+      });
+      expect((await run(publicJoinActions.join, open("nope", {}))).value).toMatchObject({ status: 404 });
+    });
   });
 });

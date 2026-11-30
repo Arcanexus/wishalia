@@ -124,13 +124,23 @@ export interface WishEvent {
   /** A calendar day, YYYY-MM-DD. */
   date: string;
   revealDelayDays: number;
-  /** When the owner may lift the secret. */
+  /** From when this person may lift the secret by hand: the end of the event day. */
   revealAvailableAt: string;
+  /** The day at whose midnight the secret lifts by itself (YYYY-MM-DD); null for who left. */
+  autoRevealOn: string | null;
   canReveal: boolean;
   /** This person's own secret: each person of an event lifts their own (docs/events.md). */
   secretLifted: boolean;
-  /** organizer: changes it and invites; member: joined it through an invitation. */
+  /** organizer: changes it and invites; member: joined it, may leave it. */
   role: "organizer" | "member";
+  /** Private: joined through its invitation link. Public: anyone signed in may join and leave. */
+  visibility: "private" | "public";
+  /** The open link of a public event, its readable address and that address whole. */
+  openUrl: string | null;
+  openAddress: string | null;
+  openAddressUrl: string | null;
+  /** This person left it: they only lift their secret, by hand. */
+  left: boolean;
   /** Someone lifted their secret: the date and the delay stay as they are. */
   dateFrozen: boolean;
   people: { displayName: string; organizer: boolean; me: boolean }[];
@@ -138,12 +148,13 @@ export interface WishEvent {
   lists: { id: string; name: string }[];
 }
 
-/** What an invitation link is for, before joining. */
+/** What an invitation link, or a public event, is for, before joining. */
 export interface Invitation {
   id: string;
   name: string;
   kind: EventKind;
   date: string;
+  visibility: "private" | "public";
   organizer: { displayName: string };
   joined: boolean;
 }

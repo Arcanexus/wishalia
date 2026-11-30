@@ -46,7 +46,7 @@ export const ADDRESS_MISSES_PER_MINUTE = 10;
 
 export interface ShareContext {
   link: typeof schema.shareLinks.$inferSelect;
-  /** The open link of a public list: anyone may be looking, so the guests' names stay out. */
+  /** The open link of a public list or event: anyone may be looking, so the guests' names stay out. */
   open: boolean;
   /** Who is looking, by the single rule (resolveViewer): the owner wins over the link. */
   viewer: ViewerRole;
@@ -82,7 +82,7 @@ export const publicRoutes: FastifyPluginAsync<PublicDeps> = async (app, deps) =>
   });
   app.get("/ping", async (request) => ({ scope: request.scope }));
   // The home page (« Trouver une liste »): the public lists only, no share link needed
-  await app.register(homeRoutes, { auth, db, images });
+  await app.register(homeRoutes, { auth, db, images, now });
 
   await app.register(async (shared) => {
     shared.addHook("onRequest", async (request, reply) => {
@@ -110,10 +110,10 @@ export const publicRoutes: FastifyPluginAsync<PublicDeps> = async (app, deps) =>
       if (!link || !isShareLinkActive(link, now())) {
         return reply.status(404).send({ error: "link_not_found" });
       }
-      // An open link only opens a list that is still public (revoked when it turns private; this
-      // holds even if a revocation was missed)
+      // An open link only opens a list or an event that is still public (revoked when it turns
+      // private; this holds even if a revocation was missed)
       if (link.openToken !== null) {
-        const [list] = link.listId
+        const [target] = link.listId
           ? await db
               .select({ id: schema.wishLists.id })
               .from(schema.wishLists)
@@ -124,8 +124,13 @@ export const publicRoutes: FastifyPluginAsync<PublicDeps> = async (app, deps) =>
                   isNull(schema.wishLists.archivedAt),
                 ),
               )
-          : [];
-        if (!list) return reply.status(404).send({ error: "link_not_found" });
+          : link.eventId
+            ? await db
+                .select({ id: schema.events.id })
+                .from(schema.events)
+                .where(and(eq(schema.events.id, link.eventId), eq(schema.events.visibility, "public")))
+            : [];
+        if (!target) return reply.status(404).send({ error: "link_not_found" });
       }
       const session = await auth.api.getSession({ headers: toHeaders(request) });
       const deviceMarkerUserIds = readDeviceMarker(

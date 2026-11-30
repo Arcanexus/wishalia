@@ -31,7 +31,7 @@
 
 Wishalia lets a family keep several wishlists, pick items for recurring events (birthdays,
 Christmas), and chip in together for the same gift. Its core promise: **the owner of a list never
-sees who gave what**, until they lift the secret after the event. The rule is enforced on the
+sees who gave what**, until the secret lifts after the event: by itself at midnight once the delay is over, or by hand. The rule is enforced on the
 server, not hidden in the page.
 
 > **Status:** latest release, [v0.0.9](https://github.com/Arcanexus/wishalia/releases/tag/v0.0.9), and [v1.0.0-rc.1](https://github.com/Arcanexus/wishalia/releases/tag/v1.0.0-rc.1), the first release candidate of 1.0.0: early, for trying at home. The four components build, test, ship as images and deploy with the Helm
@@ -41,7 +41,7 @@ server, not hidden in the page.
 > screens (signing in, passkeys, lists with their icon or image, quick add, editing, reordering, series of volumes
 > (one card for a manga or book series, each volume given on its own), archiving and deleting lists
 > and items, a list's preview, events (a list for an event ends on its day, an event made from a list,
-> one event shared by the whole family through an invitation link, each person keeping their own secret), sharing, settings, all saved as they change, with icons and
+> one event shared by the whole family through an invitation link, or public for anyone to join and leave, each person keeping their own secret), sharing, settings, all saved as they change, with icons and
 > header menus, a help menu, a text size, a « ⋯ » menu on the cards, a reorder mode, a search, a
 > barcode scan, a QR code and an easy-to-type address such as `wish.example.com/noel-lea` for each link), and the family sees a shared list or event in the public view, where
 > they reserve a gift, share any gift by giving part of it (up to its price, when it has one), chip in to a pool, and withdraw, with chips to keep what is still to give, one occasion, the cheapest first or their
@@ -63,7 +63,7 @@ server, not hidden in the page.
 | 🎁 **Gifts together**    | Several contributions per item, across events, overshoot allowed.            |
 | 🔎 **Private or public** | Private lists by link only; public ones found from the home page.            |
 | 🔗 **Easy to type**      | A short address per link, `wish.example.com/noel-lea`, to read out or print. |
-| 📅 **Lists and events**  | A list for an event ends on its day; one event for the whole family.         |
+| 📅 **Lists and events**  | A list for an event ends on its day; shared events, private or public.       |
 | 📚 **Series**            | The volumes of a series on one card, each reserved on its own.               |
 | 🎄 **A face per list**   | Sixteen icons in the theme's colours, or your own image.                     |
 | 🗃️ **Tidy up**           | Archive a list or a wish and restore it, or delete it for good, at once.     |

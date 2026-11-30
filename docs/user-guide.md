@@ -15,8 +15,8 @@ Wishalia has two sides:
 
 ## The golden rule: the surprise
 
-You **never** see who gives what, or how much, before you **lift the secret**, a few days after the
-occasion (a birthday, Christmas…). Your relatives do see what is already taken, so that nobody gives
+You **never** see who gives what, or how much, before the **secret is lifted**: by itself at
+midnight, a few days after the occasion (a birthday, Christmas…), or by you, from the day after. Your relatives do see what is already taken, so that nobody gives
 the same thing twice.
 
 ## Signing in
@@ -109,8 +109,10 @@ had planned to give it are told.
 
 ## Occasions
 
-« Events » gathers your occasions (a birthday, Christmas…) and the wishes of each. After the date,
-« Lift the secret » at last shows you who gave you what, so that you can say thank you.
+« Events » gathers your occasions (a birthday, Christmas…) and the wishes of each. The secret lifts
+by itself at midnight on the last day of the delay (3 days after the event by default), and shows
+you who gave you what, so that you can say thank you. Can't wait? « Lift the secret » does it from
+the day after the event.
 
 A list can be **for an event**: in its settings (the cog), « The list's event » attaches it to an
 event, or creates one for it. All its wishes are then in it, and the event's date becomes the list's
@@ -121,6 +123,11 @@ An event can be **shared** by the whole family: on its page, the « invite » bu
 send to your relatives who have an account. Opening it, they join the event and attach their list.
 The event's share link then shows everyone's lists. Everyone keeps their own secret: you never see
 what you are given, even looking at the family's event, but you see where the others' wishes stand.
+
+An event is **private** (only those who get the invitation link come in) or **public** (the globe,
+in its settings): anyone with an account then joins it from its link or from the home page's
+search, and its link takes an easy-to-type address. « Leave the event » (the door) takes your lists
+out of it; what you were given stays secret, and from then on you lift your secret yourself.
 
 ![A Christmas event](images/app-event-christmas.png)
 

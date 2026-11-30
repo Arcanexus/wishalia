@@ -13,6 +13,7 @@
   import Logo from "@wishalia/ui/Logo.svelte";
   import Menu from "@wishalia/ui/Menu.svelte";
   import { useI18n } from "@wishalia/ui/i18n.ts";
+  import { formatDay } from "@wishalia/ui/public/view.ts";
 
   import type { PageProps } from "./$types";
 
@@ -22,6 +23,8 @@
   const i18n = useI18n();
   const m = $derived(publicMessages(i18n.locale).home);
   const account = $derived(commonMessages(i18n.locale).account);
+  // An open link's token, or its readable address: /s/<token> then sends it to /<address>
+  const tokenOf = (path: string) => (path.startsWith("/s/") ? path.slice("/s/".length) : path.slice(1));
 </script>
 
 <svelte:head>
@@ -133,34 +136,59 @@
     </form>
 
     <div class="results" aria-live="polite">
-      {#if home.lists.length === 0}
+      {#if home.lists.length === 0 && home.events.length === 0}
         <p class="card empty">
           {searched ? m.noMatch(data.searched) : m.noPublic}
         </p>
       {:else}
-        <p class="muted count">
-          {searched ? m.results(home.lists.length, home.more, data.searched) : m.latest}
-        </p>
-        <ul class="lists">
-          {#each home.lists as list (list.path)}
-            <li class="card list">
-              <div class="who">
-                <ListBadge picture={list} size="medium" />
-                <div>
-                  <h3>{list.name}</h3>
-                  <p class="muted">{m.wishesOf(list.ownerName)} · {m.wishes(list.itemCount)}</p>
+        {#if home.lists.length > 0}
+          <p class="muted count">
+            {searched ? m.results(home.lists.length, home.more, data.searched) : m.latest}
+          </p>
+          <ul class="lists">
+            {#each home.lists as list (list.path)}
+              <li class="card list">
+                <div class="who">
+                  <ListBadge picture={list} size="medium" />
+                  <div>
+                    <h3>{list.name}</h3>
+                    <p class="muted">{m.wishesOf(list.ownerName)} · {m.wishes(list.itemCount)}</p>
+                  </div>
                 </div>
-              </div>
-              <a
-                class="button"
-                href={resolve("/s/[token]", { token: list.path.slice("/s/".length) })}
-                aria-label={m.seeLabel(list.name, list.ownerName)}
-              >
-                {m.see}
-              </a>
-            </li>
-          {/each}
-        </ul>
+                <a
+                  class="button"
+                  href={resolve("/s/[token]", { token: tokenOf(list.path) })}
+                  aria-label={m.seeLabel(list.name, list.ownerName)}
+                >
+                  {m.see}
+                </a>
+              </li>
+            {/each}
+          </ul>
+        {/if}
+        {#if home.events.length > 0}
+          <h3 class="events-title">{m.events}</h3>
+          <ul class="lists">
+            {#each home.events as one (one.path)}
+              <li class="card list">
+                <div class="who">
+                  <span class="badge" aria-hidden="true"><Icon name="calendar" /></span>
+                  <div>
+                    <h3>{one.name}</h3>
+                    <p class="muted">{m.eventBy(one.organizerName, formatDay(one.date, i18n.locale))}</p>
+                  </div>
+                </div>
+                <a
+                  class="button"
+                  href={resolve("/s/[token]", { token: tokenOf(one.path) })}
+                  aria-label={m.seeEventLabel(one.name)}
+                >
+                  {m.seeEvent}
+                </a>
+              </li>
+            {/each}
+          </ul>
+        {/if}
         {#if home.more}
           <p class="muted">{m.more}</p>
         {/if}
@@ -289,6 +317,21 @@
   }
   .empty {
     margin: 0;
+  }
+  .events-title {
+    margin: 1.5rem 0 0.75rem;
+  }
+  .badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 3rem;
+    height: 3rem;
+    flex: none;
+    border-radius: 0.75rem;
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--action);
   }
   @media (max-width: 30rem) {
     .row {

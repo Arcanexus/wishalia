@@ -31,9 +31,15 @@
 {#snippet eventCard(event: (typeof data.events)[number])}
   <li>
     <a class="card event" href={resolve("/(app)/evenements/[id]", { id: event.id })}>
-      <span class="name">{event.name}</span>
+      <span class="name">
+        {event.name}
+        {#if event.visibility === "public"}
+          <span class="public" title={m.publicTip}><Icon name="globe" size="1rem" /></span>
+          <span class="visually-hidden">{m.publicTip}</span>
+        {/if}
+      </span>
       <span class="muted">{all.eventKinds[event.kind]} · {i18n.fmt.day(event.date)}</span>
-      {#if event.people.length > 1 || event.lists.length > 0}
+      {#if !event.left && (event.people.length > 1 || event.lists.length > 0)}
         <span class="muted facts">
           {#if event.people.length > 1}
             <span class="fact" title={m.peopleTip}>
@@ -46,6 +52,9 @@
             </span>
           {/if}
         </span>
+      {/if}
+      {#if event.left}
+        <span class="tag"><Icon name="leave" size="1rem" />{m.left}</span>
       {/if}
       {#if event.secretLifted}
         <span class="tag">{m.lifted}</span>
@@ -110,6 +119,12 @@
     font-weight: 800;
     font-size: 1.2rem;
   }
+  .public {
+    display: inline-flex;
+    vertical-align: -0.1em;
+    margin-left: 0.35rem;
+    color: var(--text-2);
+  }
   .facts {
     display: flex;
     flex-wrap: wrap;
@@ -121,6 +136,9 @@
     gap: 0.35rem;
   }
   .tag {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
     align-self: flex-start;
     margin-top: 0.3rem;
     padding: 0.1rem 0.6rem;

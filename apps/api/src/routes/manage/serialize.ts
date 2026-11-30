@@ -1,14 +1,16 @@
 import type { schema } from "@wishalia/db";
 import {
+  autoRevealDay,
   canRevealSecret,
+  type EventMemberSecret,
   type EventRole,
   isSecretLifted,
-  memberRevealState,
   revealAvailableAt,
   stageOf,
 } from "@wishalia/domain";
 
 import type { ListEvent } from "../../events.js";
+import { eventSecret } from "../../secrets.js";
 import type { ItemImage, ListPictureFields } from "../../images.js";
 
 type WishRow = typeof schema.wishes.$inferSelect;
@@ -107,25 +109,38 @@ export interface EventPerson {
  */
 export function ownerEvent(
   row: EventRow,
-  member: { revealedAt: Date | null } | null,
+  member: EventMemberSecret | null,
   now: Date,
   extra: {
     role: EventRole;
     people: EventPerson[];
     lists: { id: string; name: string }[];
     dateFrozen: boolean;
+    open: OpenLink | null;
   },
 ) {
-  const state = memberRevealState(row, member);
+  const state = eventSecret(row, member);
+  const left = Boolean(member?.leftAt);
   return {
     id: row.id,
     name: row.name,
     kind: row.kind,
     date: row.date,
     revealDelayDays: row.revealDelayDays,
+    /** From when the secret may be lifted by hand: the end of the event day. */
     revealAvailableAt: revealAvailableAt(state).toISOString(),
+    /** The day at whose midnight the secret lifts by itself; null for someone who left. */
+    autoRevealOn: left ? null : autoRevealDay(state),
     canReveal: canRevealSecret(state, now),
     secretLifted: isSecretLifted(state, now),
+    /** Private: joined through its invitation link. Public: anyone signed in may join and leave. */
+    visibility: row.visibility,
+    /** The open link of a public event, its readable address and that address whole. */
+    openUrl: extra.open?.url ?? null,
+    openAddress: extra.open?.address ?? null,
+    openAddressUrl: extra.open?.addressUrl ?? null,
+    /** This person left it: they still see it, to lift their secret by hand. */
+    left,
     /** organizer: changes the name, type, date and delay; member: joined it, may leave it. */
     role: extra.role,
     /** Once someone lifted their secret, the date and the delay stay as they are. */

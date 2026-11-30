@@ -138,10 +138,22 @@ Every route answers `404` to someone who is not one of the event's people.
 | `POST /manage/events/invitation`          | `token`                                                                 | What the invitation is for: `id`, `name`, `kind`, `date`, `organizer.displayName`, `joined`; `404 invitation_not_found`.           |
 | `POST /manage/events/join`                | `token`                                                                 | Joins it: the event. Joining twice changes nothing.                                                                                |
 
-An event says where the person's own secret stands: `revealAvailableAt` (the end of the event day,
-UTC, plus the delay), `canReveal` and `secretLifted`. Lifting the secret is final, and lifts it for
-that person only. It also gives the person's `role` (`organizer` or `member`), `dateFrozen`, its
-`people` (`displayName`, `organizer`, `me`) and the person's own `lists` for it (`id`, `name`).
+An event says where the person's own secret stands: `revealAvailableAt` (from when they may lift it
+by hand: the end of the event day, midnight in `TIME_ZONE`), `autoRevealOn` (the day at whose
+midnight it lifts by itself, `null` for who left), `canReveal` and `secretLifted`. Lifting the secret
+is final, and lifts it for that person only. It also gives the person's `role` (`organizer` or
+`member`), `left`, `visibility` (`private` or `public`), `openUrl`, `openAddress` and
+`openAddressUrl` (a public event's open link), `dateFrozen`, its `people` (`displayName`,
+`organizer`, `me`) and the person's own `lists` for it (`id`, `name`).
+
+| Route                               | Body         | Answer                                                                                     |
+| ----------------------------------- | ------------ | ------------------------------------------------------------------------------------------ |
+| `PATCH /manage/events/:id`          | `visibility` | Public: an open link (the home page's search gives it); private: it stops. Organiser only. |
+| `PUT /manage/events/:id/address`    | `address`    | Its open link's easy-to-type address; `409 event_not_public` while private.                |
+| `DELETE /manage/events/:id/address` |              | The open link keeps its long address only.                                                 |
+| `GET /manage/events/:id/join`       |              | A public event before joining it; `404` for a private one.                                 |
+| `POST /manage/events/:id/join`      |              | Joins a public event, or comes back to it.                                                 |
+| `POST /manage/events/:id/leave`     |              | Leaves it: `left: true`, the secret then lifts by hand only. `403 organizer_cannot_leave`. |
 
 ## Share links
 

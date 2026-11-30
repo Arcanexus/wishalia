@@ -290,9 +290,15 @@ An event's page shows:
 - **Its people**: their names, « vous », and who organises it. The organiser's « invite » button
   gives an invitation link to send, shown once, with a button to copy it and one to stop it
   ([Events](events.md#an-event-shared-by-several-people)).
-- **The secret**: when it can be lifted (the end of the event day plus the delay). From then on, a
-  « Lever le secret » button, behind a checkbox that confirms the choice, which is final. On a
-  shared event, each person lifts their own.
+- **The secret**: when it lifts by itself (midnight on the last day of the delay, a clock), and from
+  when it can be lifted by hand (the end of the event day). From then on, a « Lever le secret »
+  button, behind a checkbox that confirms the choice, which is final. On a shared event, each person
+  lifts their own.
+- **Who may join**, in the organiser's settings: private (padlock) or public (globe). A public event
+  shows its open link and its easy-to-type address ([Events](events.md#public-or-private)).
+- **« Quitter l'événement »** (the door), for anyone but the organiser, behind a checkbox. Who left
+  only sees the secret on the page, with « Rejoindre de nouveau » for a public event; on
+  « Événements », the event shows « Quitté », and a public one a globe.
 - **The person's lists for it**, each with a broken link to take it out, and a choice of their other
   lists to attach. Every wish of an attached list is in the event.
 - **The event's items**: those of the attached lists (« Avec la liste … ») and those picked one by

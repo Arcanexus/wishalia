@@ -22,12 +22,15 @@ The public host's own address (`https://<hosts.public>/`) welcomes visitors:
   hosts), the page says « Bonjour Mamie ! » and offers « Mes listes » instead. At the top right of
   the bar, an arrow going in signs in too; once signed in, the account menu (the first letter of the
   name) leads to « Mes listes » and « Réglages du compte »;
-- « Trouver une liste publique »: a search by the person's first name or the list's name, without
+- « Trouver une liste ou un événement public »: a search by the person's first name, the list's
+  name or the event's name, without
   case or accents (« lea » finds « Léa »). Only the lists their owner made **public**
   ([A list's settings](management-app.md#a-lists-settings)) are ever there; a private list stays
   seen only through a link. Each result says whose wishes they are and how many, with « Voir la
   liste », next to the list's picture ([Pictures of the lists](list-pictures.md)). With no search,
-  the newest public lists show.
+  the newest public lists show. Below, « Événements publics à venir » lists the public events not
+  yet past, with their organiser and their day, and « Voir l'événement »
+  ([Public or private](events.md#public-or-private)); a private event is never there.
 
 ![The home page, on a computer](images/public-home.png)
 

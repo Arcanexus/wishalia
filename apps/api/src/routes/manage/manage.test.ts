@@ -380,7 +380,8 @@ describe("events", () => {
     expect(status).toBe(201);
     expect(body).toMatchObject({
       revealDelayDays: 3,
-      revealAvailableAt: "2026-12-29T00:00:00.000Z",
+      revealAvailableAt: "2026-12-26T00:00:00.000Z",
+      autoRevealOn: "2026-12-28",
       canReveal: false,
       secretLifted: false,
     });
@@ -460,16 +461,16 @@ describe("anti-spoil on /manage", () => {
     }
     expect((await history(owner, item.id)).map((entry) => entry.type)).not.toContain("contribution_added");
 
-    // Too early: the secret holds until the end of the 25th plus 3 days
-    clock = new Date("2026-12-28T23:59:00Z");
+    // Too early: the secret holds until the end of the 25th, by hand
+    clock = new Date("2026-12-25T23:59:00Z");
     expect((await as(owner, "POST", `/events/${event.id}/reveal`)).body).toEqual({
       error: "too_early",
-      availableAt: "2026-12-29T00:00:00.000Z",
+      availableAt: "2026-12-26T00:00:00.000Z",
     });
     expect((await history(owner, item.id)).map((entry) => entry.type)).not.toContain("contribution_added");
 
-    // Possible, but not lifted yet: still sealed
-    clock = new Date("2026-12-29T08:00:00Z");
+    // Possible, but not lifted yet (it lifts by itself at the end of the 28th): still sealed
+    clock = new Date("2026-12-28T08:00:00Z");
     expect(
       (await as(owner, "GET", "/events")).body.find((row: { id: string }) => row.id === event.id),
     ).toMatchObject({
@@ -501,7 +502,7 @@ describe("anti-spoil on /manage", () => {
       .select()
       .from(schema.eventMembers)
       .where(eq(schema.eventMembers.eventId, event.id));
-    expect(stored?.revealedAt?.toISOString()).toBe("2026-12-29T08:00:00.000Z");
+    expect(stored?.revealedAt?.toISOString()).toBe("2026-12-28T08:00:00.000Z");
   });
 });
 

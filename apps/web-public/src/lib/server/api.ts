@@ -113,13 +113,29 @@ export interface PublicListEntry {
   path: string;
 }
 
+/** A public event to come (docs/events.md), as the home page's search finds it. */
+export interface PublicEventEntry {
+  name: string;
+  kind: "birthday" | "christmas" | "other";
+  /** YYYY-MM-DD */
+  date: string;
+  organizerName: string;
+  /** Its open link: /s/<token>, or its readable address /<address>. */
+  path: string;
+}
+
 export interface HomeData {
   me: { displayName: string } | null;
   /** The search as the API understood it; empty when it lists everything. */
   query: string;
   lists: PublicListEntry[];
+  events: PublicEventEntry[];
   more: boolean;
 }
+
+/** An open link's path on this host, and nothing else: /s/<token> or /<address>. */
+export const isOwnPath = (path: string) =>
+  /^\/s\/[A-Za-z0-9_-]{43}$/.test(path) || isWellFormedAddress(path.slice(1));
 
 /**
  * The home page's data: who is signed in, and the public lists (only those, whatever the search).
@@ -137,9 +153,8 @@ export async function loadHome(event: ApiEvent, query: string): Promise<HomeData
   // Only addresses of this host: a result never sends anyone elsewhere
   return {
     ...data,
-    lists: data.lists.filter(
-      (list) => /^\/s\/[A-Za-z0-9_-]{43}$/.test(list.path) || isWellFormedAddress(list.path.slice(1)),
-    ),
+    lists: data.lists.filter((list) => isOwnPath(list.path)),
+    events: (data.events ?? []).filter((one) => isOwnPath(one.path)),
   };
 }
 

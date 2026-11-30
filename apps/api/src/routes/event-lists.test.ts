@@ -331,7 +331,7 @@ describe("a list link of a list for an event", () => {
 
 describe("the secret, person by person", () => {
   it("lifts only for the person who lifts it, and freezes the date once lifted", async () => {
-    clock = new Date("2026-12-29T08:00:00Z");
+    clock = new Date("2026-12-27T08:00:00Z");
     expect((await manage(lea, "POST", `/events/${christmas}/reveal`)).body).toMatchObject({
       secretLifted: true,
     });

@@ -1,11 +1,14 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  autoRevealAt,
+  autoRevealDay,
   canRevealSecret,
   canSeeContributions,
   canSeeHistoryEntry,
   isLifted,
   isSecretLifted,
+  isTimeZone,
   resolveViewer,
   revealAvailableAt,
   type RevealState,
@@ -15,7 +18,8 @@ import {
 const OWNER = "user-owner";
 const GUEST = "user-guest";
 
-// Christmas 2026, 3 days of delay: the owner may lift the secret from 2026-12-29T00:00Z
+// Christmas 2026, 3 days of delay: the owner may lift the secret by hand from 2026-12-26T00:00Z,
+// and it lifts by itself at 2026-12-29T00:00Z for the people of the event
 const christmas = { eventDate: "2026-12-25", revealDelayDays: 3 };
 const kept: RevealState = { ...christmas, revealedAt: null };
 const before = new Date("2026-12-20T12:00:00Z");
@@ -55,25 +59,74 @@ describe("resolveViewer", () => {
 });
 
 describe("revealAvailableAt", () => {
-  it("is the end of the event day plus the delay, in UTC", () => {
-    expect(revealAvailableAt(christmas)).toEqual(afterDelay);
-    expect(revealAvailableAt({ eventDate: "2026-12-25", revealDelayDays: 0 })).toEqual(
-      new Date("2026-12-26T00:00:00Z"),
-    );
+  it("is the end of the event day, in UTC by default, whatever the delay", () => {
+    expect(revealAvailableAt(christmas)).toEqual(new Date("2026-12-26T00:00:00Z"));
+    expect(revealAvailableAt({ eventDate: "2026-12-31" })).toEqual(new Date("2027-01-01T00:00:00Z"));
   });
 
-  it("handles the end of a month and a leap year", () => {
-    expect(revealAvailableAt({ eventDate: "2028-02-28", revealDelayDays: 1 })).toEqual(
-      new Date("2028-03-01T00:00:00Z"),
+  it("is the evening's midnight of a time zone", () => {
+    expect(revealAvailableAt({ eventDate: "2026-12-25", timeZone: "Europe/Paris" })).toEqual(
+      new Date("2026-12-25T23:00:00Z"),
+    );
+    // Summer time: two hours ahead
+    expect(revealAvailableAt({ eventDate: "2026-07-14", timeZone: "Europe/Paris" })).toEqual(
+      new Date("2026-07-14T22:00:00Z"),
+    );
+    expect(revealAvailableAt({ eventDate: "2026-12-25", timeZone: "America/New_York" })).toEqual(
+      new Date("2026-12-26T05:00:00Z"),
     );
   });
 
   it.each(["25/12/2026", "2026-12-25T00:00:00Z", ""])("rejects the date %j", (eventDate) => {
-    expect(() => revealAvailableAt({ eventDate, revealDelayDays: 3 })).toThrow(RangeError);
+    expect(() => revealAvailableAt({ eventDate })).toThrow(RangeError);
+  });
+});
+
+describe("autoRevealAt", () => {
+  it("is the midnight that ends the delay", () => {
+    expect(autoRevealAt(christmas)).toEqual(afterDelay);
+    expect(autoRevealAt({ eventDate: "2026-12-25", revealDelayDays: 0 })).toEqual(
+      new Date("2026-12-26T00:00:00Z"),
+    );
+    expect(autoRevealAt({ ...christmas, timeZone: "Europe/Paris" })).toEqual(
+      new Date("2026-12-28T23:00:00Z"),
+    );
+  });
+
+  it("crosses a change of time at the right hour", () => {
+    // Paris goes to summer time in the night of 28 to 29 March 2026
+    expect(autoRevealAt({ eventDate: "2026-03-27", revealDelayDays: 1, timeZone: "Europe/Paris" })).toEqual(
+      new Date("2026-03-28T23:00:00Z"),
+    );
+    expect(autoRevealAt({ eventDate: "2026-03-28", revealDelayDays: 1, timeZone: "Europe/Paris" })).toEqual(
+      new Date("2026-03-29T22:00:00Z"),
+    );
+  });
+
+  it("handles the end of a month and a leap year", () => {
+    expect(autoRevealAt({ eventDate: "2028-02-28", revealDelayDays: 1 })).toEqual(
+      new Date("2028-03-01T00:00:00Z"),
+    );
   });
 
   it.each([-1, 1.5, Number.NaN])("rejects the delay %s", (revealDelayDays) => {
-    expect(() => revealAvailableAt({ eventDate: "2026-12-25", revealDelayDays })).toThrow(RangeError);
+    expect(() => autoRevealAt({ eventDate: "2026-12-25", revealDelayDays })).toThrow(RangeError);
+  });
+});
+
+describe("autoRevealDay", () => {
+  it("is the day at whose midnight the secret lifts", () => {
+    expect(autoRevealDay(christmas)).toBe("2026-12-28");
+    expect(autoRevealDay({ eventDate: "2026-12-25", revealDelayDays: 0 })).toBe("2026-12-25");
+    expect(autoRevealDay({ eventDate: "2028-02-28", revealDelayDays: 1 })).toBe("2028-02-29");
+  });
+});
+
+describe("isTimeZone", () => {
+  it("knows the IANA names, not the rest", () => {
+    expect(isTimeZone("Europe/Paris")).toBe(true);
+    expect(isTimeZone("UTC")).toBe(true);
+    expect(isTimeZone("Mars/Olympus")).toBe(false);
   });
 });
 
@@ -81,7 +134,8 @@ describe("canRevealSecret", () => {
   it.each([
     [before, false],
     [eventDay, false],
-    [duringDelay, false],
+    [new Date("2026-12-26T00:00:00Z"), true],
+    [duringDelay, true],
     [afterDelay, true],
   ])("at %s: %s", (now, expected) => {
     expect(canRevealSecret(christmas, now)).toBe(expected);
@@ -89,12 +143,22 @@ describe("canRevealSecret", () => {
 });
 
 describe("isSecretLifted", () => {
-  it("needs the owner to lift it", () => {
+  it("needs the owner to lift it, without the automatic reveal", () => {
     expect(isSecretLifted(kept, new Date("2027-06-01T00:00:00Z"))).toBe(false);
   });
 
-  it("is lifted once asked after the delay", () => {
+  it("is lifted once asked after the event day", () => {
     expect(isSecretLifted(lifted, afterDelay)).toBe(true);
+    expect(isSecretLifted({ ...christmas, revealedAt: duringDelay }, duringDelay)).toBe(true);
+  });
+
+  it("lifts by itself at the midnight that ends the delay, not a second before", () => {
+    const auto: RevealState = { ...kept, autoReveal: true };
+    expect(isSecretLifted(auto, duringDelay)).toBe(false);
+    expect(isSecretLifted(auto, afterDelay)).toBe(true);
+    const paris: RevealState = { ...auto, timeZone: "Europe/Paris" };
+    expect(isSecretLifted(paris, new Date("2026-12-28T22:59:59Z"))).toBe(false);
+    expect(isSecretLifted(paris, new Date("2026-12-28T23:00:00Z"))).toBe(true);
   });
 
   it("ignores a reveal recorded in the future", () => {
@@ -103,8 +167,8 @@ describe("isSecretLifted", () => {
     );
   });
 
-  it("ignores a reveal dated before the delay was over (corrupted row)", () => {
-    expect(isSecretLifted({ ...christmas, revealedAt: duringDelay }, duringDelay)).toBe(false);
+  it("ignores a reveal dated before the event day was over (corrupted row)", () => {
+    expect(isSecretLifted({ ...christmas, revealedAt: eventDay }, eventDay)).toBe(false);
   });
 });
 
@@ -122,6 +186,7 @@ describe("canSeeContributions", () => {
       hasValidShareLink: true,
     });
     expect(canSeeContributions(viaMarker, kept, duringDelay)).toBe(false);
+    expect(canSeeContributions(viaMarker, { ...kept, autoReveal: true }, duringDelay)).toBe(false);
   });
 
   it("shows them to the owner once the secret is lifted after the event", () => {

@@ -16,6 +16,8 @@ export interface PublicEvent {
   date: string;
   /** Contributions are still taken: its secret is not lifted. */
   open: boolean;
+  /** A public event: anyone signed in may join it from the management app (docs/events.md). */
+  joinable?: boolean;
 }
 
 export interface Funding {

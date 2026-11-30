@@ -576,7 +576,7 @@ export const app = {
   events: {
     title: "Événements",
     intro:
-      "Un anniversaire, Noël… Rattachez-y vos listes ou choisissez-en des envies, et invitez vos proches à y mettre les leurs. Ce qu'on vous offre reste secret jusqu'à ce que vous leviez le secret, quelques jours après.",
+      "Un anniversaire, Noël… Rattachez-y vos listes ou choisissez-en des envies, et invitez vos proches à y mettre les leurs. Ce qu'on vous offre reste secret jusqu'à minuit le dernier jour du délai, ou jusqu'à ce que vous leviez le secret vous-même.",
     lifted: "Secret levé",
     ready: "Secret à lever",
     upcoming: "À venir",
@@ -587,6 +587,8 @@ export const app = {
     people: (n: number) => `${n} personnes`,
     peopleTip: "Événement commun",
     lists: (names: string) => `Listes : ${names}`,
+    publicTip: "Événement public : tout le monde peut le rejoindre",
+    left: "Quitté",
   },
   /** A list and its event (docs/events.md): its settings, and its day under its title. */
   listEvent: {
@@ -615,6 +617,9 @@ export const app = {
     later: "Plus tard",
     submit: "Rejoindre l'événement",
     gone: "Ce lien d'invitation ne marche plus : demandez-en un nouveau à la personne qui organise l'événement.",
+    goneEvent:
+      "Cet événement n'est pas (ou plus) public : demandez un lien d'invitation à la personne qui l'organise.",
+    public: "Événement public : vous pouvez le rejoindre et le quitter quand vous voulez.",
     already: "Vous faites déjà partie de cet événement.",
     open: "Voir l'événement",
     failed: "Rejoindre l'événement n'a pas abouti. Réessayez.",
@@ -631,10 +636,11 @@ export const app = {
     namePlaceholder: "Par exemple « Les 8 ans de Léa »",
     kind: "Type",
     date: "Date",
-    delay: "Lever le secret au plus tôt",
-    delayUnit: "jours après l'événement",
+    delay: "Lever le secret tout seul",
+    delayUnit: "jours après l'événement, à minuit",
     frozen: "Le secret est levé : la date et le délai ne changent plus.",
-    delayHelp: "Le temps que les derniers cadeaux arrivent. 3 jours par défaut.",
+    delayHelp:
+      "Le temps que les derniers cadeaux arrivent : le secret se lève tout seul à minuit le dernier jour, au plus tard. Chacun peut le lever lui-même avant, dès le lendemain de l'événement. 3 jours par défaut, 0 pour minuit le soir même.",
   },
   event: {
     back: "← Événements",
@@ -646,6 +652,27 @@ export const app = {
     liftConfirm: "Je veux voir qui m'a offert quoi",
     lift: "Lever le secret",
     kept: "Ce qu'on vous offre reste secret. Vous pourrez lever le secret à partir du ",
+    autoOn: (day: string) => `Sans rien faire, il se lèvera tout seul le ${day} à minuit.`,
+    leftKept: "Il ne se lèvera jamais tout seul : levez-le vous-même quand vous le voulez.",
+    leftNote: "Vous avez quitté cet événement. Vous ne voyez plus que votre secret.",
+    leave: "Quitter l'événement",
+    leaveHelp:
+      "Vos listes en sortent avec vous. Ce qu'on vous a déjà offert reste secret, et votre secret ne se lèvera plus tout seul : vous le lèverez vous-même.",
+    leavePrivate: "Pour revenir, il vous faudra un nouveau lien d'invitation.",
+    leavePublic: "C'est un événement public : vous pourrez le rejoindre de nouveau.",
+    leaveConfirm: "Je quitte l'événement",
+    rejoin: "Rejoindre de nouveau",
+    visibility: "Qui peut rejoindre l'événement",
+    private: {
+      name: "Privé",
+      help: "Seulement les personnes à qui vous envoyez le lien d'invitation.",
+    },
+    public: {
+      name: "Public",
+      help: "Tout le monde : la recherche de la page d'accueil le trouve, et chacun peut le rejoindre et le quitter librement.",
+    },
+    openLink: "Le lien de l'événement",
+    openLinkHelp: "Ce lien montre les listes de l'événement à tout le monde, et permet de le rejoindre.",
     errors: {
       too_early: "Il est encore trop tôt pour lever le secret.",
       confirm: "Cochez la case pour confirmer.",
@@ -653,6 +680,8 @@ export const app = {
       in_through_list: "Cette envie vient avec sa liste : détachez la liste pour la retirer.",
       organizer_only: "Seule la personne qui organise l'événement peut faire cela.",
       secret_already_lifted: "Quelqu'un a levé son secret : la date et le délai ne changent plus.",
+      organizer_cannot_leave: "La personne qui organise l'événement ne peut pas le quitter.",
+      event_not_public: "Rendez d'abord l'événement public.",
     } as Record<string, string>,
     theWish: "L'envie",
     added: (title: string) => `« ${title} » est ajoutée à l'événement.`,
@@ -779,6 +808,7 @@ export const app = {
       reserved: "Ce mot est réservé par l'application. Ajoutez-y un prénom, par exemple.",
       address_taken: "Cette adresse est déjà prise.",
       list_not_public: "Rendez d'abord la liste publique.",
+      event_not_public: "Rendez d'abord l'événement public.",
       rate_limited: "Trop d'essais d'un coup. Attendez une minute.",
       not_found: "Ce lien n'existe plus. Rechargez la page.",
     } as Record<string, string>,

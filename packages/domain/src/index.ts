@@ -1,4 +1,6 @@
 export {
+  autoRevealAt,
+  autoRevealDay,
   canRevealSecret,
   canSeeContributions,
   canSeeHistoryEntry,
@@ -7,6 +9,8 @@ export {
   isLifted,
   isSecretLifted,
   resolveViewer,
+  endOfDay,
+  isTimeZone,
   revealAvailableAt,
   type HistoryVisibility,
   type ItemSecretState,
@@ -199,10 +203,14 @@ export {
 } from "./addresses.js";
 export {
   canEditEvent,
+  canJoinEvent,
+  canLeaveEvent,
   canMoveEventDate,
   giftEvent,
   isListEnded,
   memberRevealState,
+  type EventMemberSecret,
   type EventRole,
+  type EventVisibility,
   type GiftEventChoice,
 } from "./events.js";

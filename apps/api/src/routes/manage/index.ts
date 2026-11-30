@@ -75,7 +75,7 @@ export const manageRoutes: FastifyPluginAsync<ShareDeps & { auth: Auth; fetchPag
   await app.register(itemRoutes, { db, now, images });
   await app.register(refreshRoutes, { db, now, images });
   await app.register(liveRoutes, { db, now, images });
-  await app.register(eventRoutes, { db, now, images });
+  await app.register(eventRoutes, { db, now, images, publicOrigin: config.PUBLIC_ORIGIN });
   await app.register(shareLinkRoutes, { config, db, now, secret, images });
   await app.register(apiTokenRoutes, { db, now, images });
   await app.register(importRoutes, { db, now, images, fetchPage });

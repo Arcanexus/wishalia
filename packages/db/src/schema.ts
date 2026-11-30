@@ -41,6 +41,8 @@ export const listTheme = pgEnum("list_theme", ["neutral", "christmas"]);
 export const listRevealMode = pgEnum("list_reveal_mode", ["received", "manual"]);
 /** Who finds a list: private (share links only, the default) or public (the home page's search). */
 export const listVisibility = pgEnum("list_visibility", ["private", "public"]);
+/** Private: joined through its invitation link. Public: anyone signed in may join and leave it. */
+export const eventVisibility = pgEnum("event_visibility", ["private", "public"]);
 /** Where the completion of an item from its link stands (the worker's queue, docs/enrichment.md). */
 export const enrichmentState = pgEnum("enrichment_state", ["pending", "running", "done", "failed"]);
 /** The step a running completion is at: the page's words are written, its images are on their way. */
@@ -319,6 +321,8 @@ export const events = pgTable(
      * Null without one; a new link replaces the old one.
      */
     inviteTokenHash: text("invite_token_hash"),
+    /** Public: it has an open link (the home page's search gives it), and anyone may join it. */
+    visibility: eventVisibility("visibility").notNull().default("private"),
     createdAt: createdAt(),
   },
   (table) => [
@@ -344,6 +348,11 @@ export const eventMembers = pgTable(
     /** When this person lifted the secret of the event for their items, null while it is kept. */
     revealedAt: timestamp("revealed_at", { withTimezone: true }),
     joinedAt: timestamp("joined_at", { withTimezone: true }).notNull().defaultNow(),
+    /**
+     * When this person left the event, null while they are in it. Their row stays: their secret
+     * then lifts by hand only, never by itself (docs/events.md).
+     */
+    leftAt: timestamp("left_at", { withTimezone: true }),
   },
   (table) => [
     primaryKey({ columns: [table.eventId, table.userId] }),
@@ -410,9 +419,9 @@ export const shareLinks = pgTable(
     /** Who it was made for ("Grandma", "The cousins"): links are per guest or group. */
     audience: text("audience").notNull(),
     /**
-     * The open link of a public list, for anyone: its token in clear, since the owner made the list
-     * public (the home page's search gives it). Made when the list turns public, revoked when it
-     * turns private. Null for a link per guest or group, of which only the hash is kept.
+     * The open link of a public list or event, for anyone: its token in clear, since the owner made
+     * it public (the home page's search gives it). Made when it turns public, revoked when it turns
+     * private. Null for a link per guest or group, of which only the hash is kept.
      */
     openToken: text("open_token"),
     expiresAt: timestamp("expires_at", { withTimezone: true }),
@@ -423,7 +432,7 @@ export const shareLinks = pgTable(
     uniqueIndex("share_links_token_idx").on(table.tokenHash),
     check(
       "share_links_open_list",
-      sql`${table.openToken} IS NULL OR (${table.scope} = 'list' AND ${table.listId} IS NOT NULL)`,
+      sql`${table.openToken} IS NULL OR (${table.scope} = 'list' AND ${table.listId} IS NOT NULL) OR (${table.scope} = 'event' AND ${table.eventId} IS NOT NULL)`,
     ),
     check(
       "share_links_target",

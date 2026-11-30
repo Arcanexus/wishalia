@@ -172,6 +172,13 @@
         ? v.wishesOfFor(owner, formatDay(listEvent.date, i18n.locale))
         : v.wishesOf(owner)}
   </p>
+  {#if data.joinUrl && view.viewer !== "owner"}
+    <p class="join">
+      <span class="muted">{m.joinHelp}</span>
+      <!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- the management app's host -->
+      <a class="button secondary" href={data.joinUrl} rel="external"><Icon name="people" />{m.join}</a>
+    </p>
+  {/if}
 
   {#if view.viewer === "owner"}
     <div class="notice owner" role="note">
@@ -449,6 +456,18 @@
   .title h1 {
     margin: 0;
     overflow-wrap: anywhere;
+  }
+  .join {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem 1rem;
+    margin: 0 0 1rem;
+  }
+  .join .button {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
   }
   .lead {
     margin-top: 0;

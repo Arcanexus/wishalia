@@ -2,7 +2,9 @@
 
 An event is a dated occasion: a birthday, Christmas, any other day. It no longer only picks wishes
 one by one: a **list can be for an event**, an event can be **made from a list**, and an event can be
-**shared by several people**, each bringing their own lists.
+**shared by several people**, each bringing their own lists. An event is **private** (joined through
+its invitation link) or **public** (anyone signed in may join it and leave it), and its secret lifts
+**by itself at midnight**, or by hand.
 
 ## A list for an event
 
@@ -39,8 +41,8 @@ of each of its wishes (seen by the owner only, `payload.listId` names the list).
 
 The family's Christmas is one event for everyone: Alex's list, Léa's list, Tom's list.
 
-- **The organiser** is the person who made the event. Only they change its name, type, date and
-  delay. On the event's page, the « invite » button (a person and a plus) gives an **invitation
+- **The organiser** is the person who made the event. Only they change its name, type, date,
+  delay and whether it is public. On the event's page, the « invite » button (a person and a plus) gives an **invitation
   link**, shown once: only its hash is kept, like a share link. A new link replaces the former one;
   the cross next to it stops it. Those who already joined stay.
 - **Someone who opens the link**, signed in (or once signed in: the sign-in page brings them back),
@@ -53,12 +55,59 @@ The family's Christmas is one event for everyone: Alex's list, Léa's list, Tom'
   « Événements » shows a shared event with the people icon and how many they are. Each person only
   ever sees **their own** lists and wishes on the event's page, in the app.
 - **Each person keeps their own secret.** The event's date and delay are the same for everyone, but
-  lifting the secret is per person: Léa lifting hers shows her who gave her what, never anything
-  of Alex's, and Alex's stays kept until he lifts it himself. Once anyone lifted their secret, the
-  date and the delay no longer change (`409 secret_already_lifted`). Gifts close, person by person,
-  when that person lifts their secret.
+  the secret is per person: Léa lifting hers shows her who gave her what, never anything of Alex's.
+  Once anyone's secret is lifted (by hand or by itself), the date and the delay no longer change
+  (`409 secret_already_lifted`). Gifts close, person by person, when that person's secret lifts.
 
 ![An event shared by three people: its people, the invitation link, the person's lists](images/app-event-shared.png)
+
+## Public or private
+
+In the event's settings, the organiser chooses who may join it (padlock or globe):
+
+- **Private** (the default): only the people who get its invitation link.
+- **Public**: like a public list, the event gets an **open link** that the home page's search finds
+  (« Événements publics à venir », while its day is to come), and that takes an **easy-to-type
+  address** like a list's (`/fete-des-voisins`, [Addresses](addresses.md)). The open link shows the
+  lists of the event to anyone, and « Rejoindre l'événement » sends a person with an account to the
+  app (`/evenements/<id>/rejoindre`), where they join it in one click, with one of their lists if
+  they want. Turned private again, the open link stops at once (its address is kept for when it
+  turns public again).
+
+![A public event: its open link and its easy-to-type address](images/app-event-public.png)
+
+![The public home page: the public events to come](images/public-home-events.png)
+
+![A public event's link, with « Rejoindre l'événement »](images/public-event-join.png)
+![Joining a public event in the app](images/app-join-public.png)
+
+## Leaving an event
+
+Anyone but its organiser may leave an event, public or private (« Quitter l'événement », the door
+icon, once confirmed):
+
+- their lists and the wishes they chose leave with them (history: `removed_from_event`), and the
+  share links they made for the event stop;
+- **their secret stays kept, and never lifts by itself any more**: they lift it by hand, whenever
+  they want, from the event's page, which they still see (and only that). What they were already
+  given stays with the event, sealed until then;
+- they come back to a public event in one click (and the secret lifts by itself again); to a
+  private one, with a new invitation link.
+
+![Leaving an event, once confirmed](images/app-event-leave.png)
+![After leaving: only the secret, lifted by hand](images/app-event-left.png)
+
+## The secret: at midnight, or by hand
+
+- **By itself**: for each person still in the event, the secret lifts at **midnight at the end of
+  the delay's last day**: with Christmas on the 25th and 3 days of delay, in the night of the 28th to
+  the 29th. A delay of 0 lifts it at midnight on the evening of the event. Midnight is that of
+  `TIME_ZONE` ([Configuration](configuration.md), `Europe/Paris` in the chart).
+- **By hand**: each person may lift theirs before, from the end of the event's day (the next
+  morning), and who left an event lifts it by hand only.
+
+The event's page says both: « Vous pourrez lever le secret à partir du 26 décembre 2026. Sans rien
+faire, il se lèvera tout seul le 28 décembre 2026 à minuit. »
 
 ## The event's link
 
@@ -90,17 +139,28 @@ de Léa »), in the order the people joined, each list in its owner's order:
 | `DELETE /manage/events/:id/invitation`    |                                                 | `204`; organiser only.                                                        |
 | `POST /manage/events/invitation`          | `token`                                         | What it is for: `id`, `name`, `kind`, `date`, `organizer`, `joined`.          |
 | `POST /manage/events/join`                | `token`                                         | The event; joining twice changes nothing. `404 invitation_not_found` if gone. |
+| `PATCH /manage/events/:id`                | `visibility` (`private` or `public`), …         | The event, with `openUrl` once public; organiser only.                        |
+| `PUT /manage/events/:id/address`          | `address`                                       | The event, with `openAddress`; `409 event_not_public` while private.          |
+| `DELETE /manage/events/:id/address`       |                                                 | The event; its open link keeps its long address only.                         |
+| `GET /manage/events/:id/join`             |                                                 | A public event before joining (like the invitation's); `404` if private.      |
+| `POST /manage/events/:id/join`            |                                                 | Joins a public event, or comes back to it; `404` if private.                  |
+| `POST /manage/events/:id/leave`           |                                                 | The event, `left: true`; `403 organizer_cannot_leave` for its organiser.      |
 | `GET /manage/events/:id/items`            |                                                 | The person's own items in it, each with `throughList`.                        |
 | `DELETE /manage/events/:id/items/:itemId` |                                                 | `409 in_through_list` for an item of an attached list.                        |
 
-An event (`GET /manage/events`) also says the person's `role` (`organizer` or `member`),
-`dateFrozen`, its `people` (`displayName`, `organizer`, `me`) and the person's own `lists` for it;
-`secretLifted` and `canReveal` are the person's own. The token travels in the body, never in a URL
+An event (`GET /manage/events`, those the person left included) also says the person's `role`
+(`organizer` or `member`), `left`, `visibility`, `openUrl`, `openAddress` and `openAddressUrl`,
+`dateFrozen`, its `people` (`displayName`, `organizer`, `me`; never who left) and the person's own
+`lists` for it; `secretLifted`, `canReveal`, `revealAvailableAt` (by hand, from the end of the
+event's day) and `autoRevealOn` (the day at whose midnight it lifts by itself, `null` for who left)
+are the person's own. The token travels in the body, never in a URL
 of the API; the app's page is `/evenements/rejoindre/<token>`, sent with `Referrer-Policy:
 no-referrer` and never cached.
 
 [Public view API](public-api.md): on an event link, `GET /public/view` gives `lists` (`id`, `name`,
-`ownerName`, `mine`, picture) and, for each item, `listId` and `own`; on a list link, `list.eventId`.
+`ownerName`, `mine`, picture), `event.joinable` for a public event and, for each item, `listId` and
+`own`; on a list link, `list.eventId`. `GET /public/home` gives the public `events` to come (`name`,
+`kind`, `date`, `organizerName`, `path`).
 `POST /public/items/:id/contributions` refuses an item of the viewer's own (`403
 owner_cannot_contribute`), even on an event link that shows other lists too.
 
@@ -113,8 +173,15 @@ owner_cannot_contribute`), even on an event link that shows other lists too.
   their event, with the secret they had lifted; `events.revealed_at` is gone.
 - `events.invite_token_hash`: the SHA-256 of the current invitation link's token, `null` without
   one.
+- `events.visibility` (`private` or `public`, migration 0019) and, for a public event, its open link:
+  a share link of scope `event` with its `open_token`, like a public list's.
+- `event_members.left_at`: when the person left, `null` while they are in it; their row stays, for
+  their secret.
 
-The rules are pure functions of `@wishalia/domain` (`events.ts`): `canEditEvent`,
-`canMoveEventDate`, `memberRevealState`, `giftEvent` (which event a gift counts for) and
-`isListEnded`. The anti-spoil rule itself (`canSeeContributions`) is unchanged: it now receives each
-person's own secret.
+The rules are pure functions of `@wishalia/domain`: `canEditEvent`, `canJoinEvent`,
+`canLeaveEvent`, `canMoveEventDate`, `memberRevealState`, `giftEvent` (which event a gift counts
+for) and `isListEnded` (`events.ts`); `revealAvailableAt`, `autoRevealAt`, `autoRevealDay` and
+`endOfDay` (`anti-spoil.ts`, midnight in a time zone, across changes of time). The anti-spoil rule
+itself (`canSeeContributions`) is unchanged: it receives each person's own secret, which
+`isSecretLifted` reads as lifted by hand, or by itself at the end of the delay for the people still in
+the event.

@@ -1,21 +1,34 @@
 import { schema } from "@wishalia/db";
 import {
   canEditEvent,
+  canJoinEvent,
+  canLeaveEvent,
   canMoveEventDate,
   canRevealSecret,
   DEFAULT_REVEAL_DELAY_DAYS,
-  memberRevealState,
 } from "@wishalia/domain";
-import { and, asc, eq, inArray, isNull } from "drizzle-orm";
+import { and, asc, eq, inArray, isNotNull, isNull } from "drizzle-orm";
 import type { FastifyPluginAsync } from "fastify";
 import { z } from "zod";
 
-import { inEvent, membershipOf, type Membership, setListEvent } from "../../events.js";
+import { ADDRESS_CHANGES_PER_MINUTE, addressInput, releaseAddress, setAddress } from "../../addresses.js";
+import {
+  inEvent,
+  leaveEvent,
+  membershipOf,
+  type Membership,
+  openEventLinkOf,
+  openEventUrlsOf,
+  setEventVisibility,
+  setListEvent,
+} from "../../events.js";
 import { recordHistory, type Tx } from "../../history.js";
 import { first, HttpError, notFound, parse, userId } from "../../http.js";
 import { imagesOf } from "../../images.js";
+import { createRateLimiter } from "../../rate-limit.js";
+import { eventSecret, timeZone } from "../../secrets.js";
 import { hashToken, isWellFormedToken, newToken } from "../../tokens.js";
-import type { ManageDeps } from "./index.js";
+import type { ListDeps } from "./index.js";
 import { ownedList } from "./lists.js";
 import { ownerEvent, ownerItem } from "./serialize.js";
 
@@ -35,23 +48,31 @@ export const eventInput = z.object({
   listId: z.uuid().optional(),
 });
 // No default here: a field left out of a patch stays as it is
-export const eventPatch = z.object(eventFields).partial().strict();
+export const eventPatch = z
+  .object({ ...eventFields, visibility: z.enum(["private", "public"]) })
+  .partial()
+  .strict();
 const eventParams = z.object({ eventId: z.uuid() });
 const eventItemParams = z.object({ eventId: z.uuid(), itemId: z.uuid() });
 /** The invitation's token goes in the body, never in a URL: no token in the access logs. */
 export const invitationInput = z.object({ token: z.string().refine(isWellFormedToken) }).strict();
 
-export const eventRoutes: FastifyPluginAsync<ManageDeps> = async (app, { db, now, images }) => {
+export const eventRoutes: FastifyPluginAsync<ListDeps> = async (app, { db, now, images, publicOrigin }) => {
+  const addressLimiter = createRateLimiter(ADDRESS_CHANGES_PER_MINUTE);
   /** Everything an event's page needs about it, for one of its people. */
   async function describe(tx: Tx, me: string, memberships: Membership[]) {
     const ids = memberships.map((one) => one.event.id);
     if (ids.length === 0) return [];
-    const [members, lists] = await Promise.all([
+    const publicIds = memberships
+      .filter((one) => one.event.visibility === "public")
+      .map((one) => one.event.id);
+    const [members, lists, opens] = await Promise.all([
       tx
         .select({
           eventId: schema.eventMembers.eventId,
           userId: schema.eventMembers.userId,
           revealedAt: schema.eventMembers.revealedAt,
+          leftAt: schema.eventMembers.leftAt,
           displayName: schema.users.displayName,
         })
         .from(schema.eventMembers)
@@ -69,13 +90,17 @@ export const eventRoutes: FastifyPluginAsync<ManageDeps> = async (app, { db, now
           ),
         )
         .orderBy(asc(schema.wishLists.position)),
+      openEventUrlsOf(tx, publicOrigin, publicIds),
     ]);
     const at = now();
     return memberships.map(({ event, member, role }) => {
-      const people = members.filter((one) => one.eventId === event.id);
+      const all = members.filter((one) => one.eventId === event.id);
+      // Who left is no longer one of its people; their secret still freezes the date
+      const people = all.filter((one) => !one.leftAt);
       return ownerEvent(event, member, at, {
         role,
-        dateFrozen: !canMoveEventDate(people),
+        dateFrozen: !canMoveEventDate(event, all, at, timeZone()),
+        open: opens.get(event.id) ?? null,
         people: people.map((one) => ({
           displayName: one.displayName,
           organizer: one.userId === event.ownerId,
@@ -88,7 +113,7 @@ export const eventRoutes: FastifyPluginAsync<ManageDeps> = async (app, { db, now
   const describeOne = async (tx: Tx, me: string, membership: Membership) =>
     first(await describe(tx, me, [membership]));
 
-  /** The events this person organises or joined, by date. */
+  /** The events this person organises or joined, by date; those they left too, to lift their secret. */
   app.get("/events", async (request) => {
     const me = userId(request);
     const rows = await db
@@ -127,8 +152,8 @@ export const eventRoutes: FastifyPluginAsync<ManageDeps> = async (app, { db, now
   });
 
   /**
-   * The organiser changes what everyone shares. The date and the delay can change until someone
-   * lifts their secret, never after.
+   * The organiser changes what everyone shares: the name, the type, whether it is public, and the
+   * date and the delay until someone's secret is lifted (by hand or by itself), never after.
    */
   app.patch("/events/:eventId", async (request) => {
     const { eventId } = parse(eventParams, request.params);
@@ -137,17 +162,75 @@ export const eventRoutes: FastifyPluginAsync<ManageDeps> = async (app, { db, now
     return db.transaction(async (tx) => {
       const membership = await membershipOf(tx, me, eventId);
       if (!canEditEvent(membership.role)) throw new HttpError(403, "organizer_only");
+      const at = now();
       if (patch.date !== undefined || patch.revealDelayDays !== undefined) {
         const members = await tx
-          .select({ revealedAt: schema.eventMembers.revealedAt })
+          .select({ revealedAt: schema.eventMembers.revealedAt, leftAt: schema.eventMembers.leftAt })
           .from(schema.eventMembers)
           .where(eq(schema.eventMembers.eventId, eventId));
-        if (!canMoveEventDate(members)) throw new HttpError(409, "secret_already_lifted");
+        if (!canMoveEventDate(membership.event, members, at, timeZone())) {
+          throw new HttpError(409, "secret_already_lifted");
+        }
       }
       const event = first(
         await tx.update(schema.events).set(patch).where(eq(schema.events.id, eventId)).returning(),
       );
+      if (patch.visibility !== undefined) await setEventVisibility(tx, event, patch.visibility, at);
       return describeOne(tx, me, { ...membership, event });
+    });
+  });
+
+  /**
+   * The readable address of a public event's open link (docs/addresses.md), like a public list's:
+   * « /noel-en-famille » on the public host. The organiser's, while the event is public.
+   */
+  app.put("/events/:eventId/address", async (request) => {
+    const { eventId } = parse(eventParams, request.params);
+    const { address: typed } = parse(addressInput, request.body);
+    const me = userId(request);
+    const at = now();
+    if (!addressLimiter.hit(me, at).allowed) throw new HttpError(429, "rate_limited");
+    return db.transaction(async (tx) => {
+      const membership = await membershipOf(tx, me, eventId);
+      if (!canEditEvent(membership.role)) throw new HttpError(403, "organizer_only");
+      const [open] = await tx
+        .select({ id: schema.shareLinks.id })
+        .from(schema.shareLinks)
+        .where(openEventLinkOf(eventId));
+      if (membership.event.visibility !== "public" || !open) throw new HttpError(409, "event_not_public");
+      await setAddress(tx, { id: open.id, ownerId: me }, typed, at);
+      return describeOne(tx, me, membership);
+    });
+  });
+
+  /** The open link keeps working by its long address only. */
+  app.delete("/events/:eventId/address", async (request) => {
+    const { eventId } = parse(eventParams, request.params);
+    const me = userId(request);
+    return db.transaction(async (tx) => {
+      const membership = await membershipOf(tx, me, eventId);
+      if (!canEditEvent(membership.role)) throw new HttpError(403, "organizer_only");
+      const open = await tx
+        .select({ id: schema.shareLinks.id })
+        .from(schema.shareLinks)
+        .where(and(eq(schema.shareLinks.eventId, eventId), isNotNull(schema.shareLinks.openToken)));
+      for (const row of open) await releaseAddress(tx, row.id, now());
+      return describeOne(tx, me, membership);
+    });
+  });
+
+  /**
+   * Leaves the event (docs/events.md): anyone but its organiser, public or private. Their lists
+   * leave with them; their secret stays kept, and lifts by hand only, never by itself.
+   */
+  app.post("/events/:eventId/leave", async (request) => {
+    const { eventId } = parse(eventParams, request.params);
+    const me = userId(request);
+    return db.transaction(async (tx) => {
+      const membership = await membershipOf(tx, me, eventId);
+      if (!canLeaveEvent(membership.role)) throw new HttpError(403, "organizer_cannot_leave");
+      await leaveEvent(tx, eventId, me, now());
+      return describeOne(tx, me, await membershipOf(tx, me, eventId, { left: true }));
     });
   });
 
@@ -249,17 +332,18 @@ export const eventRoutes: FastifyPluginAsync<ManageDeps> = async (app, { db, now
 
   /**
    * Lifts this person's secret of the event: from then on they see who gave what for their items,
-   * never for the others'. Possible from the end of the event day plus the delay
-   * (canRevealSecret), and final.
+   * never for the others'. Possible from the end of the event day (canRevealSecret), and final.
+   * Without it, the secret lifts by itself at midnight at the end of the delay.
    */
   app.post("/events/:eventId/reveal", async (request) => {
     const { eventId } = parse(eventParams, request.params);
     const me = userId(request);
     return db.transaction(async (tx) => {
-      const membership = await membershipOf(tx, me, eventId);
+      // Who left lifts theirs by hand: it never lifts by itself for them
+      const membership = await membershipOf(tx, me, eventId, { left: true });
       const at = now();
       if (membership.member.revealedAt) return describeOne(tx, me, membership);
-      const state = memberRevealState(membership.event, membership.member);
+      const state = eventSecret(membership.event, membership.member);
       if (!canRevealSecret(state, at)) {
         const described = await describeOne(tx, me, membership);
         throw new HttpError(409, "too_early", { availableAt: described.revealAvailableAt });
@@ -313,17 +397,14 @@ export const eventRoutes: FastifyPluginAsync<ManageDeps> = async (app, { db, now
     return event;
   };
 
-  /** What an invitation is for, before joining: the event and who organises it. */
-  app.post("/events/invitation", async (request) => {
-    const { token } = parse(invitationInput, request.body);
-    const me = userId(request);
-    const event = await invited(db, token);
-    const [organizer] = await db
+  /** What an event is, before joining it: its day, who organises it, whether this person is in. */
+  async function preview(tx: Tx, event: EventRow, me: string) {
+    const [organizer] = await tx
       .select({ displayName: schema.users.displayName })
       .from(schema.users)
       .where(eq(schema.users.id, event.ownerId));
-    const [member] = await db
-      .select({ userId: schema.eventMembers.userId })
+    const [member] = await tx
+      .select({ leftAt: schema.eventMembers.leftAt })
       .from(schema.eventMembers)
       .where(and(eq(schema.eventMembers.eventId, event.id), eq(schema.eventMembers.userId, me)));
     return {
@@ -331,19 +412,54 @@ export const eventRoutes: FastifyPluginAsync<ManageDeps> = async (app, { db, now
       name: event.name,
       kind: event.kind,
       date: event.date,
+      visibility: event.visibility,
       organizer: { displayName: organizer?.displayName ?? "" },
-      joined: member !== undefined,
+      joined: member !== undefined && !member.leftAt,
     };
+  }
+
+  /** Joins, or comes back after leaving: the secret then lifts by itself again. Twice changes nothing. */
+  async function join(tx: Tx, eventId: string, me: string) {
+    await tx
+      .insert(schema.eventMembers)
+      .values({ eventId, userId: me })
+      .onConflictDoUpdate({
+        target: [schema.eventMembers.eventId, schema.eventMembers.userId],
+        set: { leftAt: null },
+      });
+    return describeOne(tx, me, await membershipOf(tx, me, eventId));
+  }
+
+  /** A public event anyone signed in may join (canJoinEvent); a private one answers 404. */
+  const joinable = async (tx: Tx, eventId: string): Promise<EventRow> => {
+    const [event] = await tx.select().from(schema.events).where(eq(schema.events.id, eventId));
+    if (!event || !canJoinEvent(event.visibility, false)) throw notFound();
+    return event;
+  };
+
+  /** What an invitation is for, before joining: the event and who organises it. */
+  app.post("/events/invitation", async (request) => {
+    const { token } = parse(invitationInput, request.body);
+    return preview(db, await invited(db, token), userId(request));
   });
 
-  /** Joins the event of an invitation; joining twice changes nothing. */
+  /** Joins the event of an invitation, private or public. */
   app.post("/events/join", async (request) => {
     const { token } = parse(invitationInput, request.body);
     const me = userId(request);
-    return db.transaction(async (tx) => {
-      const event = await invited(tx, token);
-      await tx.insert(schema.eventMembers).values({ eventId: event.id, userId: me }).onConflictDoNothing();
-      return describeOne(tx, me, await membershipOf(tx, me, event.id));
-    });
+    return db.transaction(async (tx) => join(tx, (await invited(tx, token)).id, me));
+  });
+
+  /** A public event, before joining it, from its open link or the home page's search. */
+  app.get("/events/:eventId/join", async (request) => {
+    const { eventId } = parse(eventParams, request.params);
+    return preview(db, await joinable(db, eventId), userId(request));
+  });
+
+  /** Joins a public event, without any invitation (docs/events.md). */
+  app.post("/events/:eventId/join", async (request) => {
+    const { eventId } = parse(eventParams, request.params);
+    const me = userId(request);
+    return db.transaction(async (tx) => join(tx, (await joinable(tx, eventId)).id, me));
   });
 };

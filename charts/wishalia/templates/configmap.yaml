@@ -7,6 +7,8 @@ metadata:
 data:
   APP_NAME: {{ .Values.config.appName | quote }}
   DEFAULT_LOCALE: {{ .Values.config.defaultLocale | default "fr" | quote }}
+  # Whose midnight ends an event's day: the secret lifts by itself then (docs/events.md)
+  TIME_ZONE: {{ .Values.config.timeZone | default "UTC" | quote }}
   LOG_LEVEL: {{ .Values.config.logLevel | quote }}
   {{- with .Values.config.helpUrl }}
   # Where « Aide » leads, at the foot of the pages (the project's user guide otherwise)
