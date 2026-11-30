@@ -17,7 +17,8 @@ import {
   setItemStatus,
   deleteItem,
 } from "#lib/server/items.ts";
-import { removeAddress, saveAddress } from "#lib/server/addresses.ts";
+import { removeListPageAddress, saveListPageAddress } from "#lib/server/addresses.ts";
+import { revokeShareLink } from "#lib/server/share-links.ts";
 import {
   archiveList,
   createListEvent,
@@ -27,7 +28,7 @@ import {
   saveListSettings,
 } from "#lib/server/lists.ts";
 import { giftsFor } from "#lib/server/events.ts";
-import type { Gift, HistoryEntry, Item, List, WishEvent } from "#lib/types.ts";
+import type { Gift, HistoryEntry, Item, List, ShareLink, WishEvent } from "#lib/types.ts";
 
 import type { Actions, PageServerLoad } from "./$types";
 
@@ -38,12 +39,15 @@ export const load: PageServerLoad = async (event) => {
   let lists: List[];
   let items: Item[];
   let events: WishEvent[];
+  let links: ShareLink[];
   try {
-    [lists, items, events] = await Promise.all([
+    [lists, items, events, links] = await Promise.all([
       apiJson<List[]>(event, "/manage/lists"),
       apiJson<Item[]>(event, `/manage/lists/${encodeURIComponent(id)}/items`),
       // The events the list may be for (docs/events.md)
       apiJson<WishEvent[]>(event, "/manage/events"),
+      // Its share links, at the top of its settings with its name (docs/management-app.md, « List settings »)
+      apiJson<ShareLink[]>(event, "/manage/share-links"),
     ]);
   } catch (failure) {
     // Someone else's list, a deleted one or a mistyped address: the same answer
@@ -75,6 +79,7 @@ export const load: PageServerLoad = async (event) => {
     lists: others,
     gifts,
     events: events.map(({ id, name, kind, date }) => ({ id, name, kind, date })),
+    shareLinks: links.filter((link) => link.scope === "list" && link.listId === list.id && link.active),
   };
 };
 
@@ -99,8 +104,10 @@ export const actions: Actions = {
   listEvent: (event) => saveListEvent(event, event.params.id),
   newEvent: (event) => createListEvent(event, event.params.id),
   // The easy-to-type address of a public list (docs/addresses.md)
-  address: (event) => saveAddress(event, "lists", event.params.id),
-  removeAddress: (event) => removeAddress(event, "lists", event.params.id),
+  // and of its share links, from its settings; a link revoked from its danger zone
+  address: (event) => saveListPageAddress(event, event.params.id),
+  removeAddress: (event) => removeListPageAddress(event, event.params.id),
+  revoke: (event) => revokeShareLink(event),
   reveal: (event) => revealList(event, event.params.id),
   archive: (event) => archiveList(event, event.params.id),
   deleteList: (event) => deleteList(event, event.params.id),

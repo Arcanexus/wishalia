@@ -276,7 +276,18 @@ export const app = {
   listSettings: {
     title: "Réglages de la liste",
     close: "Fermer les réglages",
-    ends: "Archiver ou supprimer",
+    identity: "Nom et partage",
+    shareLinks: "Liens de partage",
+    shareLinksHelp:
+      "Un lien par proche ou par groupe, chacun avec son adresse facile à taper si vous voulez.",
+    noShareLinks: "Aucun lien de partage pour l'instant.",
+    newShareLink: "Créer un lien de partage",
+    otherSettings: "Affichage et secret",
+    danger: "Zone de danger",
+    dangerHelp:
+      "Ces actions coupent l'accès de vos proches ou ne se défont pas. Lisez bien avant de cliquer.",
+    revokeTitle: "Couper un lien de partage",
+    revokeHelp: "La personne ne pourra plus ouvrir la liste par ce lien. C'est définitif.",
     archiveLabel: (name: string) => `Archiver « ${name} »`,
     deleteLabel: (name: string) => `Supprimer « ${name} » définitivement`,
     errors: {

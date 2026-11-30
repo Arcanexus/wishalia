@@ -159,6 +159,10 @@ Such an address is easier to guess: put nothing secret in it. You can change it 
 the new one for 30 days) or remove it whenever you like. A public list can have one too, in its
 settings.
 
+A list's **settings** (the cog) start with what you use most: its name, who can see it, its share
+links and their easy-to-type addresses, all in one place. What cannot be undone waits at the bottom,
+in the red **« Danger zone »**: lifting the secret, cutting a link, archiving or deleting the list.
+
 The **eye** « Preview », on a list, shows what your relatives will see, with examples in place of the
 real names.
 

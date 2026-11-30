@@ -493,7 +493,13 @@
   </p>
 {/if}
 
-<ListSettings list={data.list} events={data.events} {form} bind:open={settingsOpen} />
+<ListSettings
+  list={data.list}
+  events={data.events}
+  shareLinks={data.shareLinks}
+  {form}
+  bind:open={settingsOpen}
+/>
 
 <QuickAdd listName={data.list.name} result={form?.add && !("parentId" in form.add) ? form.add : null} />
 
@@ -507,6 +513,8 @@
     {m.place(form.move.title, form.move.position, form.move.count)}
   {:else if form?.reveal && "lifted" in form.reveal}
     {m.secretLifted}
+  {:else if form?.revoke && "audience" in form.revoke}
+    {appMessages(i18n.locale).share.revoked(form.revoke.audience)}
   {:else if form?.refresh && "itemId" in form.refresh && "title" in form.refresh}
     {m.refreshAsked(form.refresh.title)}
   {:else if form?.edit && "title" in form.edit}

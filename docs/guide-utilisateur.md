@@ -169,6 +169,11 @@ accents et les espaces s'arrangent tout seuls. Une telle adresse se devine plus 
 mettez rien de secret. Vous pouvez la changer (l'ancienne mène à la nouvelle pendant 30 jours) ou la
 retirer quand vous voulez. Une liste publique peut en avoir une aussi, dans ses réglages.
 
+Les **réglages** d'une liste (la roue dentée) commencent par ce qui sert le plus : son nom, qui peut
+la voir, ses liens de partage et leurs adresses faciles à taper, au même endroit. Ce qui ne se défait
+pas attend tout en bas, dans la **« Zone de danger »** encadrée de rouge : lever le secret, couper un
+lien, archiver ou supprimer la liste.
+
 L'**œil** « Aperçu », sur une liste, montre ce que vos proches verront, avec des exemples à la place des vrais
 noms.
 

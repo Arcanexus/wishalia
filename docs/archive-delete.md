@@ -34,11 +34,12 @@ and the bin deletes it the same way.
 
 ![A wish just deleted, with « Annuler », on a phone](images/app-undo.png)
 
-A list is archived from its settings (« Archiver la liste », behind a box to tick). It then waits on
+A list is archived from the « Zone de danger » at the bottom of its settings (« Archiver la liste »,
+behind a box to tick). It then waits on
 the home page under « Listes archivées », folded, with the arrow to restore it (with its items,
 settings and share links, as it was) and the bin to delete it. A list's bin keeps its dialog, which
-says what goes and that it cannot be undone, « Annuler » first with the focus. « Supprimer la liste », at the end
-of the list's settings, deletes it directly, behind a box to tick.
+says what goes and that it cannot be undone, « Annuler » first with the focus. « Supprimer la liste », in the danger
+zone at the end of the list's settings, deletes it directly, behind a box to tick.
 
 ![The archived lists on the home page](images/app-archived-lists.png)
 
