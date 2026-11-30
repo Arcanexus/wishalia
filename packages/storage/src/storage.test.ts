@@ -23,13 +23,20 @@ async function all(storage: Storage, prefix: string) {
 }
 
 function fakeS3(statuses: Record<string, number>) {
-  const calls: { method: string; url: string; authorization: string | null; type: string | null }[] = [];
+  const calls: {
+    method: string;
+    url: string;
+    authorization: string | null;
+    type: string | null;
+    source: string | null;
+  }[] = [];
   const fetch = (async (request: Request) => {
     calls.push({
       method: request.method,
       url: request.url,
       authorization: request.headers.get("authorization"),
       type: request.headers.get("content-type"),
+      source: request.headers.get("x-amz-copy-source"),
     });
     return new Response(null, {
       status: statuses[`${request.method} ${new URL(request.url).pathname}`] ?? 200,
@@ -58,6 +65,15 @@ describe("the S3 bucket", () => {
     expect(calls[0]?.authorization).toMatch(
       /^AWS4-HMAC-SHA256 Credential=access\/\d{8}\/us-east-1\/s3\/aws4_request/,
     );
+  });
+
+  it("copies an object inside the bucket (CopyObject), without reading it", async () => {
+    const { storage, calls } = fakeS3({ "PUT /wishalia/wishes/3/c": 404 });
+    await storage.copy("wishes/1/a b", "wishes/2/b");
+    expect(calls).toMatchObject([
+      { method: "PUT", url: "http://minio:9000/wishalia/wishes/2/b", source: "/wishalia/wishes/1/a%20b" },
+    ]);
+    await expect(storage.copy("wishes/1/x", "wishes/3/c")).rejects.toMatchObject({ status: 404 });
   });
 
   it("throws when S3 refuses, but a missing object is already deleted", async () => {
@@ -145,8 +161,12 @@ describe("the S3 bucket", () => {
     await storage.put("wishes/1/a", new Uint8Array([1]), "image/png");
     expect((await all(storage, "wishes/")).map((object) => object.key)).toEqual(["wishes/1/a"]);
     expect(await all(storage, "other/")).toEqual([]);
+    await storage.copy("wishes/1/a", "wishes/2/a");
+    expect(storage.objects.get("wishes/2/a")?.body).toEqual(new Uint8Array([1]));
+    await expect(storage.copy("wishes/9/z", "wishes/2/z")).rejects.toMatchObject({ status: 404 });
     await storage.delete("k");
     await storage.delete("wishes/1/a");
+    await storage.delete("wishes/2/a");
     expect(storage.objects.size).toBe(0);
   });
 });
@@ -168,6 +188,16 @@ describe("volumeStorage", () => {
     await storage.delete("wishes/a/b");
     await storage.delete("wishes/a/b");
     expect(await readdir(join(dir, "images", "wishes", "a"))).toEqual([]);
+  });
+
+  it("copies a file to a new key, and leaves nothing half-written when it cannot", async () => {
+    const storage = volumeStorage(dir);
+    await storage.put("wishes/a/b", new Uint8Array([7, 8]), "image/png");
+    await storage.copy("wishes/a/b", "wishes/c/d");
+    expect([...(await readFile(join(dir, "wishes", "c", "d")))]).toEqual([7, 8]);
+    await expect(storage.copy("wishes/a/none", "wishes/c/e")).rejects.toMatchObject({ code: "ENOENT" });
+    expect(await readdir(join(dir, "wishes", "c"))).toEqual(["d"]);
+    await expect(storage.copy("../x", "wishes/c/f")).rejects.toThrow(StorageError);
   });
 
   it("lists its files with their dates, the half-written ones too, and can remove those", async () => {

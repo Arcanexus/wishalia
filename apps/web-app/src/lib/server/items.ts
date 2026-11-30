@@ -389,3 +389,31 @@ export async function refreshList(event: FormEvent, listId: string) {
     throw failure;
   }
 }
+
+/**
+ * Sends a wish to a list (docs/move-copy.md): moved with everything given to it (its list
+ * changes), or copied with nothing given (a new wish, the original stays). The answer is the same
+ * whatever was given: the owner never learns of a gift this way.
+ */
+export async function sendToList(event: FormEvent, pageListId: string) {
+  const form = await event.request.formData();
+  const itemId = String(form.get("itemId") ?? "");
+  const listId = String(form.get("listId") ?? "");
+  const how = String(form.get("how") ?? "");
+  const title = String(form.get("title") ?? "").slice(0, MAX_TITLE_LENGTH);
+  if (!UUID.test(itemId) || !UUID.test(listId) || (how !== "move" && how !== "copy")) {
+    return fail(400, { transfer: { itemId, error: "invalid_request" } });
+  }
+  if (how === "move" && listId === pageListId) return fail(409, { transfer: { itemId, error: "same_list" } });
+  try {
+    const item =
+      how === "move"
+        ? await apiJson<Item>(event, `/manage/items/${itemId}`, { method: "PATCH", body: { listId } })
+        : await apiJson<Item>(event, `/manage/items/${itemId}/copy`, { method: "POST", body: { listId } });
+    return { transfer: { how, itemId, title: item.title || title, listId: item.listId } };
+  } catch (failure) {
+    if (failure instanceof ApiError)
+      return fail(failure.status, { transfer: { itemId, error: failure.code } });
+    throw failure;
+  }
+}

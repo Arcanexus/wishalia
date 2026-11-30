@@ -70,6 +70,8 @@ export const publicSite: PublicMessages = {
       archived: (title) =>
         `“${title}” is off the list for now: no need to buy it. Your gift is kept in case it comes back; you can also take it back.`,
       deleted: (title) => `“${title}” was taken off the list: your gift is cancelled, no need to buy it.`,
+      moved: (title) =>
+        `“${title}” went to another list, with your gift: it still counts. You can also take it back.`,
       withdraw: "Take my gift back",
       withdrawLabel: (title) => `Take my gift to “${title}” back`,
       dismiss: "Got it",

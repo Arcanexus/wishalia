@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { mkdir, readdir, rename, rm, stat, writeFile } from "node:fs/promises";
+import { copyFile, mkdir, readdir, rename, rm, stat, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 
 import { AwsClient } from "aws4fetch";
@@ -14,6 +14,11 @@ import { withoutTrailingSlashes } from "./url.js";
 export interface Storage {
   put(key: string, body: Uint8Array, contentType: string): Promise<void>;
   delete(key: string): Promise<void>;
+  /**
+   * Copies a file to a new key, without reading it here: a wish copied to another list gets its
+   * own files (docs/move-copy.md), so that deleting one never takes the other's.
+   */
+  copy(from: string, to: string): Promise<void>;
   /** Creates the bucket or the folder when it is missing (MinIO and a new volume start empty). */
   ensureBucket(): Promise<void>;
   /**
@@ -99,6 +104,15 @@ export function s3Storage(settings: S3Settings): Storage {
           body,
           headers: { "content-type": contentType, "content-length": String(body.length) },
         },
+        (status) => status >= 200 && status < 300,
+      );
+    },
+    async copy(from, to) {
+      // CopyObject: the bucket copies it itself (S3, Garage, MinIO)
+      const source = `/${encodeURIComponent(settings.bucket)}/${from.split("/").map(encodeURIComponent).join("/")}`;
+      await send(
+        objectUrl(to),
+        { method: "PUT", headers: { "x-amz-copy-source": source } },
         (status) => status >= 200 && status < 300,
       );
     },
@@ -228,6 +242,19 @@ export function volumeStorage(dir: string): Storage {
         throw error;
       }
     },
+    async copy(from, to) {
+      const source = path(from);
+      const file = path(to);
+      await mkdir(dirname(file), { recursive: true });
+      const partial = `${file}.${randomUUID()}.part`;
+      try {
+        await copyFile(source, partial);
+        await rename(partial, file);
+      } catch (error) {
+        await rm(partial, { force: true });
+        throw error;
+      }
+    },
     async delete(key) {
       await rm(path(key, true), { force: true });
     },
@@ -257,6 +284,11 @@ export function memoryStorage(): Storage & {
     },
     async put(key, body, contentType) {
       objects.set(key, { body, contentType, modifiedAt: new Date() });
+    },
+    async copy(from, to) {
+      const object = objects.get(from);
+      if (!object) throw new StorageError(`No file ${from}`, 404);
+      objects.set(to, { ...object, modifiedAt: new Date() });
     },
     async delete(key) {
       objects.delete(key);

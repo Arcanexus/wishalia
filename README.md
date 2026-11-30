@@ -40,7 +40,7 @@ server, not hidden in the page.
 > API v1 (personal access tokens, OpenAPI) are in place and tested. The management app has its
 > screens (signing in, passkeys, lists with their icon or image, quick add, editing, reordering, series of volumes
 > (one card for a manga or book series, each volume given on its own), archiving and deleting lists
-> and items, a list's preview, events, sharing, settings, all saved as they change, with icons and
+> and items, moving a wish to another list with what was given or copying it, a list's preview, events, sharing, settings, all saved as they change, with icons and
 > header menus, a help menu, a text size, a « ⋯ » menu on the cards, a reorder mode, a search, a
 > barcode scan, a QR code and an easy-to-type address such as `wish.example.com/noel-lea` for each link), and the family sees a shared list or event in the public view, where
 > they reserve a gift, share any gift by giving part of it (up to its price, when it has one), chip in to a pool, and withdraw, with chips to keep what is still to give, one occasion, the cheapest first or their
@@ -66,6 +66,7 @@ server, not hidden in the page.
 | 📚 **Series**            | The volumes of a series on one card, each reserved on its own.               |
 | 🎄 **A face per list**   | Sixteen icons in the theme's colours, or your own image.                     |
 | 🗃️ **Tidy up**           | Archive a list or a wish and restore it, or delete it for good, at once.     |
+| 🔀 **Carry on**          | Move a wish to the next occasion's list with what was given, or copy it.     |
 | 👵 **For every age**     | Large touch targets, bigger text on demand, help on every page, no password. |
 | 💾 **Nothing to save**   | Every setting is saved as it changes: no « Save » button to forget.          |
 | 📱 **On the phone**      | Installs like an app; « Partager » from any shop adds a wish.                |

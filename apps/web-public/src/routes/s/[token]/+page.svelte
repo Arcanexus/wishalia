@@ -204,11 +204,17 @@
               <circle cx="12" cy="12" r="9.5" /><path d="M12 7.5v5.5" /><path d="M12 16.5v.01" />
             </svg>
             <div class="said">
-              <p>{gift.state === "archived" ? m.gone.archived(gift.title) : m.gone.deleted(gift.title)}</p>
-              {#if gift.state === "archived" || gift.onDevice}
+              <p>
+                {gift.state === "archived"
+                  ? m.gone.archived(gift.title)
+                  : gift.state === "moved"
+                    ? m.gone.moved(gift.title)
+                    : m.gone.deleted(gift.title)}
+              </p>
+              {#if gift.state !== "deleted" || gift.onDevice}
                 <form method="POST" action="?/withdraw" use:enhance>
                   <input type="hidden" name="id" value={gift.id} />
-                  {#if gift.state === "archived"}
+                  {#if gift.state !== "deleted"}
                     <button type="submit" class="secondary" aria-label={m.gone.withdrawLabel(gift.title)}>
                       {m.gone.withdraw}
                     </button>
