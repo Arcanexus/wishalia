@@ -497,7 +497,10 @@ describe("anti-spoil on /manage", () => {
       revealDelayDays: 3,
     });
 
-    const [stored] = await t.db.select().from(schema.events).where(eq(schema.events.id, event.id));
+    const [stored] = await t.db
+      .select()
+      .from(schema.eventMembers)
+      .where(eq(schema.eventMembers.eventId, event.id));
     expect(stored?.revealedAt?.toISOString()).toBe("2026-12-29T08:00:00.000Z");
   });
 });

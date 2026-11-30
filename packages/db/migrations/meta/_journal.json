@@ -127,6 +127,13 @@
       "when": 1795948277843,
       "tag": "0017_share_addresses",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1796026385891,
+      "tag": "0018_event_lists",
+      "breakpoints": true
     }
   ]
 }

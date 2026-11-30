@@ -4,6 +4,8 @@ import { type Database, schema } from "@wishalia/db";
 import { isLive, stageOf } from "@wishalia/domain";
 import { and, eq, ne } from "drizzle-orm";
 
+import { inEvent } from "./events.js";
+
 /**
  * The small answer the live pages ask for (docs/live-updates.md): a fingerprint of the items as
  * shown, and how many are still being completed. The pages load the list again only when the
@@ -50,12 +52,12 @@ export async function listLive(db: Database, listId: string): Promise<LiveState>
   return liveState(rows);
 }
 
-/** The items of an event, archived ones aside. */
+/** The items of an event, archived ones aside: those chosen and those of its lists (docs/events.md). */
 export async function eventLive(db: Database, eventId: string): Promise<LiveState> {
   const rows = await db
     .select(columns)
-    .from(schema.eventWishes)
-    .innerJoin(schema.wishes, eq(schema.wishes.id, schema.eventWishes.wishId))
-    .where(and(eq(schema.eventWishes.eventId, eventId), ne(schema.wishes.status, "archived")));
+    .from(schema.wishes)
+    .innerJoin(schema.wishLists, eq(schema.wishLists.id, schema.wishes.listId))
+    .where(inEvent(eventId));
   return liveState(rows);
 }

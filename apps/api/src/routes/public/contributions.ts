@@ -1,9 +1,10 @@
 import { type Database, schema } from "@wishalia/db";
-import { cents, goneGift, isLifted, isSecretLifted, refuseContribution } from "@wishalia/domain";
+import { cents, giftEvent, goneGift, isLifted, isSecretLifted, refuseContribution } from "@wishalia/domain";
 import { and, eq, inArray, or } from "drizzle-orm";
 import type { FastifyPluginAsync } from "fastify";
 import { z } from "zod";
 
+import { revealsOf } from "../../events.js";
 import { recordHistory } from "../../history.js";
 import type { RateLimiter } from "../../rate-limit.js";
 import { first, HttpError, notFound, parse } from "../../http.js";
@@ -48,7 +49,7 @@ export const contributionRoutes: FastifyPluginAsync<{
   openLinkLimiter: RateLimiter;
 }> = async (app, { db, now, openLinkLimiter }) => {
   app.post("/items/:itemId/contributions", async (request, reply) => {
-    const { link, open, viewer, sessionUser } = shareOf(request);
+    const { link, open, viewerOf, sessionUser } = shareOf(request);
     if (open) {
       const limit = openLinkLimiter.hit(`${link.id}:${request.ip}`, now());
       if (!limit.allowed) {
@@ -58,7 +59,6 @@ export const contributionRoutes: FastifyPluginAsync<{
     }
     const { itemId } = parse(itemParams, request.params);
     const input = parse(contributionInput, request.body);
-    if (viewer === "owner") throw new HttpError(403, "owner_cannot_contribute");
     if (!sessionUser && !input.guestName) {
       throw new HttpError(400, "invalid_request", {
         issues: [{ path: "guestName", message: "a name is required without an account" }],
@@ -70,30 +70,36 @@ export const contributionRoutes: FastifyPluginAsync<{
     const contribution = await db.transaction(async (tx) => {
       const wish = await itemInView(tx, link, itemId);
       if (!wish) throw notFound();
+      const list = first(await tx.select().from(schema.wishLists).where(eq(schema.wishLists.id, wish.listId)));
+      // The owner never gives to their own items, even on an event link showing others' lists
+      if (viewerOf(list.ownerId) === "owner") throw new HttpError(403, "owner_cannot_contribute");
       // One contribution at a time per item: the last copy is never reserved twice
       const locked = first(
         await tx.select().from(schema.wishes).where(eq(schema.wishes.id, wish.id)).for("update"),
       );
 
-      // An event link pins its event; a list link takes one of the item's events, or none
-      let event: typeof schema.events.$inferSelect | null = null;
-      if (link.scope === "event") {
-        if (!link.eventId || (input.eventId !== undefined && input.eventId !== link.eventId))
-          throw notFound();
-        const [pinned] = await tx.select().from(schema.events).where(eq(schema.events.id, link.eventId));
-        if (!pinned) throw notFound();
-        event = pinned;
-      } else if (input.eventId !== undefined) {
-        const events = await eventsOfItem(tx, link.ownerId, wish);
-        event = events.find((candidate) => candidate.id === input.eventId) ?? null;
-        if (!event) throw notFound();
-      }
-      if (event && isSecretLifted(revealState(event), at)) throw new HttpError(409, "event_closed");
+      // An event link pins its event; a list link takes one of the item's events, its list's by
+      // default, or none (giftEvent, docs/events.md)
+      const events = await eventsOfItem(tx, wish, list);
+      const reveals = await revealsOf(
+        tx,
+        events.map((one) => one.id),
+        [list.ownerId],
+      );
+      const lifted = (one: (typeof events)[number]) => isSecretLifted(revealState(one, list.ownerId, reveals), at);
+      const ofList = list.eventId ? events.find((one) => one.id === list.eventId) : undefined;
+      const choice = giftEvent({
+        pinned: link.scope === "event" ? link.eventId : null,
+        requested: input.eventId,
+        itemEvents: events.map((one) => one.id),
+        listEvent: ofList ? { id: ofList.id, open: !lifted(ofList) } : null,
+      });
+      if ("refused" in choice) throw notFound();
+      const event = choice.eventId ? events.find((one) => one.id === choice.eventId) : undefined;
+      if (choice.eventId && !event) throw notFound();
+      if (event && lifted(event)) throw new HttpError(409, "event_closed");
       if (!event) {
         // Without an event, the list keeps the secret: once lifted by hand, it takes nothing more
-        const list = first(
-          await tx.select().from(schema.wishLists).where(eq(schema.wishLists.id, wish.listId)),
-        );
         if (list.revealMode === "manual" && isLifted(itemSecret(wish, list), at)) {
           throw new HttpError(409, "list_closed");
         }
@@ -227,7 +233,16 @@ export const contributionRoutes: FastifyPluginAsync<{
           .select()
           .from(schema.events)
           .where(eq(schema.events.id, contribution.eventId));
-        if (event && isSecretLifted(revealState(event), at)) throw new HttpError(409, "event_closed");
+        // The secret of the item's owner: each person of an event lifts their own
+        const [list] = await tx
+          .select({ ownerId: schema.wishLists.ownerId })
+          .from(schema.wishLists)
+          .where(eq(schema.wishLists.id, wish.listId));
+        const ownerId = list?.ownerId ?? "";
+        const reveals = event ? await revealsOf(tx, [event.id], [ownerId]) : new Map<string, Date | null>();
+        if (event && isSecretLifted(revealState(event, ownerId, reveals), at)) {
+          throw new HttpError(409, "event_closed");
+        }
       }
 
       await tx

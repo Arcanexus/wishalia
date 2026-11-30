@@ -18,12 +18,13 @@ import { and, asc, eq, inArray, isNull, ne, notInArray, sql } from "drizzle-orm"
 import type { FastifyPluginAsync } from "fastify";
 import { z } from "zod";
 
+import { revealsOf } from "../../events.js";
 import { type HistoryEntry, recordHistory, type Tx } from "../../history.js";
 import { first, HttpError, notFound, parse, userId } from "../../http.js";
 import type { ManageDeps } from "./index.js";
 import { imageOf, removeInBackground } from "../../images.js";
 import { deleteItems } from "../../removal.js";
-import { itemSecret } from "../../secrets.js";
+import { itemSecret, revealState } from "../../secrets.js";
 import { itemImageRoutes } from "./item-images.js";
 import { ownerItem } from "./serialize.js";
 
@@ -474,6 +475,8 @@ export const itemRoutes: FastifyPluginAsync<ManageDeps> = async (app, { db, now,
       ? await db.select().from(schema.events).where(inArray(schema.events.id, eventIds))
       : [];
     const byId = new Map(events.map((event) => [event.id, event]));
+    // The owner's own secret of each event: lifting it is per person (docs/events.md)
+    const reveals = await revealsOf(db, eventIds, [list.ownerId]);
     const at = now();
 
     // The REST API v1 never gives contribution data (CLAUDE.md, rule 2), not even once a secret
@@ -485,7 +488,7 @@ export const itemRoutes: FastifyPluginAsync<ManageDeps> = async (app, { db, now,
         const eventId = entry.payload.eventId;
         const event = typeof eventId === "string" ? byId.get(eventId) : undefined;
         const state: SecretState = event
-          ? { eventDate: event.date, revealDelayDays: event.revealDelayDays, revealedAt: event.revealedAt }
+          ? revealState(event, list.ownerId, reveals)
           : typeof eventId === "string"
             ? // An event that cannot be found keeps its secret
               { eventDate: "9999-12-31", revealDelayDays: 0, revealedAt: null }

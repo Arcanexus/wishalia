@@ -187,6 +187,11 @@ export const wishLists = pgTable(
     icon: text("icon"),
     /** The image the owner sent instead, its key in the bucket or volume; it wins over the icon. */
     imageKey: text("image_key"),
+    /**
+     * The event the list is for (docs/events.md): its date is the list's end date, and its items
+     * are all in it. An event may hold the lists of several people. Null for a list of no event.
+     */
+    eventId: uuid("event_id").references((): AnyPgColumn => events.id, { onDelete: "set null" }),
     createdAt: createdAt(),
     /** Archived: hidden from the guests and from the owner's lists, restorable. */
     archivedAt: timestamp("archived_at", { withTimezone: true }),
@@ -198,6 +203,7 @@ export const wishLists = pgTable(
   },
   (table) => [
     index("wish_lists_owner_idx").on(table.ownerId, table.position),
+    index("wish_lists_event_idx").on(table.eventId),
     index("wish_lists_public_idx")
       .on(table.createdAt)
       .where(sql`${table.visibility} = 'public' AND ${table.archivedAt} IS NULL`),
@@ -291,11 +297,16 @@ export const wishes = pgTable(
   ],
 );
 
-/** A dated occasion. It selects items, it does not own them. */
+/**
+ * A dated occasion. It selects items and holds lists, it does not own them. It may be shared by
+ * several people (docs/events.md): its owner organises it (name, type, date, delay), the others
+ * joined it through its invitation link; each one brings their own lists and items.
+ */
 export const events = pgTable(
   "events",
   {
     id: id(),
+    /** Who organises it: the one who made it. */
     ownerId: uuid("owner_id")
       .notNull()
       .references(() => users.id),
@@ -303,13 +314,40 @@ export const events = pgTable(
     kind: eventKind("kind").notNull().default("other"),
     date: date("date", { mode: "string" }).notNull(),
     revealDelayDays: integer("reveal_delay_days").notNull().default(3),
-    /** When the owner lifted the secret, null while it is kept. */
-    revealedAt: timestamp("revealed_at", { withTimezone: true }),
+    /**
+     * SHA-256 of the invitation link's token: a signed-in person who opens it joins the event.
+     * Null without one; a new link replaces the old one.
+     */
+    inviteTokenHash: text("invite_token_hash"),
     createdAt: createdAt(),
   },
   (table) => [
     index("events_owner_idx").on(table.ownerId, table.date),
+    uniqueIndex("events_invite_idx").on(table.inviteTokenHash),
     check("events_reveal_delay", sql`${table.revealDelayDays} >= 0`),
+  ],
+);
+
+/**
+ * The people of an event, its organiser included. Each one keeps their own secret: lifting it shows
+ * them who gave what for their items, never for the others' (anti-spoil, per person).
+ */
+export const eventMembers = pgTable(
+  "event_members",
+  {
+    eventId: uuid("event_id")
+      .notNull()
+      .references(() => events.id, { onDelete: "cascade" }),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id),
+    /** When this person lifted the secret of the event for their items, null while it is kept. */
+    revealedAt: timestamp("revealed_at", { withTimezone: true }),
+    joinedAt: timestamp("joined_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.eventId, table.userId] }),
+    index("event_members_user_idx").on(table.userId),
   ],
 );
 

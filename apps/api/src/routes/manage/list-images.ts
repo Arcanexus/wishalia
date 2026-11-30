@@ -5,6 +5,7 @@ import { listImageKey, MAX_IMAGE_BYTES, MAX_IMAGE_PIXELS } from "@wishalia/domai
 import { sniffImage } from "@wishalia/storage";
 import type { FastifyPluginAsync } from "fastify";
 
+import { listEventsOf } from "../../events.js";
 import { first, HttpError, notFound, parse, userId } from "../../http.js";
 import { listPictureOf, warmImage, type Images } from "../../images.js";
 import type { ListDeps } from "./index.js";
@@ -26,7 +27,14 @@ function enabled(images: Images | null): Images {
 export const listImageRoutes: FastifyPluginAsync<ListDeps> = async (app, { db, images, publicOrigin }) => {
   const answer = async (row: typeof schema.wishLists.$inferSelect) => {
     const urls = row.visibility === "public" ? await openUrlsOf(db, publicOrigin, [row.id]) : null;
-    return ownerList(row, 0, urls?.get(row.id) ?? null, listPictureOf(images, row));
+    const events = await listEventsOf(db, [row.eventId]);
+    return ownerList(
+      row,
+      0,
+      urls?.get(row.id) ?? null,
+      listPictureOf(images, row),
+      (row.eventId && events.get(row.eventId)) || null,
+    );
   };
 
   // The file comes as the body itself, never as multipart: what it is, the bytes say

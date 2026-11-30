@@ -12,6 +12,7 @@ import {
   releaseAddress,
   setAddress,
 } from "../../addresses.js";
+import { membershipOf } from "../../events.js";
 import { first, HttpError, notFound, parse, userId } from "../../http.js";
 import { createRateLimiter } from "../../rate-limit.js";
 import {
@@ -122,11 +123,8 @@ export const shareLinkRoutes: FastifyPluginAsync<ShareDeps> = async (app, { conf
         );
       if (!list) throw notFound();
     } else {
-      const [event] = await db
-        .select({ id: schema.events.id })
-        .from(schema.events)
-        .where(and(eq(schema.events.id, input.eventId), eq(schema.events.ownerId, ownerId)));
-      if (!event) throw notFound();
+      // Any of the event's people may share it: the link shows everyone's lists (docs/events.md)
+      await membershipOf(db, ownerId, input.eventId);
     }
     const token = newToken();
     const row = first(

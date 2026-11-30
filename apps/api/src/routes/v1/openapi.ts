@@ -3,7 +3,7 @@ import { z } from "zod";
 
 import type { Config } from "../../config.js";
 import { addressInput } from "../../addresses.js";
-import { eventInput, eventPatch } from "../manage/events.js";
+import { eventInput, eventPatch, invitationInput } from "../manage/events.js";
 import { imagePatch } from "../manage/item-images.js";
 import { itemPatch, quickAddInput, seriesInput, volumeOrderInput, volumesInput } from "../manage/items.js";
 import { listInput, listPatch } from "../manage/lists.js";
@@ -88,6 +88,22 @@ const schemas: Record<string, Schema> = {
         description: "The open link by its readable address, on the public host.",
       },
       itemCount: { type: "integer", description: "Open items." },
+      event: {
+        oneOf: [
+          {
+            type: "object",
+            properties: {
+              id: { type: "string", format: "uuid" },
+              name: { type: "string" },
+              kind: { enum: ["birthday", "christmas", "other"] },
+              date: { type: "string", format: "date" },
+            },
+          },
+          { type: "null" },
+        ],
+        description: "The event the list is for: every item of the list is in it. Null for none.",
+      },
+      endDate: { ...nullable("string", "date"), description: "The day of its event, null without one." },
       createdAt: { type: "string", format: "date-time" },
       archivedAt: nullable("string", "date-time"),
     },
@@ -213,7 +229,31 @@ const schemas: Record<string, Schema> = {
       revealDelayDays: { type: "integer" },
       revealAvailableAt: { type: "string", format: "date-time" },
       canReveal: { type: "boolean" },
-      secretLifted: { type: "boolean" },
+      secretLifted: { type: "boolean", description: "Whether the token's owner lifted their own secret." },
+      role: {
+        enum: ["organizer", "member"],
+        description: "organizer: changes the event and invites; member: joined it through an invitation.",
+      },
+      dateFrozen: { type: "boolean", description: "Someone lifted their secret: the date and delay stay." },
+      people: {
+        type: "array",
+        items: {
+          type: "object",
+          properties: {
+            displayName: { type: "string" },
+            organizer: { type: "boolean" },
+            me: { type: "boolean" },
+          },
+        },
+      },
+      lists: {
+        type: "array",
+        description: "The token owner's lists for this event (never the others').",
+        items: {
+          type: "object",
+          properties: { id: { type: "string", format: "uuid" }, name: { type: "string" } },
+        },
+      },
     },
   },
 };
@@ -472,9 +512,12 @@ export function openApiDocument(config: Config) {
         },
       },
       "/events": {
-        get: { summary: "The events, by date", responses: { 200: json(list("Event")) } },
+        get: {
+          summary: "The events the token's owner organises or joined, by date",
+          responses: { 200: json(list("Event")) },
+        },
         post: {
-          summary: "Create an event",
+          summary: "Create an event; with listId, that list is for it at once",
           requestBody: body(eventInput),
           responses: { 201: json(ref("Event"), "Created") },
         },
@@ -482,14 +525,17 @@ export function openApiDocument(config: Config) {
       "/events/{eventId}": {
         parameters: [uuidParam("eventId")],
         patch: {
-          summary: "Edit an event",
+          summary: "Edit an event (its organiser only)",
           requestBody: body(eventPatch),
-          responses: { 200: json(ref("Event")) },
+          responses: { 200: json(ref("Event")), 403: json(ref("Error"), "Not its organiser") },
         },
       },
       "/events/{eventId}/items": {
         parameters: [uuidParam("eventId")],
-        get: { summary: "The items an event selects", responses: { 200: json(list("Item")) } },
+        get: {
+          summary: "The token owner's items in an event: those of their lists for it, and those chosen",
+          responses: { 200: json(list("Item")) },
+        },
       },
       "/events/{eventId}/items/{itemId}": {
         parameters: [uuidParam("eventId"), uuidParam("itemId")],
@@ -499,8 +545,49 @@ export function openApiDocument(config: Config) {
       "/events/{eventId}/reveal": {
         parameters: [uuidParam("eventId")],
         post: {
-          summary: "Lift the secret of an event",
+          summary: "Lift the token owner's own secret of an event",
           responses: { 200: json(ref("Event")), 409: json(ref("Error"), "Too early") },
+        },
+      },
+      "/events/{eventId}/invitation": {
+        parameters: [uuidParam("eventId")],
+        post: {
+          summary: "A new invitation link's token (organiser only); it replaces the former one",
+          responses: {
+            201: json({ type: "object", properties: { token: { type: "string" } } }, "Created"),
+            403: json(ref("Error"), "Not its organiser"),
+          },
+        },
+        delete: {
+          summary: "Stop the invitation link (organiser only)",
+          responses: { 204: noContent, 403: json(ref("Error"), "Not its organiser") },
+        },
+      },
+      "/events/invitation": {
+        post: {
+          summary: "What an invitation is for: the event and its organiser",
+          requestBody: body(invitationInput),
+          responses: {
+            200: json({
+              type: "object",
+              properties: {
+                id: { type: "string", format: "uuid" },
+                name: { type: "string" },
+                kind: { enum: ["birthday", "christmas", "other"] },
+                date: { type: "string", format: "date" },
+                organizer: { type: "object", properties: { displayName: { type: "string" } } },
+                joined: { type: "boolean" },
+              },
+            }),
+            404: json(ref("Error"), "Unknown or replaced invitation"),
+          },
+        },
+      },
+      "/events/join": {
+        post: {
+          summary: "Join the event of an invitation",
+          requestBody: body(invitationInput),
+          responses: { 200: json(ref("Event")), 404: json(ref("Error"), "Unknown or replaced invitation") },
         },
       },
     },

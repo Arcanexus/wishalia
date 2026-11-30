@@ -50,6 +50,11 @@ export interface ShareContext {
   open: boolean;
   /** Who is looking, by the single rule (resolveViewer): the owner wins over the link. */
   viewer: ViewerRole;
+  /**
+   * Who is looking at the items of this person, by the same rule: an event link may show the
+   * lists of several people (docs/events.md), and each one is the owner of their own items only.
+   */
+  viewerOf: (ownerId: string) => ViewerRole;
   /** The signed-in person, when there is a session (a family member with an account). */
   sessionUser: { id: string; displayName: string } | null;
 }
@@ -127,15 +132,18 @@ export const publicRoutes: FastifyPluginAsync<PublicDeps> = async (app, deps) =>
         secret,
         readCookie(request.headers.cookie, deviceMarkerCookieName(config)),
       );
-      request.share = {
-        link,
-        open: link.openToken !== null,
-        viewer: resolveViewer({
-          ownerId: link.ownerId,
+      const viewerOf = (ownerId: string) =>
+        resolveViewer({
+          ownerId,
           sessionUserId: session?.user.id ?? null,
           deviceMarkerUserIds,
           hasValidShareLink: true,
-        }),
+        });
+      request.share = {
+        link,
+        open: link.openToken !== null,
+        viewer: viewerOf(link.ownerId),
+        viewerOf,
         sessionUser: session ? { id: session.user.id, displayName: session.user.name } : null,
       };
     });

@@ -197,3 +197,12 @@ export {
   type AddressProblem,
   type HeldAddress,
 } from "./addresses.js";
+export {
+  canEditEvent,
+  canMoveEventDate,
+  giftEvent,
+  isListEnded,
+  memberRevealState,
+  type EventRole,
+  type GiftEventChoice,
+} from "./events.js";

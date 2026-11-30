@@ -1,6 +1,14 @@
 import type { schema } from "@wishalia/db";
-import { canRevealSecret, isSecretLifted, revealAvailableAt, stageOf } from "@wishalia/domain";
+import {
+  canRevealSecret,
+  type EventRole,
+  isSecretLifted,
+  memberRevealState,
+  revealAvailableAt,
+  stageOf,
+} from "@wishalia/domain";
 
+import type { ListEvent } from "../../events.js";
 import type { ItemImage, ListPictureFields } from "../../images.js";
 
 type WishRow = typeof schema.wishes.$inferSelect;
@@ -61,6 +69,7 @@ export function ownerList(
   itemCount: number,
   open: OpenLink | null,
   picture: ListPictureFields,
+  event: ListEvent | null = null,
 ) {
   const shown = row.visibility === "public" ? open : null;
   return {
@@ -77,14 +86,37 @@ export function ownerList(
     openAddress: shown?.address ?? null,
     openAddressUrl: shown?.addressUrl ?? null,
     itemCount,
+    /** The event the list is for (docs/events.md); its day is the list's end date. */
+    event: event ? { id: event.id, name: event.name, kind: event.kind, date: event.date } : null,
+    endDate: event?.date ?? null,
     createdAt: row.createdAt.toISOString(),
     archivedAt: row.archivedAt?.toISOString() ?? null,
   };
 }
 
-/** An event, with where its secret stands: what the owner needs to know, and nothing more. */
-export function ownerEvent(row: EventRow, now: Date) {
-  const state = { eventDate: row.date, revealDelayDays: row.revealDelayDays, revealedAt: row.revealedAt };
+/** One of the people of an event, as the others see them: a name, nothing more. */
+export interface EventPerson {
+  displayName: string;
+  organizer: boolean;
+  me: boolean;
+}
+
+/**
+ * An event as one of its people sees it (docs/events.md), with where their own secret stands:
+ * what they need to know, and nothing more. `lists` are their own lists for it, never the others'.
+ */
+export function ownerEvent(
+  row: EventRow,
+  member: { revealedAt: Date | null } | null,
+  now: Date,
+  extra: {
+    role: EventRole;
+    people: EventPerson[];
+    lists: { id: string; name: string }[];
+    dateFrozen: boolean;
+  },
+) {
+  const state = memberRevealState(row, member);
   return {
     id: row.id,
     name: row.name,
@@ -94,5 +126,11 @@ export function ownerEvent(row: EventRow, now: Date) {
     revealAvailableAt: revealAvailableAt(state).toISOString(),
     canReveal: canRevealSecret(state, now),
     secretLifted: isSecretLifted(state, now),
+    /** organizer: changes the name, type, date and delay; member: joined it, may leave it. */
+    role: extra.role,
+    /** Once someone lifted their secret, the date and the delay stay as they are. */
+    dateFrozen: extra.dateFrozen,
+    people: extra.people,
+    lists: extra.lists,
   };
 }

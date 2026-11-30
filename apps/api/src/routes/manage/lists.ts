@@ -12,6 +12,7 @@ import {
   releaseAddress,
   setAddress,
 } from "../../addresses.js";
+import { listEventsOf, membershipOf, setListEvent } from "../../events.js";
 import { first, HttpError, notFound, parse, userId } from "../../http.js";
 import type { Tx } from "../../history.js";
 import { imagesOf, listPictureOf, removeInBackground } from "../../images.js";
@@ -39,6 +40,11 @@ export const listPatch = z
      * Choosing one removes the image the owner had sent.
      */
     icon: z.enum(LIST_ICONS).nullable(),
+    /**
+     * The event the list is for (docs/events.md), one its owner organises or joined; null takes
+     * it out. Its day becomes the list's end date.
+     */
+    eventId: z.uuid().nullable(),
   })
   .partial()
   .strict();
@@ -152,6 +158,11 @@ export async function openUrlsOf(db: Database, publicOrigin: string, listIds: st
 export const listRoutes: FastifyPluginAsync<ListDeps> = async (app, { db, now, images, publicOrigin }) => {
   await app.register(listImageRoutes, { db, now, images, publicOrigin });
   const picture = (row: { icon: string | null; imageKey: string | null }) => listPictureOf(images, row);
+  /** A list as its owner sees it, with its event (docs/events.md). */
+  const describeList = async (row: typeof schema.wishLists.$inferSelect, open: OpenLink | null) => {
+    const events = await listEventsOf(db, [row.eventId]);
+    return ownerList(row, 0, open, picture(row), (row.eventId && events.get(row.eventId)) || null);
+  };
 
   const openUrls = (listIds: string[]) => openUrlsOf(db, publicOrigin, listIds);
   const addressLimiter = createRateLimiter(ADDRESS_CHANGES_PER_MINUTE);
@@ -187,11 +198,21 @@ export const listRoutes: FastifyPluginAsync<ListDeps> = async (app, { db, now, i
       )
       .groupBy(schema.wishLists.id)
       .orderBy(asc(schema.wishLists.position), asc(schema.wishLists.createdAt));
-    const urls = await openUrls(
-      rows.filter((row) => row.list.visibility === "public").map((row) => row.list.id),
-    );
+    const [urls, events] = await Promise.all([
+      openUrls(rows.filter((row) => row.list.visibility === "public").map((row) => row.list.id)),
+      listEventsOf(
+        db,
+        rows.map((row) => row.list.eventId),
+      ),
+    ]);
     return rows.map((row) =>
-      ownerList(row.list, row.items, urls.get(row.list.id) ?? null, picture(row.list)),
+      ownerList(
+        row.list,
+        row.items,
+        urls.get(row.list.id) ?? null,
+        picture(row.list),
+        (row.list.eventId && events.get(row.list.eventId)) || null,
+      ),
     );
   });
 
@@ -223,7 +244,15 @@ export const listRoutes: FastifyPluginAsync<ListDeps> = async (app, { db, now, i
       }
     }
     let replaced: string | null = null;
+    const me = userId(request);
     const list = await db.transaction(async (tx) => {
+      // Only into an event of its owner's, organised or joined (404 otherwise, like a missing one)
+      if (patch.eventId) await membershipOf(tx, me, patch.eventId);
+      if (patch.eventId !== undefined) {
+        const [before] = await tx.select().from(schema.wishLists).where(mine).for("update");
+        if (!before) throw notFound();
+        await setListEvent(tx, before, patch.eventId, me);
+      }
       // An icon chosen takes the place of the image the owner had sent: its file goes
       if (patch.icon !== undefined) {
         const [before] = await tx
@@ -243,6 +272,8 @@ export const listRoutes: FastifyPluginAsync<ListDeps> = async (app, { db, now, i
           ...(patch.theme !== undefined ? { theme: patch.theme } : {}),
           ...(patch.revealMode !== undefined ? { revealMode: patch.revealMode } : {}),
           ...(patch.visibility !== undefined ? { visibility: patch.visibility } : {}),
+          // Set by setListEvent above, with its history: written again so that the update is never empty
+          ...(patch.eventId !== undefined ? { eventId: patch.eventId } : {}),
         })
         .where(mine)
         .returning();
@@ -252,7 +283,7 @@ export const listRoutes: FastifyPluginAsync<ListDeps> = async (app, { db, now, i
     if (!list) throw notFound();
     if (replaced && images) await images.storage.delete(replaced).catch(() => undefined);
     const urls = list.visibility === "public" ? await openUrls([list.id]) : new Map<string, OpenLink>();
-    return ownerList(list, 0, urls.get(list.id) ?? null, picture(list));
+    return describeList(list, urls.get(list.id) ?? null);
   });
 
   /**
@@ -306,9 +337,9 @@ export const listRoutes: FastifyPluginAsync<ListDeps> = async (app, { db, now, i
     if (!list) throw notFound();
     if (list.revealMode !== "manual") throw new HttpError(409, "reveal_on_received");
     const urls = list.visibility === "public" ? await openUrls([list.id]) : new Map<string, OpenLink>();
-    if (list.revealedAt) return ownerList(list, 0, urls.get(list.id) ?? null, picture(list));
+    if (list.revealedAt) return describeList(list, urls.get(list.id) ?? null);
     const row = first(await db.update(schema.wishLists).set({ revealedAt: now() }).where(mine).returning());
-    return ownerList(row, 0, urls.get(row.id) ?? null, picture(row));
+    return describeList(row, urls.get(row.id) ?? null);
   });
 
   /**
@@ -338,7 +369,7 @@ export const listRoutes: FastifyPluginAsync<ListDeps> = async (app, { db, now, i
       return row;
     });
     const urls = await openUrls([list.id]);
-    return ownerList(list, 0, urls.get(list.id) ?? null, picture(list));
+    return describeList(list, urls.get(list.id) ?? null);
   });
 
   /** The open link keeps working by its long address only. */
@@ -355,7 +386,7 @@ export const listRoutes: FastifyPluginAsync<ListDeps> = async (app, { db, now, i
       .where(and(eq(schema.shareLinks.listId, listId), isNotNull(schema.shareLinks.openToken)));
     for (const row of open) await releaseAddress(db, row.id, now());
     const urls = list.visibility === "public" ? await openUrls([list.id]) : new Map<string, OpenLink>();
-    return ownerList(list, 0, urls.get(list.id) ?? null, picture(list));
+    return describeList(list, urls.get(list.id) ?? null);
   });
 
   app.get("/lists/:listId/items", async (request) => {
