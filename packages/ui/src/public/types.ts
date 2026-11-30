@@ -44,7 +44,7 @@ export interface GoneGift {
   id: string;
   itemId: string;
   title: string;
-  state: "archived" | "deleted";
+  state: "archived" | "deleted" | "moved";
   eventId: string | null;
   amountCents: number | null;
   units: number | null;

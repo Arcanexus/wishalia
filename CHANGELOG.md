@@ -8,6 +8,16 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- Move or copy a wish to another list: « Vers une autre liste » in the card's « ⋯ » menu (a wish or
+  a series) opens a dialog to choose the list, then **« Déplacer »**, which takes everything along
+  (what was given or reserved, images, volumes, events, history: a pool not reached at Christmas
+  goes on for the birthday), or **« Dupliquer »**, a copy with the same details, images (files
+  copied) and volumes, with nothing given, on any list including its own. A moved wish comes first
+  in its new list. The guests who gave on the old list are told on their link that it moved with
+  their gift (and may take it back); on the new list, those gifts count without their giver's name.
+  A gift without an event keeps the secret of the list it was made on. API: `POST
+  /manage/items/:id/copy` (and `/v1`), history `copied`, storage `copy` (S3 CopyObject). See
+  `docs/move-copy.md` (wiki « Move-and-copy »).
 - Easy-to-type addresses: a share link, or a public list's open link, can get a short address
   chosen by the owner, `wish.example.com/noel-de-lea`, suggested from the list's name and their
   first name, shown as it will be typed (accents and spaces sorted out, 4 to 40 characters, reserved
@@ -78,6 +88,8 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- A wish moved to another list from its editor kept its old place number there: it now comes
+  first in its new list.
 - Images cut halfway on a slow server: the frontends cut the answer after 15 s even while it was
   being sent; the limit is now for imgproxy to start answering (30 s), never for the image to come.
   imgproxy waits 20 s for a file and 30 s for a thumbnail (`images.imgproxy.downloadTimeout`,

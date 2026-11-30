@@ -114,6 +114,18 @@ la vue des proches et revient quand vous voulez. La **poubelle** la supprime : u
 « Annuler » reste quelques secondes en bas de l'écran, pour la faire revenir si vous vous êtes
 trompé. Ensuite, c'est pour de bon, et vos proches qui avaient prévu de l'offrir sont prévenus.
 
+### Déplacer ou dupliquer une envie
+
+Dans le menu **« ⋯ »** de la carte, **« Vers une autre liste »** demande vers quelle liste, puis :
+
+- **« Déplacer »** l'y envoie avec tout : ce qui a déjà été offert ou réservé compte toujours. Une
+  cagnotte pas atteinte à Noël continue pour l'anniversaire ;
+- **« Dupliquer »** y met une copie, avec les mêmes informations et images mais rien d'offert ;
+  l'original reste.
+
+Rien ne vous dit si quelque chose a été offert : la surprise reste entière. Voir
+[Déplacer et dupliquer](move-copy.md).
+
 ## Les occasions
 
 « Événements » réunit vos occasions (un anniversaire, Noël…) et les envies de chacune. Après la date,

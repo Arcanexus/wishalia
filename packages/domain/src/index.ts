@@ -197,3 +197,4 @@ export {
   type AddressProblem,
   type HeldAddress,
 } from "./addresses.js";
+export { cameAlong, copiedWish, giftListOf, type CopiedFields } from "./transfer.js";

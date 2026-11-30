@@ -31,6 +31,7 @@
   import SeriesEditor from "#lib/SeriesEditor.svelte";
   import StageIcon from "@wishalia/ui/StageIcon.svelte";
   import IconButton from "#lib/IconButton.svelte";
+  import TransferDialog from "#lib/TransferDialog.svelte";
   import { changes } from "#lib/changes.svelte.ts";
   import { dropIndex, moveId, shownOrder } from "#lib/reorder.ts";
   import { itemStage } from "#lib/stage.ts";
@@ -43,6 +44,7 @@
   const m = $derived(appMessages(i18n.locale).list);
   const removal = $derived(appMessages(i18n.locale).removal);
   const s = $derived(appMessages(i18n.locale).series);
+  const t = $derived(appMessages(i18n.locale).transfer);
 
   // The list's own wishes; the volumes of a series show inside its card (docs/series.md)
   // The changes made here and saved in the background (#lib/outbox.ts): the page shows their
@@ -511,6 +513,19 @@
 {#if form?.series && "error" in form.series}
   <p class="notice error" role="alert">{s.failed}</p>
 {/if}
+{#if form?.transfer && "how" in form.transfer}
+  {@const sent = form.transfer}
+  {@const to = data.lists.find((list) => list.id === sent.listId)?.name ?? ""}
+  <!-- Said where it went, with the way there: a copy on this very list needs no link -->
+  <p class="notice" role="status">
+    {sent.how === "move" ? t.moved(sent.title, to) : t.copied(sent.title, to)}
+    {#if sent.listId !== data.list.id}
+      <a href={resolve("/(app)/listes/[id]", { id: sent.listId })}>{t.seeList(to)}</a>
+    {/if}
+  </p>
+{:else if form?.transfer && "error" in form.transfer}
+  <p class="notice error" role="alert">{form.transfer.error === "same_list" ? t.sameList : t.failed}</p>
+{/if}
 
 <section aria-labelledby="envies-titre">
   <div class="list-head" class:ordering>
@@ -706,6 +721,9 @@
                     </button>
                   </form>
                 {/if}
+                {#if data.lists.length > 0}
+                  <TransferDialog {item} listId={data.list.id} lists={data.lists} />
+                {/if}
                 <form method="POST" action="?/status" use:enhance={setStatus(item, "archived")}>
                   <input type="hidden" name="itemId" value={item.id} />
                   <input type="hidden" name="status" value="archived" />
@@ -840,6 +858,7 @@
           <Icon name="ungroup" />{s.ungroup.short}
         </button>
       </form>
+      <TransferDialog item={series} listId={data.list.id} lists={data.lists} />
       <form method="POST" action="?/status" use:enhance={setStatus(series, "archived")}>
         <input type="hidden" name="itemId" value={series.id} />
         <input type="hidden" name="status" value="archived" />

@@ -40,15 +40,21 @@ export function matchesSearch(words: readonly string[], fields: readonly string[
 /**
  * The name a guest sees for another person's gift. On an open link anyone may be looking, so the
  * family's names stay out of it: only the person's own gifts are named. On a link per guest or
- * group, the name shows unless the giver stayed discreet.
+ * group, the name shows unless the giver stayed discreet, or gave on another list.
  */
 export function giverNameShown(input: {
   openLink: boolean;
   anonymous: boolean;
   mine: boolean;
   name: string | null;
+  /**
+   * The gift was made on another list, and came along when its wish was moved there
+   * (docs/move-copy.md): its giver's name stays with the guests of the list they gave on.
+   */
+  cameAlong?: boolean;
 }): string | null {
   if (input.anonymous) return null;
+  if (input.cameAlong && !input.mine) return null;
   if (input.openLink && !input.mine) return null;
   return input.name;
 }

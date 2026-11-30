@@ -11,6 +11,14 @@ describe("goneGift", () => {
     expect(goneGift({ status: "received", deletedAt: null, contribution: active }, now)).toBeNull();
   });
 
+  it("tells about an item moved to another list, its gift with it", () => {
+    const moved = { status: "open" as const, deletedAt: null, contribution: active, movedAway: true };
+    expect(goneGift(moved, now)).toBe("moved");
+    expect(goneGift({ ...moved, status: "archived" }, now)).toBe("archived");
+    const withdrawn = { status: "withdrawn" as const, withdrawnAt: now };
+    expect(goneGift({ ...moved, contribution: withdrawn }, now)).toBeNull();
+  });
+
   it("tells about an archived item while the gift is kept", () => {
     expect(goneGift({ status: "archived", deletedAt: null, contribution: active }, now)).toBe("archived");
   });

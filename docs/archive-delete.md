@@ -54,6 +54,8 @@ in « Des envies ont quitté la liste », so that they do not buy it:
   participation est gardée au cas où elle revienne ; vous pouvez aussi la reprendre. »
   « Reprendre ma participation » takes it back, with the same rules as « Me retirer ». Restored,
   the item comes back with the gifts that were kept;
+- **moved** to another list ([Moving and copying](move-copy.md)): « « Vélo » est passée sur une
+  autre liste, avec votre participation : elle compte toujours. Vous pouvez aussi la reprendre. »;
 - **deleted**: « « Vélo » a été retirée de la liste : votre participation est annulée, inutile de
   l'acheter. », said for 30 days. « Compris » makes this device forget it.
 

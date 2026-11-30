@@ -1,9 +1,11 @@
 import { type Database, schema } from "@wishalia/db";
 import {
   amountTarget,
+  cameAlong,
   canSeeContributions,
   cents,
   fundingByEvent,
+  giftListOf,
   giverNameShown,
   isSecretLifted,
   itemState,
@@ -120,6 +122,8 @@ interface ContributionRow {
   message: string | null;
   anonymous: boolean;
   event: EventRow | null;
+  /** The list of the link it came through: the list it was made on (docs/move-copy.md). */
+  linkListId: string | null;
 }
 
 interface ViewData {
@@ -249,14 +253,28 @@ async function loadView(db: Database, link: LinkRow): Promise<ViewData> {
         message: schema.contributions.message,
         anonymous: schema.contributions.anonymous,
         event: schema.events,
+        linkListId: schema.shareLinks.listId,
       })
       .from(schema.contributions)
       .leftJoin(schema.events, eq(schema.events.id, schema.contributions.eventId))
+      .leftJoin(schema.shareLinks, eq(schema.shareLinks.id, schema.contributions.shareLinkId))
       .leftJoin(schema.users, eq(schema.users.id, schema.contributions.contributorId))
       .where(and(inArray(schema.contributions.wishId, ids), eq(schema.contributions.status, "active")))
       .orderBy(asc(schema.contributions.createdAt));
     for (const row of rows) {
       contributions.set(row.wishId, [...(contributions.get(row.wishId) ?? []), row]);
+    }
+    // The lists the gifts that came along with a moved wish were made on: they keep their secret
+    const giftLists = [...new Set(rows.flatMap((row) => (row.linkListId ? [row.linkListId] : [])))].filter(
+      (id) => !lists.has(id),
+    );
+    if (giftLists.length > 0) {
+      for (const row of await db
+        .select()
+        .from(schema.wishLists)
+        .where(inArray(schema.wishLists.id, giftLists))) {
+        lists.set(row.id, row);
+      }
     }
   }
   return { title, ownerName: owner.displayName, items, itemEvents, contributions, lists };
@@ -270,7 +288,7 @@ async function loadView(db: Database, link: LinkRow): Promise<ViewData> {
  */
 function publicFunding(
   wish: WishRow,
-  list: ListRow | undefined,
+  lists: Map<string, ListRow>,
   events: EventRow[],
   contributions: ContributionRow[],
   context: { viewer: ViewerRole; sessionUserId: string | null; now: Date; open: boolean; eventId?: string },
@@ -283,12 +301,18 @@ function publicFunding(
   for (const contribution of contributions) {
     if (contribution.event) relevant.set(contribution.event.id, revealState(contribution.event));
   }
+  // A list that cannot be found keeps the secret
+  const listSecret = (listId: string): SecretState => {
+    const list = lists.get(listId);
+    return list ? itemSecret(wish, list) : { mode: "manual", itemReceived: false, listRevealedAt: null };
+  };
   if (events.length === 0 || contributions.some((contribution) => contribution.eventId === null)) {
-    // A list that cannot be found keeps the secret
-    relevant.set(
-      "item",
-      list ? itemSecret(wish, list) : { mode: "manual", itemReceived: false, listRevealedAt: null },
-    );
+    relevant.set("item", listSecret(wish.listId));
+  }
+  // A gift without an event keeps the secret of the list it was made on (docs/move-copy.md)
+  for (const contribution of contributions) {
+    const made = giftListOf(contribution.linkListId, wish.listId);
+    if (contribution.eventId === null && made !== wish.listId) relevant.set(`list:${made}`, listSecret(made));
   }
   const visible = [...relevant.values()].every((state) => canSeeContributions(viewer, state, now));
   if (!visible) return null;
@@ -332,6 +356,7 @@ function publicFunding(
           anonymous: contribution.anonymous,
           mine,
           name: contribution.contributorName ?? contribution.guestName,
+          cameAlong: cameAlong(contribution.linkListId, wish.listId),
         }),
         mine,
       };
@@ -439,19 +464,13 @@ export const viewRoutes: FastifyPluginAsync<{
           quantity: wish.quantity,
           status: wish.status,
           eventIds: itemEvents.map((event) => event.id),
-          funding: publicFunding(
-            wish,
-            data.lists.get(wish.listId),
-            itemEvents,
-            data.contributions.get(wish.id) ?? [],
-            {
-              viewer,
-              sessionUserId: sessionUser?.id ?? null,
-              now: at,
-              open,
-              ...(eventId ? { eventId } : {}),
-            },
-          ),
+          funding: publicFunding(wish, data.lists, itemEvents, data.contributions.get(wish.id) ?? [], {
+            viewer,
+            sessionUserId: sessionUser?.id ?? null,
+            now: at,
+            open,
+            ...(eventId ? { eventId } : {}),
+          }),
         };
       }),
     };

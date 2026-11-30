@@ -356,6 +356,26 @@ export const app: AppMessages = {
     added: (title) => `“${title}” is added to the series.`,
     failed: "This change to the series did not go through. Try again in a moment.",
   },
+  transfer: {
+    open: "To another list",
+    openLabel: (title) => `Move or copy “${title}” to another list`,
+    title: (title) => `Where should “${title}” go?`,
+    legend: "To the list",
+    here: (name) => `${name} (this list)`,
+    move: "Move",
+    moveLabel: (title) => `Move “${title}” to the chosen list`,
+    moveHelp:
+      "The wish takes everything along: what was already given or reserved, its images and its volumes. A pool goes on where it stands.",
+    copy: "Copy",
+    copyLabel: (title) => `Copy “${title}” to the chosen list`,
+    copyHelp: "A copy with the same details and images, with nothing given yet. The original stays here.",
+    sameList: "It is already on this list: choose another one to move it.",
+    cancel: "Cancel",
+    moved: (title, list) => `“${title}” is now on “${list}”.`,
+    copied: (title, list) => `“${title}” is copied to “${list}”.`,
+    seeList: (list) => `See “${list}”`,
+    failed: "The wish could not be sent. Try again in a moment.",
+  },
   removal: {
     itemTitle: (title) => `Delete “${title}”?`,
     itemHelp:
