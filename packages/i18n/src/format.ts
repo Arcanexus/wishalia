@@ -16,6 +16,8 @@ export interface Formatters {
   day(date: string): string;
   /** A moment, without the weekday: « 24 décembre 2026 », « 24 December 2026 ». */
   date(iso: string | Date): string;
+  /** A calendar day, short, where room is scarce: « 24 déc. 2026 », « 24 Dec 2026 ». */
+  shortDay(date: string): string;
   /** A moment with its time, in the reader's time zone. */
   dateTime(iso: string | Date): string;
   /** « Paul et Jeanne », « Paul, Jeanne et Léa ». */
@@ -46,6 +48,12 @@ export function formatters(locale: Locale): Formatters {
     year: "numeric",
     timeZone: "UTC",
   });
+  const shortDay = new Intl.DateTimeFormat(tag, {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+    timeZone: "UTC",
+  });
   const dateTime = new Intl.DateTimeFormat(tag, { dateStyle: "long", timeStyle: "short" });
   const list = new Intl.ListFormat(tag, { style: "long", type: "conjunction" });
   const number = new Intl.NumberFormat(tag, { maximumFractionDigits: 0 });
@@ -56,6 +64,7 @@ export function formatters(locale: Locale): Formatters {
     amount: (cents) => (cents % 100 === 0 ? String(cents / 100) : decimal.format(cents / 100)),
     day: (value) => day.format(new Date(`${value}T00:00:00Z`)),
     date: (value) => date.format(new Date(value)),
+    shortDay: (value) => shortDay.format(new Date(`${value}T00:00:00Z`)),
     dateTime: (value) => dateTime.format(new Date(value)),
     list: (names) => list.format(names),
     number: (value) => number.format(value),

@@ -57,8 +57,11 @@
               <span class="muted">{m.count(list.itemCount)}</span>
               {#if list.event}
                 <!-- Its event's day is its end date (docs/events.md) -->
-                <span class="muted ends" title={appMessages(i18n.locale).listEvent.endTip}>
-                  <Icon name="calendar" size="1rem" />{list.event.name} · {i18n.fmt.day(list.event.date)}
+                <span
+                  class="muted ends"
+                  title="{list.event.name} · {appMessages(i18n.locale).listEvent.endTip}"
+                >
+                  <Icon name="calendar" size="1rem" /><span>{i18n.fmt.shortDay(list.event.date)}</span>
                 </span>
               {/if}
             </span>
@@ -127,9 +130,10 @@
 
 <style>
   .ends {
-    display: inline-flex;
+    display: flex;
     align-items: center;
     gap: 0.35rem;
+    overflow-wrap: normal;
   }
   .lists {
     list-style: none;

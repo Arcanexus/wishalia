@@ -124,11 +124,11 @@ export const ICONS = {
   ],
   /** Invite someone in: a person and a plus. */
   invite: ["M10 4a4 4 0 1 0 0 8 4 4 0 0 0 0-8z", "M3 20.5a7 7 0 0 1 12.5-4.3", "M19 14v6M16 17h6"],
-  /** Take a list out of its event: a broken link. */
+  /** Take a list out of its event: the link, crossed out. */
   unlink: [
-    "M10 14l-1.5 1.5a3.5 3.5 0 0 1-5-5L5 9",
-    "M14 10l1.5-1.5a3.5 3.5 0 0 1 5 5L19 15",
-    "M8 2v3M2 8h3M16 22v-3M22 16h-3",
+    "M10 14a4 4 0 0 0 5.66 0l3-3a4 4 0 0 0-5.66-5.66l-1 1",
+    "M14 10a4 4 0 0 0-5.66 0l-3 3a4 4 0 0 0 5.66 5.66l1-1",
+    "M4 4l16 16",
   ],
 } as const;
 

@@ -219,6 +219,11 @@ opens it without JavaScript too). Saved as they change, it holds:
 - its **theme**: « Celui de chacun » (everyone sees their own), « Neutre » or « Noël », forced on
   everyone who opens the list, in the app and through its share links; the light or dark mode
   stays each person's own. A new theme reloads the page, since the server draws it;
+- **« Événement de la liste »**: the event it is for, among those the person organises or joined,
+  « Détacher » (a broken link) to take it out, or « Créer un événement pour cette liste » (name,
+  type, date, delay), which the list is then for at once. Every wish of the list is in its event,
+  and the event's day is the list's end date, shown under its name with a calendar icon
+  ([Events](events.md));
 - **the gifts made without an event**: when their secret lifts, « Quand je marque l'envie reçue »
   (each item's secret lifts once it is received, the default) or « Quand je le décide » (the whole
   list at once). The choice is frozen once the secret is lifted;
@@ -270,21 +275,31 @@ big, in the page, to go from one to the next and close with the cross, Échap or
 
 ## Events
 
-« Événements » (`/evenements`) lists the person's events, upcoming first, then past ones, the most
-recent first. A past event whose secret can be lifted says so. An event has a name, a type
-(birthday, Christmas, other), a date and a delay before its secret can be lifted (3 days by
-default). A Christmas event is shown in the Christmas theme, unless the person chose another one.
+« Événements » (`/evenements`) lists the events the person organises or joined, upcoming first,
+then past ones, the most recent first. A past event whose secret can be lifted says so; a shared
+event shows the people icon and how many they are, and the person's lists for it. An event has a
+name, a type (birthday, Christmas, other), a date and a delay before its secret can be lifted (3
+days by default). A Christmas event is shown in the Christmas theme, unless the person chose another
+one. A list can be for an event, an event can be made from a list and shared by several people:
+see [Events](events.md).
 
 ![The events](images/app-events.png)
 
 An event's page shows:
 
+- **Its people**: their names, « vous », and who organises it. The organiser's « invite » button
+  gives an invitation link to send, shown once, with a button to copy it and one to stop it
+  ([Events](events.md#an-event-shared-by-several-people)).
 - **The secret**: when it can be lifted (the end of the event day plus the delay). From then on, a
-  « Lever le secret » button, behind a checkbox that confirms the choice, which is final.
-- **The event's items**, which can be removed, and below them the open items of every list, to add
-  in one tap. An item stays in its list: the event only selects it.
-- **Its settings**, folded away and saved as they change. Once the secret is lifted, the date and the
-  delay no longer change.
+  « Lever le secret » button, behind a checkbox that confirms the choice, which is final. On a
+  shared event, each person lifts their own.
+- **The person's lists for it**, each with a broken link to take it out, and a choice of their other
+  lists to attach. Every wish of an attached list is in the event.
+- **The event's items**: those of the attached lists (« Avec la liste … ») and those picked one by
+  one, which can be removed, and below them the open items of the other lists, to add in one tap. An
+  item stays in its list: the event only selects it.
+- **Its settings**, for the organiser, folded away and saved as they change. Once anyone lifted
+  their secret, the date and the delay no longer change.
 
 ![A Christmas event: its secret, its items, and the items to add](images/app-event-christmas.png)
 

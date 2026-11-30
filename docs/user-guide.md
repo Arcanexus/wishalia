@@ -112,6 +112,16 @@ had planned to give it are told.
 « Events » gathers your occasions (a birthday, Christmas…) and the wishes of each. After the date,
 « Lift the secret » at last shows you who gave you what, so that you can say thank you.
 
+A list can be **for an event**: in its settings (the cog), « The list's event » attaches it to an
+event, or creates one for it. All its wishes are then in it, and the event's date becomes the list's
+end date, shown under its name with a calendar. Once the event is over, the list stays: attach it to
+the next one, and a pool not yet filled goes on.
+
+An event can be **shared** by the whole family: on its page, the « invite » button gives a link to
+send to your relatives who have an account. Opening it, they join the event and attach their list.
+The event's share link then shows everyone's lists. Everyone keeps their own secret: you never see
+what you are given, even looking at the family's event, but you see where the others' wishes stand.
+
 ![A Christmas event](images/app-event-christmas.png)
 
 ## Sharing your list

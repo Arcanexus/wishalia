@@ -8,6 +8,23 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- Events of lists, and events shared by several people (`docs/events.md`, wiki « Events »). A list
+  can be for an event (« Événement de la liste » in its settings, or « Créer un événement pour cette
+  liste »): every wish of the list is in it, and the event's day is the list's end date, shown under
+  its name and on « Mes listes » with a calendar icon. A gift through the list's link counts for that
+  event by default. An event can be shared: its organiser's invitation link (shown once, hashed,
+  replaced by a new one, stoppable) lets a signed-in relative join it and bring their lists; only
+  the organiser changes the event. The event's share link, made by any of its people, shows
+  everyone's lists, one part per list. Each person keeps their own secret: lifting it shows them
+  who gave them what, never the others', and someone looking at the family's event is the owner of
+  their own items only (`own`, no funding, no giving) and a guest of the others'. Table
+  `event_members` with each person's `revealed_at`, `wish_lists.event_id`,
+  `events.invite_token_hash` (migration 0018, which makes every organiser the first person of their
+  event and drops `events.revealed_at`); `POST /manage/events` takes `listId`, `PATCH
+  /manage/lists/:id` takes `eventId`, new `POST`/`DELETE /manage/events/:id/invitation`, `POST
+  /manage/events/invitation` and `/manage/events/join` (and under `/v1`); the app's page
+  `/evenements/rejoindre/<token>`.
+
 - Easy-to-type addresses: a share link, or a public list's open link, can get a short address
   chosen by the owner, `wish.example.com/noel-de-lea`, suggested from the list's name and their
   first name, shown as it will be typed (accents and spaces sorted out, 4 to 40 characters, reserved

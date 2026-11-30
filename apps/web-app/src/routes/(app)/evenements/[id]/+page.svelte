@@ -416,7 +416,7 @@
     font-size: 0.95rem;
   }
   .lists {
-    margin-bottom: 1rem;
+    margin-bottom: 2rem;
   }
   .lists .title {
     display: flex;

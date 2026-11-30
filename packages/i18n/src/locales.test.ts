@@ -52,6 +52,7 @@ describe("formatters", () => {
     expect(f.amount(123400)).toBe("1234");
     expect(f.day("2026-12-24")).toBe("jeudi 24 décembre 2026");
     expect(f.date("2026-12-24T10:00:00Z")).toBe("24 décembre 2026");
+    expect(f.shortDay("2026-12-24")).toBe("24 déc. 2026");
     expect(f.list(["Paul", "Jeanne", "Léa"])).toBe("Paul, Jeanne et Léa");
     expect(plain(f.number(1200))).toBe("1 200");
     expect(f.upper("é")).toBe("É");
@@ -65,6 +66,7 @@ describe("formatters", () => {
     expect(f.amount(123450)).toBe("1234.50");
     expect(f.day("2026-12-24")).toBe("Thursday, 24 December 2026");
     expect(f.date(new Date("2026-12-24T10:00:00Z"))).toBe("24 December 2026");
+    expect(f.shortDay("2026-12-24")).toBe("24 Dec 2026");
     expect(f.list(["Paul", "Jeanne"])).toBe("Paul and Jeanne");
     expect(f.number(1200)).toBe("1,200");
     expect(formatters("en")).toBe(f);

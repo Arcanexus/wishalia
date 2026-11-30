@@ -119,6 +119,18 @@ trompé. Ensuite, c'est pour de bon, et vos proches qui avaient prévu de l'offr
 « Événements » réunit vos occasions (un anniversaire, Noël…) et les envies de chacune. Après la date,
 « Lever le secret » vous montre enfin qui vous a offert quoi, pour pouvoir remercier.
 
+Une liste peut être **pour un événement** : dans ses réglages (la roue dentée), « Événement de la
+liste » la rattache à un événement, ou en crée un pour elle. Toutes ses envies en font alors partie,
+et la date de l'événement devient la date de fin de la liste, affichée sous son nom avec un
+calendrier. L'événement passé, la liste reste : rattachez-la au suivant, une cagnotte pas encore
+remplie continue.
+
+Un événement peut être **commun** à toute la famille : sur sa page, le bouton « inviter » donne un
+lien à envoyer à vos proches qui ont un compte. En l'ouvrant, ils rejoignent l'événement et y
+rattachent leur liste. Le lien de partage de l'événement montre alors les listes de chacun. Chacun
+garde son propre secret : vous ne voyez jamais ce qu'on vous offre, même en regardant l'événement de
+la famille, mais vous voyez où en sont les envies des autres.
+
 ![Un événement de Noël](images/app-event-christmas.png)
 
 ## Partager sa liste

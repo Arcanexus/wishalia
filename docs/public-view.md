@@ -52,7 +52,10 @@ logs and of the metrics (they record `/s/[token]`).
 
 The page greets the person the link was made for (« Bonjour Mamie ! »), then shows:
 
-- the list's name and whose wishes they are, or the event's name and day;
+- the list's name and whose wishes they are (and for which day, when the list is for an event), or
+  the event's name and day; an event shared by several people shows one part per list, with its
+  picture, its name and whose it is, and the viewer's own list says they see nothing of what they
+  are given ([Events](events.md#the-events-link));
 - on a list link, the open events coming up (« Prochaine occasion : Noël en famille »), and under
   each item the events it is picked for;
 - every item with its image, when the owner has one, which opens big with the item's other images
