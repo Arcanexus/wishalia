@@ -14,6 +14,7 @@ import { refreshRoutes } from "./refresh.js";
 import { listRoutes } from "./lists.js";
 import { liveRoutes } from "./live.js";
 import { meRoutes } from "./me.js";
+import { participationRoutes } from "./participations.js";
 import { shareLinkRoutes } from "./share-links.js";
 
 /** What the routes of /manage need. `now` is injected so that tests can move the clock. */
@@ -51,7 +52,8 @@ declare module "fastify" {
 /**
  * Routes of the management app (app.<product>.<domain>), for the owner of the lists. Every route
  * needs a session: the guard answers 401 before any handler runs.
- * Rule: no response of this scope ever carries contribution data (spec, section 3).
+ * Rule: no response of this scope ever carries contribution data (spec, section 3), but the
+ * person's own gifts on the lists of others (GET /participations, docs/participations.md).
  */
 export const manageRoutes: FastifyPluginAsync<ShareDeps & { auth: Auth; fetchPage: FetchPage }> = async (
   app,
@@ -76,6 +78,7 @@ export const manageRoutes: FastifyPluginAsync<ShareDeps & { auth: Auth; fetchPag
   await app.register(refreshRoutes, { db, now, images });
   await app.register(liveRoutes, { db, now, images });
   await app.register(eventRoutes, { db, now, images, publicOrigin: config.PUBLIC_ORIGIN });
+  await app.register(participationRoutes, { db, now, images, publicOrigin: config.PUBLIC_ORIGIN });
   await app.register(shareLinkRoutes, { config, db, now, secret, images });
   await app.register(apiTokenRoutes, { db, now, images });
   await app.register(importRoutes, { db, now, images, fetchPage });

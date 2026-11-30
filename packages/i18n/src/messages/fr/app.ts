@@ -69,6 +69,18 @@ export const app = {
     importQuestion: "Vos envies sont sur un autre site (Wishlistr, un tableur…) ?",
     importLink: "Importer une liste",
   },
+  /** « Mes participations » on the home page (docs/participations.md). */
+  participations: {
+    title: "Mes participations",
+    help: "Les listes de vos proches où vous avez offert ou participé, en étant connecté.",
+    none: "Rien pour l'instant. Quand vous offrez ou participez sur la liste d'un proche en étant connecté, elle apparaît ici.",
+    forWhom: (names: string) => `Pour ${names}`,
+    open: (name: string) => `Ouvrir « ${name} »`,
+    openTip: "Ouvrir la liste",
+    closed: "Ce lien de partage ne s'ouvre plus",
+    gifts: (n: number) => (n === 1 ? "Votre cadeau" : `Vos ${n} cadeaux`),
+    reserved: (n: number) => (n === 1 ? "Réservé" : `${n} réservés`),
+  },
   quickAdd: {
     title: "Ajouter une envie",
     label: "Un lien, ou quelques mots",

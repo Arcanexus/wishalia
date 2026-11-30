@@ -17,6 +17,11 @@ the public view then sends `X-Share-Address` instead. A former address of a link
 addresses that open nothing in a minute, from one client address, and every address answers
 `429 rate_limited` to it for the rest of the minute.
 
+From « Mes participations » in the app, a signed-in person who gave through a link opens it again at
+`https://<public host>/s/p.<link id>`: the public view sends `X-Share-Via: p.<link id>` with the
+session cookie. It opens like the link only for a session with an active gift through it; anything
+else answers `404 link_not_found` ([My participations](participations.md)).
+
 Every route but `GET /public/ping` and `GET /public/home` needs a valid link. An unknown, revoked or expired link answers
 `404 link_not_found`, the same in every case. The database only keeps the SHA-256 of the token.
 

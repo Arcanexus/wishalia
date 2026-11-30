@@ -8,7 +8,8 @@ metrics (`wishalia_`). Branding (logo, palettes, fonts, themes): `docs/branding.
 
 1. **Anti-spoil**: the owner never sees contributions (amounts, names, percentages, history) before
    they lift the secret. Enforced server side in one function of `packages/domain`, used by every
-   API, with tests. `/manage/*` responses never carry contribution data.
+   API, with tests. `/manage/*` responses never carry contribution data, but a person's own gifts
+   on the lists of others (`GET /manage/participations`, never one on their own lists).
 2. **Separation**: two frontends (`web-app`, `web-public`), two hosts, two API scopes
    (`/manage`, `/public`). These scopes are internal, only the frontends call them. The one
    exception: the public REST API v1 (`/v1`) on its own host, authenticated by personal access

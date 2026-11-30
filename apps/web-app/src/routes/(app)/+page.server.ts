@@ -3,16 +3,17 @@ import { fail, redirect } from "@sveltejs/kit";
 import { ApiError, apiJson } from "#lib/server/api.ts";
 import { quickAdd, setItemStatus } from "#lib/server/items.ts";
 import { deleteList, restoreList } from "#lib/server/lists.ts";
-import type { List } from "#lib/types.ts";
+import type { List, Participation } from "#lib/types.ts";
 
 import type { Actions, PageServerLoad } from "./$types";
 
 export const load: PageServerLoad = async (event) => {
-  const [lists, archived] = await Promise.all([
+  const [lists, archived, participations] = await Promise.all([
     apiJson<List[]>(event, "/manage/lists"),
     apiJson<List[]>(event, "/manage/lists?archived=true"),
+    apiJson<Participation[]>(event, "/manage/participations"),
   ]);
-  return { lists, archived };
+  return { lists, archived, participations };
 };
 
 export const actions: Actions = {

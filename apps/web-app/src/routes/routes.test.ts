@@ -282,12 +282,19 @@ describe("the app pages", () => {
     const api = fakeApi({
       "GET /manage/lists": () => json([list()]),
       "POST /manage/lists": (body) => json(list(body as object), 201),
+      "GET /manage/participations": () => json([{ key: "l", name: "Noël de Léa", gifts: [] }]),
     });
-    expect((await run(home, fakeEvent().event)).value).toEqual({ lists: [list()], archived: [list()] });
+    expect((await run(home, fakeEvent().event)).value).toEqual({
+      lists: [list()],
+      archived: [list()],
+      // The lists of others where the person gave (docs/participations.md)
+      participations: [{ key: "l", name: "Noël de Léa", gifts: [] }],
+    });
     // The archived lists come apart, to restore or delete them
     expect(api.calls.filter((call) => call.method === "GET").map((call) => call.path)).toEqual([
       "/manage/lists",
       "/manage/lists",
+      "/manage/participations",
     ]);
     const created = await run(homeActions.createList, fakeEvent({ form: { name: " Noël " } }).event);
     expect(created.thrown).toMatchObject({ status: 303, location: `/listes/${LIST}` });

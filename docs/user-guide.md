@@ -183,6 +183,14 @@ to buy it.
 
 ![Giving a wish](images/public-give.png)
 
+### Finding your gifts again
+
+Signed in before giving, you find your gifts in the app: under your lists, **« Mes participations »**
+(« Lists I give to ») shows each list where you gave or chipped in, with what you gave. Tap the card
+to open the list again. A padlock means the share link no longer opens.
+
+![My participations](images/app-participations.png)
+
 ## Display, language and app
 
 - The **display** button (sun, moon or screen), at the top right, sets light or dark mode, the theme
