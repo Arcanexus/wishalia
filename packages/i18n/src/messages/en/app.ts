@@ -261,7 +261,17 @@ export const app: AppMessages = {
   listSettings: {
     title: "List settings",
     close: "Close the settings",
-    ends: "Archive or delete",
+    identity: "Name and sharing",
+    shareLinks: "Share links",
+    shareLinksHelp: "A link per relative or per group, each with its easy-to-type address if you like.",
+    noShareLinks: "No share link yet.",
+    newShareLink: "Create a share link",
+    otherSettings: "Display and secret",
+    danger: "Danger zone",
+    dangerHelp:
+      "These actions cut your relatives' access or can't be undone. Read carefully before clicking.",
+    revokeTitle: "Cut a share link",
+    revokeHelp: "The person will no longer be able to open the list through this link. This is final.",
     archiveLabel: (name) => `Archive “${name}”`,
     deleteLabel: (name) => `Delete “${name}” for good`,
     errors: {

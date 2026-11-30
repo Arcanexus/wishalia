@@ -41,7 +41,7 @@ server, not hidden in the page.
 > screens (signing in, passkeys, lists with their icon or image, quick add, editing, reordering, series of volumes
 > (one card for a manga or book series, each volume given on its own), archiving and deleting lists
 > and items, moving a wish to another list with what was given or copying it, a list's preview, events (a list for an event ends on its day, an event made from a list,
-> one event shared by the whole family through an invitation link, or public for anyone to join and leave, each person keeping their own secret), sharing, settings, all saved as they change, with icons and
+> one event shared by the whole family through an invitation link, or public for anyone to join and leave, each person keeping their own secret), sharing, settings (a list's name and sharing at the top, a danger zone at the bottom), all saved as they change, with icons and
 > header menus, a help menu, a text size, a « ⋯ » menu on the cards, a reorder mode, a search, a
 > barcode scan, a QR code and an easy-to-type address such as `wish.example.com/noel-lea` for each link), and the family sees a shared list or event in the public view, where
 > they reserve a gift, share any gift by giving part of it (up to its price, when it has one), chip in to a pool, and withdraw, with chips to keep what is still to give, one occasion, the cheapest first or their

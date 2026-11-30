@@ -14,7 +14,9 @@ opens exactly what the link opens, for the same guest or group, and stops with i
   owner's first name (« Noël » by Léa → `noel-lea`). The address is shown as the family will type it
   while it is written. A link that has one shows it, with a button to copy it and a pencil to
   change or remove it. The form that makes a link offers the field too, optional.
-- **In a public list's settings**, under « Adresse facile à taper », for its open link: the address
+- **In a list's settings**, under « Nom et partage », for each active share link of the list: the
+  same chain, copy and pencil, without leaving the list.
+- **In a public list's settings**, under « Adresse de la liste publique », for its open link: the address
   the home page's search then gives, and the one to put on a poster. It only exists while the list
   is public; it comes back with the list when it turns public again.
 

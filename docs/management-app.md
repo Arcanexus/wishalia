@@ -205,35 +205,48 @@ left out; the page says they have one under each item.
 ### A list's settings
 
 « Réglages de la liste », the cog next to the list's title, opens under it (its link, `?reglages`,
-opens it without JavaScript too). Saved as they change, it holds:
+opens it without JavaScript too). What changes is saved as it changes. It reads from top to bottom,
+the most used first and the dangerous last:
 
-- its **name**;
-- its **picture**, « Changer l'image » ([Pictures of the lists](list-pictures.md));
-- **who can see it**: « Privée » (the default), seen only by the people you send a share link to,
-  or « Publique », found from the [home page](public-view.md#the-home-page) by your name or the
-  list's, where anyone may take part. A public list gets its own address, shown under the choice to
-  copy, and « Adresse facile à taper » gives it a short one, `wish.example.com/livres-de-lea`
-  ([Easy-to-type addresses](addresses.md)); turning it private again cuts both at once, and leaves
-  the share links as they are.
-  On a public list, guests never see who else gives;
-- its **theme**: « Celui de chacun » (everyone sees their own), « Neutre » or « Noël », forced on
-  everyone who opens the list, in the app and through its share links; the light or dark mode
-  stays each person's own. A new theme reloads the page, since the server draws it;
-- **« Événement de la liste »**: the event it is for, among those the person organises or joined,
-  « Détacher » (a broken link) to take it out, or « Créer un événement pour cette liste » (name,
-  type, date, delay), which the list is then for at once. Every wish of the list is in its event,
-  and the event's day is the list's end date, shown under its name with a calendar icon
-  ([Events](events.md));
-- **the gifts made without an event**: when their secret lifts, « Quand je marque l'envie reçue »
-  (each item's secret lifts once it is received, the default) or « Quand je le décide » (the whole
-  list at once). The choice is frozen once the secret is lifted;
-- in « Quand je le décide » mode, « Lever le secret de la liste », behind a box to tick: final;
-- « Archiver ou supprimer »: the box archives the list, which leaves the lists, and its share links
-  show nothing any more; the app goes back to the lists and says so, and the list waits under
-  « Listes archivées » on the home page, to restore or delete it. The bin deletes the list and its
-  items for good, after a dialog ([Archiving and deleting](archive-delete.md)).
+1. **« Nom et partage »**, at the top, everything that makes the list and how it reaches the family:
+   - its **name**;
+   - **who can see it**: « Privée » (the default), seen only by the people you send a share link
+     to, or « Publique », found from the [home page](public-view.md#the-home-page) by your name or
+     the list's, where anyone may take part. A public list gets its own address, shown under
+     « Adresse de la liste publique » to copy, with its short one, `wish.example.com/livres-de-lea`
+     ([Easy-to-type addresses](addresses.md)); turning it private again cuts both at once, and
+     leaves the share links as they are. On a public list, guests never see who else gives;
+   - its **share links** (« Liens de partage »): each active link, with whom it is for (a person
+     icon), its end date if it has one, and its easy-to-type address, to copy, choose, change or
+     remove right there. « Créer un lien de partage » opens the « Partager » page with the list
+     already chosen.
+2. **« Affichage et secret »**:
+   - its **theme**: « Celui de chacun » (everyone sees their own), « Neutre » or « Noël », forced on
+     everyone who opens the list, in the app and through its share links; the light or dark mode
+     stays each person's own. A new theme reloads the page, since the server draws it;
+   - **the gifts made without an event**: when their secret lifts, « Quand je marque l'envie
+     reçue » (each item's secret lifts once it is received, the default) or « Quand je le décide »
+     (the whole list at once). The choice is frozen once the secret is lifted.
+3. **« Événement de la liste »**: the event it is for, among those the person organises or joined,
+   « Détacher » (a broken link) to take it out, or « Créer un événement pour cette liste » (name,
+   type, date, delay), which the list is then for at once. Every wish of the list is in its event,
+   and the event's day is the list's end date, shown under its name with a calendar icon
+   ([Events](events.md)).
+4. Its **picture**, « Changer l'image » ([Pictures of the lists](list-pictures.md)).
+5. **« Zone de danger »**, at the bottom, framed in red with a warning sign: what cuts the family's
+   access or never comes back, each spelled out and asked first.
+   - in « Quand je le décide » mode, « Lever le secret de la liste », behind a box to tick: final;
+   - « Couper un lien de partage »: each active link folds open on « Révoquer le lien pour … »,
+     which says the person can no longer open it, and that it is final;
+   - « Archiver la liste »: the box archives the list, which leaves the lists, and its share links
+     show nothing any more; the app goes back to the lists and says so, and the list waits under
+     « Listes archivées » on the home page, to restore or delete it;
+   - « Supprimer la liste »: the bin deletes the list and its items for good, after a dialog
+     ([Archiving and deleting](archive-delete.md)).
 
-![A list's settings, on a phone](images/app-list-settings.png)
+![A list's settings, on a phone: name and sharing at the top](images/app-list-settings.png)
+
+![The danger zone, at the bottom of a list's settings](images/app-list-danger.png)
 
 ### Editing an item
 

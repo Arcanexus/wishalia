@@ -26,22 +26,30 @@ async function refusal(run: () => Promise<unknown>): Promise<{ status: number; c
 /**
  * A list's settings: its name, who finds it (private or public), the theme forced on everyone who
  * opens it, and how the secret of the gifts without an event lifts (frozen by the API once lifted).
+ * The page saves them in two forms (name and sharing at the top, the look and the secret below):
+ * each sends what it holds, and only that is changed.
  */
 export async function saveListSettings(event: FormEvent, listId: string) {
   if (!UUID.test(listId)) return fail(400, { settings: { error: "invalid_request" } });
   const form = await event.request.formData();
-  const name = String(form.get("name") ?? "").trim();
-  const theme = THEMES.find((value) => value === form.get("theme"));
+  const typedName = form.get("name");
+  const name = typedName === null ? undefined : String(typedName).trim();
+  const sentTheme = form.get("theme");
+  const theme = THEMES.find((value) => value === sentTheme);
   const revealMode = REVEAL_MODES.find((value) => value === form.get("revealMode"));
   const visibility = VISIBILITIES.find((value) => value === form.get("visibility"));
-  if (!name || name.length > 100) return fail(400, { settings: { error: "invalid_name", name } });
-  if (!theme) return fail(400, { settings: { error: "invalid_request", name } });
+  if (name !== undefined && (!name || name.length > 100)) {
+    return fail(400, { settings: { error: "invalid_name", name } });
+  }
+  if ((sentTheme !== null && !theme) || (name === undefined && !theme && !revealMode && !visibility)) {
+    return fail(400, { settings: { error: "invalid_request", name } });
+  }
   const refused = await refusal(() =>
     apiJson<List>(event, `/manage/lists/${listId}`, {
       method: "PATCH",
       body: {
-        name,
-        theme: theme === "none" ? null : theme,
+        ...(name !== undefined ? { name } : {}),
+        ...(theme ? { theme: theme === "none" ? null : theme } : {}),
         ...(revealMode ? { revealMode } : {}),
         ...(visibility ? { visibility } : {}),
       },

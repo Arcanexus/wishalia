@@ -331,6 +331,14 @@ describe("a list page", () => {
       // The events the list may be for (docs/events.md): only what the settings need
       "GET /manage/events": () =>
         json([{ id: "e1", name: "Noël", kind: "christmas", date: "2026-12-25", role: "organizer" }]),
+      // Its active share links, at the top of its settings: never another list's, nor a revoked one
+      "GET /manage/share-links": () =>
+        json([
+          { id: "l1", scope: "list", listId: LIST, audience: "Mamie", active: true },
+          { id: "l2", scope: "list", listId: LIST, audience: "Paul", active: false },
+          { id: "l3", scope: "list", listId: "other", audience: "Léa", active: true },
+          { id: "l4", scope: "event", listId: null, eventId: "e1", audience: "Tous", active: true },
+        ]),
     });
     const { event } = fakeEvent({ params: { id: LIST } });
     // The lists an item can move to: never an archived one
@@ -340,6 +348,7 @@ describe("a list page", () => {
       lists: [list({ theme: "christmas" })],
       gifts: {},
       events: [{ id: "e1", name: "Noël", kind: "christmas", date: "2026-12-25" }],
+      shareLinks: [{ id: "l1", scope: "list", listId: LIST, audience: "Mamie", active: true }],
     });
     expect(event.locals.listTheme).toBe("christmas");
   });
@@ -359,6 +368,7 @@ describe("a list page", () => {
           { ...gift, payload: { contributionId: "a", eventId: null, name: "Paul", message: "Merci !" } },
         ]),
       "GET /manage/events": () => json([]),
+      "GET /manage/share-links": () => json([]),
     });
     const { value } = (await run(listPage, fakeEvent({ params: { id: LIST } }).event)) as {
       value: { gifts: Record<string, unknown> };
@@ -375,6 +385,7 @@ describe("a list page", () => {
       [`GET /manage/lists/${LIST}/items`]: () => json([{ id: ITEM, status: "open" }]),
       [`GET /manage/items/${ITEM}/history`]: () => json([]),
       "GET /manage/events": () => json([]),
+      "GET /manage/share-links": () => json([]),
     });
     await run(listPage, fakeEvent({ params: { id: LIST } }).event);
     expect(lifted.calls.map((call) => call.path)).toContain(`/manage/items/${ITEM}/history`);

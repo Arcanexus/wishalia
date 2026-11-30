@@ -3,8 +3,9 @@ import { suggestAddress } from "@wishalia/domain";
 import { appMessages } from "@wishalia/i18n/messages/app";
 
 import { removeAddress, saveAddress, sendAddress } from "#lib/server/addresses.ts";
-import { ApiError, apiFetch, apiJson, forwardSetCookies } from "#lib/server/api.ts";
+import { apiFetch, apiJson, forwardSetCookies } from "#lib/server/api.ts";
 import { qrPath } from "#lib/server/qr.ts";
+import { revokeShareLink } from "#lib/server/share-links.ts";
 import type { CreatedShareLink, List, ShareLink, WishEvent } from "#lib/types.ts";
 
 import type { Actions, PageServerLoad } from "./$types";
@@ -117,17 +118,7 @@ export const actions: Actions = {
   },
 
   /** Final: the guest's link then answers like an unknown one. */
-  revoke: async (event) => {
-    const id = String((await event.request.formData()).get("id") ?? "");
-    if (!UUID.test(id)) return fail(400, { revoke: { error: "invalid_request" } });
-    try {
-      const link = await apiJson<ShareLink>(event, `/manage/share-links/${id}/revoke`, { method: "POST" });
-      return { revoke: { audience: link.audience } };
-    } catch (failure) {
-      if (failure instanceof ApiError) return fail(failure.status, { revoke: { error: failure.code } });
-      throw failure;
-    }
-  },
+  revoke: (event) => revokeShareLink(event),
 
   /** An easy-to-type address for a link (docs/addresses.md), or another one. */
   address: (event) => saveAddress(event, "share-links"),

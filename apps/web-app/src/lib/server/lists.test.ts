@@ -35,6 +35,20 @@ describe("saveListSettings", () => {
     expect(api.calls[2]?.body).toEqual({ name: "x", theme: null });
   });
 
+  it("saves only what a form holds: the name and who sees it, or the look and the secret", async () => {
+    const api = fakeApi({ [`PATCH /manage/lists/${LIST}`]: () => json({ id: LIST }) });
+    await saveListSettings(fakeEvent({ form: { name: "Noël", visibility: "public" } }).event, LIST);
+    expect(api.calls[0]?.body).toEqual({ name: "Noël", visibility: "public" });
+    await saveListSettings(fakeEvent({ form: { theme: "neutral", revealMode: "manual" } }).event, LIST);
+    expect(api.calls[1]?.body).toEqual({ theme: "neutral", revealMode: "manual" });
+    // A form with nothing the API knows is refused here
+    expect(await saveListSettings(fakeEvent({ form: { colour: "pink" } }).event, LIST)).toMatchObject({
+      status: 400,
+      data: { settings: { error: "invalid_request" } },
+    });
+    expect(api.calls).toHaveLength(2);
+  });
+
   it("refuses a missing name or an unknown theme without calling the API", async () => {
     const api = fakeApi({});
     for (const [form, error] of [

@@ -76,7 +76,10 @@ export async function saveAddress(event: FormEvent, kind: AddressKind, fixedId?:
 /** Removes it: the link keeps working by its long address. */
 export async function removeAddress(event: FormEvent, kind: AddressKind, fixedId?: string) {
   const form = await event.request.formData();
-  const id = fixedId ?? String(form.get("id") ?? "");
+  return dropAddress(event, kind, fixedId ?? String(form.get("id") ?? ""));
+}
+
+async function dropAddress(event: FormEvent, kind: AddressKind, id: string) {
   if (!UUID.test(id)) return fail(400, { address: { id, error: "not_found", typed: "", suggestions: [] } });
   const response = await apiFetch(event, pathOf(kind, id), { method: "DELETE" });
   if (response.status === 401) redirect(303, `/connexion?retour=${encodeURIComponent(event.url.pathname)}`);
@@ -87,4 +90,29 @@ export async function removeAddress(event: FormEvent, kind: AddressKind, fixedId
     });
   }
   return { address: { id, removed: true } };
+}
+
+/**
+ * On a list's page (its settings, docs/management-app.md, « List settings »): the form names a share link of the list by its
+ * id, or nothing for the list's own open link.
+ */
+async function onListPage(event: FormEvent, listId: string) {
+  const form = await event.request.formData();
+  const id = String(form.get("id") ?? "");
+  const kind: AddressKind = id ? "share-links" : "lists";
+  return { form, kind, id: id || listId };
+}
+
+/** Saves the address of a share link of the list, or of its open link. */
+export async function saveListPageAddress(event: FormEvent, listId: string) {
+  const { form, kind, id } = await onListPage(event, listId);
+  const sent = await sendAddress(event, kind, id, String(form.get("address") ?? ""));
+  if (!sent.ok) return fail(sent.status, { address: sent.failure });
+  return { address: { id, saved: sent.saved } };
+}
+
+/** Removes the address of a share link of the list, or of its open link. */
+export async function removeListPageAddress(event: FormEvent, listId: string) {
+  const { kind, id } = await onListPage(event, listId);
+  return dropAddress(event, kind, id);
 }
