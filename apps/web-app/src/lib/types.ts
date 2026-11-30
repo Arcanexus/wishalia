@@ -35,6 +35,9 @@ export interface List {
   openAddress: string | null;
   openAddressUrl: string | null;
   itemCount: number;
+  /** The event the list is for (docs/events.md): its day is the list's end date. */
+  event: { id: string; name: string; kind: EventKind; date: string } | null;
+  endDate: string | null;
   createdAt: string;
   archivedAt: string | null;
 }
@@ -44,6 +47,8 @@ export type ItemStatus = "open" | "received" | "archived";
 export interface Item {
   id: string;
   listId: string;
+  /** On an event's page: in it with its whole list (docs/events.md), or chosen on its own. */
+  throughList?: boolean;
   /** « series » groups volumes (docs/series.md): wishes whose parentId it is. */
   kind: "unique" | "quantity" | "pool" | "series";
   /** The series this wish is a volume of, null for a wish of its own. */
@@ -122,7 +127,25 @@ export interface WishEvent {
   /** When the owner may lift the secret. */
   revealAvailableAt: string;
   canReveal: boolean;
+  /** This person's own secret: each person of an event lifts their own (docs/events.md). */
   secretLifted: boolean;
+  /** organizer: changes it and invites; member: joined it through an invitation. */
+  role: "organizer" | "member";
+  /** Someone lifted their secret: the date and the delay stay as they are. */
+  dateFrozen: boolean;
+  people: { displayName: string; organizer: boolean; me: boolean }[];
+  /** This person's lists for it, never the others'. */
+  lists: { id: string; name: string }[];
+}
+
+/** What an invitation link is for, before joining. */
+export interface Invitation {
+  id: string;
+  name: string;
+  kind: EventKind;
+  date: string;
+  organizer: { displayName: string };
+  joined: boolean;
 }
 
 export interface HistoryEntry {

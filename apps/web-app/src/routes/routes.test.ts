@@ -328,6 +328,9 @@ describe("a list page", () => {
       "GET /manage/lists": () =>
         json([list({ theme: "christmas" }), list({ id: "old", archivedAt: "2026-01-01T00:00:00Z" })]),
       [`GET /manage/lists/${LIST}/items`]: () => json([{ id: ITEM }]),
+      // The events the list may be for (docs/events.md): only what the settings need
+      "GET /manage/events": () =>
+        json([{ id: "e1", name: "Noël", kind: "christmas", date: "2026-12-25", role: "organizer" }]),
     });
     const { event } = fakeEvent({ params: { id: LIST } });
     // The lists an item can move to: never an archived one
@@ -336,6 +339,7 @@ describe("a list page", () => {
       items: [{ id: ITEM }],
       lists: [list({ theme: "christmas" })],
       gifts: {},
+      events: [{ id: "e1", name: "Noël", kind: "christmas", date: "2026-12-25" }],
     });
     expect(event.locals.listTheme).toBe("christmas");
   });
@@ -354,6 +358,7 @@ describe("a list page", () => {
         json([
           { ...gift, payload: { contributionId: "a", eventId: null, name: "Paul", message: "Merci !" } },
         ]),
+      "GET /manage/events": () => json([]),
     });
     const { value } = (await run(listPage, fakeEvent({ params: { id: LIST } }).event)) as {
       value: { gifts: Record<string, unknown> };
@@ -369,6 +374,7 @@ describe("a list page", () => {
       "GET /manage/lists": () => json([list({ revealMode: "manual", secretLifted: true })]),
       [`GET /manage/lists/${LIST}/items`]: () => json([{ id: ITEM, status: "open" }]),
       [`GET /manage/items/${ITEM}/history`]: () => json([]),
+      "GET /manage/events": () => json([]),
     });
     await run(listPage, fakeEvent({ params: { id: LIST } }).event);
     expect(lifted.calls.map((call) => call.path)).toContain(`/manage/items/${ITEM}/history`);

@@ -5,6 +5,7 @@
   import { useI18n } from "@wishalia/ui/i18n.ts";
 
   import EventFields from "#lib/EventFields.svelte";
+  import Icon from "@wishalia/ui/Icon.svelte";
   import { today } from "#lib/format.ts";
 
   import type { PageProps } from "./$types";
@@ -32,6 +33,20 @@
     <a class="card event" href={resolve("/(app)/evenements/[id]", { id: event.id })}>
       <span class="name">{event.name}</span>
       <span class="muted">{all.eventKinds[event.kind]} · {i18n.fmt.day(event.date)}</span>
+      {#if event.people.length > 1 || event.lists.length > 0}
+        <span class="muted facts">
+          {#if event.people.length > 1}
+            <span class="fact" title={m.peopleTip}>
+              <Icon name="people" size="1rem" />{m.people(event.people.length)}
+            </span>
+          {/if}
+          {#if event.lists.length > 0}
+            <span class="fact">
+              <Icon name="list" size="1rem" />{m.lists(i18n.fmt.list(event.lists.map((list) => list.name)))}
+            </span>
+          {/if}
+        </span>
+      {/if}
       {#if event.secretLifted}
         <span class="tag">{m.lifted}</span>
       {:else if event.canReveal}
@@ -94,6 +109,16 @@
     font-family: "Nunito Variable", system-ui, sans-serif;
     font-weight: 800;
     font-size: 1.2rem;
+  }
+  .facts {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem 1rem;
+  }
+  .fact {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
   }
   .tag {
     align-self: flex-start;

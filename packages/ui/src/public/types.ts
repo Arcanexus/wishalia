@@ -84,8 +84,23 @@ export interface PublicItem {
   targetCents: number | null;
   quantity: number | null;
   status: "open" | "received";
+  /** The list it is on: an event's page groups the items by list (docs/events.md). */
+  listId?: string;
+  /** The viewer's own item, on an event shared with others: nothing to give, nothing seen. */
+  own?: boolean;
   eventIds: string[];
   funding: Funding | null;
+}
+
+/** A list an event's link shows, with whose it is (docs/events.md). */
+export interface PublicEventList {
+  id: string;
+  name: string;
+  ownerName: string;
+  /** The viewer's own list: they see nothing of what they are given. */
+  mine: boolean;
+  icon?: string | null;
+  image?: ListImage | null;
 }
 
 export interface PublicView {
@@ -104,9 +119,13 @@ export interface PublicView {
     /** Its picture (docs/list-pictures.md): the icon chosen (null: the default) or the owner's image. */
     icon?: string | null;
     image?: ListImage | null;
+    /** The event the list is for: its day is the list's end date (docs/events.md). */
+    eventId?: string | null;
   } | null;
   event: PublicEvent | null;
   events: PublicEvent[];
+  /** On an event's link: the lists it shows, of everyone who brought one. */
+  lists?: PublicEventList[];
   items: PublicItem[];
 }
 

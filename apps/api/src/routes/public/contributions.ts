@@ -70,7 +70,9 @@ export const contributionRoutes: FastifyPluginAsync<{
     const contribution = await db.transaction(async (tx) => {
       const wish = await itemInView(tx, link, itemId);
       if (!wish) throw notFound();
-      const list = first(await tx.select().from(schema.wishLists).where(eq(schema.wishLists.id, wish.listId)));
+      const list = first(
+        await tx.select().from(schema.wishLists).where(eq(schema.wishLists.id, wish.listId)),
+      );
       // The owner never gives to their own items, even on an event link showing others' lists
       if (viewerOf(list.ownerId) === "owner") throw new HttpError(403, "owner_cannot_contribute");
       // One contribution at a time per item: the last copy is never reserved twice
@@ -86,7 +88,8 @@ export const contributionRoutes: FastifyPluginAsync<{
         events.map((one) => one.id),
         [list.ownerId],
       );
-      const lifted = (one: (typeof events)[number]) => isSecretLifted(revealState(one, list.ownerId, reveals), at);
+      const lifted = (one: (typeof events)[number]) =>
+        isSecretLifted(revealState(one, list.ownerId, reveals), at);
       const ofList = list.eventId ? events.find((one) => one.id === list.eventId) : undefined;
       const choice = giftEvent({
         pinned: link.scope === "event" ? link.eventId : null,

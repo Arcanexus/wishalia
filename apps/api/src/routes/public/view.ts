@@ -107,7 +107,9 @@ export async function eventsOfItems(
   const found = new Map<string, EventRow[]>();
   if (items.length === 0) return found;
   const heads = [...new Set(items.map((item) => item.parentId ?? item.id))];
-  const listEventIds = [...new Set([...lists.values()].map((list) => list.eventId).filter((id) => id !== null))];
+  const listEventIds = [
+    ...new Set([...lists.values()].map((list) => list.eventId).filter((id) => id !== null)),
+  ];
   const [selected, ofLists, members] = await Promise.all([
     tx
       .select({ wishId: schema.eventWishes.wishId, event: schema.events })
@@ -121,10 +123,7 @@ export async function eventsOfItems(
       .select({ eventId: schema.eventMembers.eventId, userId: schema.eventMembers.userId })
       .from(schema.eventMembers)
       .where(
-        inArray(
-          schema.eventMembers.userId,
-          [...new Set([...lists.values()].map((list) => list.ownerId))],
-        ),
+        inArray(schema.eventMembers.userId, [...new Set([...lists.values()].map((list) => list.ownerId))]),
       ),
   ]);
   const isMember = new Set(members.map((row) => `${row.eventId}:${row.userId}`));

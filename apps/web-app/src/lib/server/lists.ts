@@ -3,6 +3,7 @@ import { fail, redirect, type RequestEvent } from "@sveltejs/kit";
 import type { List } from "#lib/types.ts";
 
 import { ApiError, apiJson } from "./api.ts";
+import { readEventForm } from "./events.ts";
 
 type FormEvent = Pick<RequestEvent, "request" | "getClientAddress" | "url" | "cookies" | "locals">;
 
@@ -106,4 +107,49 @@ export async function deleteList(event: FormEvent, pageListId?: string) {
   );
   if (refused) return fail(refused.status, { remove: { error: refused.code } });
   redirect(303, "/?supprimee=1");
+}
+
+/**
+ * The event a list is for (docs/events.md), one the person organises or joined, or none: its day
+ * becomes the list's end date and all its items join it.
+ */
+export async function saveListEvent(event: FormEvent, listId: string) {
+  if (!UUID.test(listId)) return fail(400, { listEvent: { error: "invalid_request" } });
+  const chosen = String((await event.request.formData()).get("eventId") ?? "");
+  if (chosen !== "" && !UUID.test(chosen)) return fail(400, { listEvent: { error: "invalid_request" } });
+  const refused = await refusal(() =>
+    apiJson<List>(event, `/manage/lists/${listId}`, {
+      method: "PATCH",
+      body: { eventId: chosen === "" ? null : chosen },
+    }),
+  );
+  if (refused) return fail(refused.status, { listEvent: { error: refused.code } });
+  return { listEvent: { saved: true } };
+}
+
+interface NewEventFailure {
+  error: string;
+  name?: string;
+  kind?: string;
+  date?: string;
+  revealDelayDays?: string | number;
+}
+
+/** A new event made from the list: the list is for it at once, and the person organises it. */
+export async function createListEvent(event: FormEvent, listId: string) {
+  if (!UUID.test(listId)) return fail(400, { newEvent: { error: "invalid_request" } });
+  const { fields, failure } = await readEventForm(event, "newEvent");
+  if (failure) {
+    // What was typed comes back under the list's own key, so that the page's form shows it
+    const typed = (failure.data as Record<string, NewEventFailure>)["newEvent"];
+    return fail(400, { newEvent: typed ?? { error: "invalid_request" } });
+  }
+  const refused = await refusal(() =>
+    apiJson(event, "/manage/events", { method: "POST", body: { ...fields, listId } }),
+  );
+  if (refused) {
+    const typed: NewEventFailure = { error: refused.code, ...fields };
+    return fail(refused.status, { newEvent: typed });
+  }
+  return { listEvent: { saved: true } };
 }

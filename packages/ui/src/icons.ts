@@ -115,6 +115,21 @@ export const ICONS = {
   minus: ["M5 12h14"],
   up: ["M6 15l6-6 6 6"],
   down: ["M6 9l6 6 6-6"],
+  /** The people of a shared event: two heads side by side. */
+  people: [
+    "M9 5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7z",
+    "M2.5 20a6.5 6.5 0 0 1 13 0",
+    "M16 5.3a3.5 3.5 0 0 1 0 6.4",
+    "M18 14.2a6.5 6.5 0 0 1 3.5 5.8",
+  ],
+  /** Invite someone in: a person and a plus. */
+  invite: ["M10 4a4 4 0 1 0 0 8 4 4 0 0 0 0-8z", "M3 20.5a7 7 0 0 1 12.5-4.3", "M19 14v6M16 17h6"],
+  /** Take a list out of its event: a broken link. */
+  unlink: [
+    "M10 14l-1.5 1.5a3.5 3.5 0 0 1-5-5L5 9",
+    "M14 10l1.5-1.5a3.5 3.5 0 0 1 5 5L19 15",
+    "M8 2v3M2 8h3M16 22v-3M22 16h-3",
+  ],
 } as const;
 
 export type IconName = keyof typeof ICONS;

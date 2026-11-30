@@ -47,6 +47,7 @@ describe("the list's live answer", () => {
       "GET /manage/lists": () =>
         json([{ id: LIST, theme: null, revealMode: "received", secretLifted: false }]),
       [`GET /manage/lists/${LIST}/items`]: () => json([]),
+      "GET /manage/events": () => json([]),
     });
     const { event } = fakeEvent({ params: { id: LIST } });
     await load(event as unknown as Parameters<typeof load>[0]);

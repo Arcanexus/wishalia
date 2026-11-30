@@ -13,10 +13,13 @@
 
   import AddressEditor from "./AddressEditor.svelte";
   import ConfirmDelete from "./ConfirmDelete.svelte";
+  import EventFields from "./EventFields.svelte";
   import IconButton from "./IconButton.svelte";
+  import Icon from "@wishalia/ui/Icon.svelte";
   import ListPictureSetting from "./ListPictureSetting.svelte";
   import SaveStatus from "./SaveStatus.svelte";
-  import type { List } from "./types.ts";
+  import { resolve } from "$app/paths";
+  import type { EventKind, List } from "./types.ts";
 
   /**
    * A list's settings, under its title once the cog asked for them. Name, visibility, theme and
@@ -25,11 +28,22 @@
    */
   let {
     list,
+    events = [],
     form,
     open = $bindable(false),
   }: {
     list: List;
+    /** The events the list may be for: those its owner organises or joined (docs/events.md). */
+    events?: { id: string; name: string; kind: EventKind; date: string }[];
     form: {
+      listEvent?: { error?: string; saved?: boolean };
+      newEvent?: {
+        error?: string;
+        name?: string;
+        kind?: string;
+        date?: string;
+        revealDelayDays?: number | string;
+      };
       settings?: { error?: string; saved?: boolean; name?: string };
       reveal?: { error?: string; lifted?: boolean };
       archive?: { error?: string };
@@ -53,7 +67,26 @@
   // An item's deletion that failed says so next to the items, not here
   const listRemovalFailed = $derived(form?.remove?.error === "confirm");
   const failed = $derived(
-    Boolean(form?.settings?.error || form?.reveal?.error || form?.archive?.error || listRemovalFailed),
+    Boolean(
+      form?.settings?.error ||
+      form?.reveal?.error ||
+      form?.archive?.error ||
+      form?.listEvent?.error ||
+      form?.newEvent?.error ||
+      listRemovalFailed,
+    ),
+  );
+  const le = $derived(appMessages(i18n.locale).listEvent);
+  const kinds = $derived(appMessages(i18n.locale).eventKinds);
+  const newEventValues = $derived(
+    form?.newEvent?.name !== undefined
+      ? {
+          name: form.newEvent.name ?? "",
+          kind: form.newEvent.kind ?? "other",
+          date: form.newEvent.date ?? "",
+          revealDelayDays: form.newEvent.revealDelayDays ?? 3,
+        }
+      : null,
   );
   $effect(() => {
     if (failed || addressFailure) open = true;
@@ -189,6 +222,51 @@
 
       <SaveStatus state={saveState} error={error ? message(error) : null} />
     </form>
+
+    <!-- The event the list is for (docs/events.md): its day is the list's end date -->
+    <section class="part" aria-labelledby="liste-evenement">
+      <h3 id="liste-evenement">{le.title}</h3>
+      <p class="muted help">{le.help}</p>
+      {#if list.event}
+        <div class="current">
+          <a class="event-link" href={resolve("/(app)/evenements/[id]", { id: list.event.id })}>
+            <Icon name="calendar" />
+            <span>
+              <strong>{list.event.name}</strong>
+              <span class="muted">{kinds[list.event.kind]} · {i18n.fmt.day(list.event.date)}</span>
+            </span>
+          </a>
+          <form method="POST" action="?/listEvent" use:enhance>
+            <input type="hidden" name="eventId" value="" />
+            <IconButton icon="unlink" label={le.detach.label(list.event.name)} tip={le.detach.tip} />
+          </form>
+        </div>
+      {/if}
+      {#if events.some((one) => one.id !== list.event?.id)}
+        <form method="POST" action="?/listEvent" class="choose" use:enhance>
+          <label for="liste-evenement-choix">{le.choose}</label>
+          <div class="line">
+            <select id="liste-evenement-choix" name="eventId">
+              {#if !list.event}<option value="">{le.none}</option>{/if}
+              {#each events.filter((one) => one.id !== list.event?.id) as one (one.id)}
+                <option value={one.id}>{one.name} · {i18n.fmt.day(one.date)}</option>
+              {/each}
+            </select>
+            <button type="submit" class="secondary">{le.save}</button>
+          </div>
+        </form>
+      {/if}
+      {#if form?.listEvent?.error}
+        <p class="notice error" role="alert">{le.errors[form.listEvent.error] ?? m.failed}</p>
+      {/if}
+      <details class="new-event" open={Boolean(form?.newEvent?.error)}>
+        <summary><Icon name="plus" />{le.create}</summary>
+        <form method="POST" action="?/newEvent" use:enhance>
+          <EventFields values={newEventValues} error={form?.newEvent?.error ?? null} />
+          <button type="submit">{le.createSubmit}</button>
+        </form>
+      </details>
+    </section>
 
     {#if list.visibility === "public" && list.openUrl}
       <section class="part" aria-labelledby="liste-adresse-lisible">
@@ -340,5 +418,39 @@
   }
   .end p {
     margin: 0;
+  }
+  .current {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    margin: 0.5rem 0;
+  }
+  .event-link {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    color: var(--text);
+    text-decoration: none;
+  }
+  .event-link > span {
+    display: flex;
+    flex-direction: column;
+  }
+  .choose .line {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+  }
+  .choose select {
+    flex: 1 1 14rem;
+  }
+  .new-event summary {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    min-height: 48px;
+    cursor: pointer;
+    font-weight: 600;
   }
 </style>

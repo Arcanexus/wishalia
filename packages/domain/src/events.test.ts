@@ -1,13 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { isSecretLifted } from "./anti-spoil.js";
-import {
-  canEditEvent,
-  canMoveEventDate,
-  giftEvent,
-  isListEnded,
-  memberRevealState,
-} from "./events.js";
+import { canEditEvent, canMoveEventDate, giftEvent, isListEnded, memberRevealState } from "./events.js";
 
 describe("event roles", () => {
   it("lets only the organiser change the event", () => {
@@ -68,15 +62,19 @@ describe("giftEvent", () => {
     expect(giftEvent({ pinned: "noel", requested: "noel", itemEvents: [], listEvent: null })).toEqual({
       eventId: "noel",
     });
-    expect(giftEvent({ pinned: "noel", requested: "anniv", itemEvents: ["anniv"], listEvent: null })).toEqual({
-      refused: "not_found",
-    });
+    expect(giftEvent({ pinned: "noel", requested: "anniv", itemEvents: ["anniv"], listEvent: null })).toEqual(
+      {
+        refused: "not_found",
+      },
+    );
   });
 
   it("takes the event the guest picked among the item's", () => {
-    expect(giftEvent({ pinned: null, requested: "anniv", itemEvents: ["noel", "anniv"], listEvent })).toEqual({
-      eventId: "anniv",
-    });
+    expect(giftEvent({ pinned: null, requested: "anniv", itemEvents: ["noel", "anniv"], listEvent })).toEqual(
+      {
+        eventId: "anniv",
+      },
+    );
     expect(giftEvent({ pinned: null, requested: "autre", itemEvents: ["noel"], listEvent })).toEqual({
       refused: "not_found",
     });
@@ -84,9 +82,11 @@ describe("giftEvent", () => {
 
   it("counts a gift for the list's event by default, while it takes gifts", () => {
     expect(giftEvent({ pinned: null, itemEvents: ["noel"], listEvent })).toEqual({ eventId: "noel" });
-    expect(giftEvent({ pinned: null, itemEvents: ["noel"], listEvent: { id: "noel", open: false } })).toEqual({
-      eventId: null,
-    });
+    expect(giftEvent({ pinned: null, itemEvents: ["noel"], listEvent: { id: "noel", open: false } })).toEqual(
+      {
+        eventId: null,
+      },
+    );
     expect(giftEvent({ pinned: null, itemEvents: [], listEvent: null })).toEqual({ eventId: null });
   });
 });

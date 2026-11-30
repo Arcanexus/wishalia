@@ -17,9 +17,16 @@ import {
   deleteItem,
 } from "#lib/server/items.ts";
 import { removeAddress, saveAddress } from "#lib/server/addresses.ts";
-import { archiveList, deleteList, revealList, saveListSettings } from "#lib/server/lists.ts";
+import {
+  archiveList,
+  createListEvent,
+  deleteList,
+  revealList,
+  saveListEvent,
+  saveListSettings,
+} from "#lib/server/lists.ts";
 import { giftsFor } from "#lib/server/events.ts";
-import type { Gift, HistoryEntry, Item, List } from "#lib/types.ts";
+import type { Gift, HistoryEntry, Item, List, WishEvent } from "#lib/types.ts";
 
 import type { Actions, PageServerLoad } from "./$types";
 
@@ -29,10 +36,13 @@ export const load: PageServerLoad = async (event) => {
   event.depends("wishalia:list");
   let lists: List[];
   let items: Item[];
+  let events: WishEvent[];
   try {
-    [lists, items] = await Promise.all([
+    [lists, items, events] = await Promise.all([
       apiJson<List[]>(event, "/manage/lists"),
       apiJson<Item[]>(event, `/manage/lists/${encodeURIComponent(id)}/items`),
+      // The events the list may be for (docs/events.md)
+      apiJson<WishEvent[]>(event, "/manage/events"),
     ]);
   } catch (failure) {
     // Someone else's list, a deleted one or a mistyped address: the same answer
@@ -58,7 +68,13 @@ export const load: PageServerLoad = async (event) => {
   );
   const gifts: Record<string, Gift[]> = {};
   lifted.forEach((item, index) => (gifts[item.id] = giftsFor(histories[index] ?? [], null)));
-  return { list, items, lists: others, gifts };
+  return {
+    list,
+    items,
+    lists: others,
+    gifts,
+    events: events.map(({ id, name, kind, date }) => ({ id, name, kind, date })),
+  };
 };
 
 export const actions: Actions = {
@@ -76,6 +92,9 @@ export const actions: Actions = {
   refresh: (event) => refreshItem(event),
   refreshAll: (event) => refreshList(event, event.params.id),
   settings: (event) => saveListSettings(event, event.params.id),
+  // The event it is for (docs/events.md): one chosen, or one made from the list
+  listEvent: (event) => saveListEvent(event, event.params.id),
+  newEvent: (event) => createListEvent(event, event.params.id),
   // The easy-to-type address of a public list (docs/addresses.md)
   address: (event) => saveAddress(event, "lists", event.params.id),
   removeAddress: (event) => removeAddress(event, "lists", event.params.id),

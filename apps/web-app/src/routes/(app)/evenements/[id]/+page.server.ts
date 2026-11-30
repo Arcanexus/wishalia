@@ -75,7 +75,12 @@ export const load: PageServerLoad = async (event) => {
   }
 
   event.locals.christmas = found.kind === "christmas";
-  return { event: found, selected, choices, gifts };
+  // The lists that may join it: the person's others, whatever event they are for now
+  const attachable = lists
+    .filter((list) => list.event?.id !== id)
+    .map((list) => ({ id: list.id, name: list.name, event: list.event?.name ?? null }));
+  const listNames = Object.fromEntries(lists.map((list) => [list.id, list.name]));
+  return { event: found, selected, choices, gifts, attachable, listNames };
 };
 
 export const actions: Actions = {
@@ -107,6 +112,46 @@ export const actions: Actions = {
       apiJson(event, `/manage/events/${event.params.id}/items/${itemId}`, { method: "DELETE" }),
     );
     return result.failure ?? { items: { removed: itemId } };
+  },
+
+  /** A list of the person for the event: all its items are in it, its day is the list's end. */
+  attachList: async (event) => {
+    const listId = String((await event.request.formData()).get("listId") ?? "");
+    if (!UUID.test(listId)) return fail(400, { lists: { error: "invalid_request" } });
+    const result = await attempt("lists", () =>
+      apiJson(event, `/manage/lists/${listId}`, { method: "PATCH", body: { eventId: event.params.id } }),
+    );
+    return result.failure ?? { lists: { attached: listId } };
+  },
+
+  detachList: async (event) => {
+    const listId = String((await event.request.formData()).get("listId") ?? "");
+    if (!UUID.test(listId)) return fail(400, { lists: { error: "invalid_request" } });
+    const result = await attempt("lists", () =>
+      apiJson(event, `/manage/lists/${listId}`, { method: "PATCH", body: { eventId: null } }),
+    );
+    return result.failure ?? { lists: { detached: listId } };
+  },
+
+  /**
+   * A new invitation link, for the organiser: shown once (only its hash is kept), it replaces
+   * the former one. Opened by someone signed in, it lets them join (docs/events.md).
+   */
+  invite: async (event) => {
+    const result = await attempt("invite", () =>
+      apiJson<{ token: string }>(event, `/manage/events/${event.params.id}/invitation`, { method: "POST" }),
+    );
+    if (result.failure) return result.failure;
+    return {
+      invite: { url: new URL(`/evenements/rejoindre/${result.value.token}`, event.url.origin).toString() },
+    };
+  },
+
+  stopInvite: async (event) => {
+    const result = await attempt("invite", () =>
+      apiJson(event, `/manage/events/${event.params.id}/invitation`, { method: "DELETE" }),
+    );
+    return result.failure ?? { invite: { stopped: true } };
   },
 
   /** Final: from then on the owner sees who gave what for this event. */

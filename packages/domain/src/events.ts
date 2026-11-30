@@ -22,7 +22,11 @@ export function memberRevealState(
   event: { date: string; revealDelayDays: number },
   member: { revealedAt: Date | null } | null | undefined,
 ): RevealState {
-  return { eventDate: event.date, revealDelayDays: event.revealDelayDays, revealedAt: member?.revealedAt ?? null };
+  return {
+    eventDate: event.date,
+    revealDelayDays: event.revealDelayDays,
+    revealedAt: member?.revealedAt ?? null,
+  };
 }
 
 /**

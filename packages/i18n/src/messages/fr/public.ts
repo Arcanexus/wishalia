@@ -54,6 +54,9 @@ export const publicSite = {
       text: " Vous voyez la liste comme vos proches, mais sans rien de ce qu'ils vous offrent : la surprise reste entière.",
     },
     notOwner: (owner: string) => `Vous n'êtes pas ${owner} ?`,
+    /** An event shared by several people (docs/events.md): one part per list. */
+    listBy: (owner: string) => `de ${owner}`,
+    ownList: "Votre liste : vous ne voyez rien de ce qu'on vous offre, la surprise reste entière.",
     folded: (owner: string) =>
       `Ce que vos proches offrent reste caché pour l'instant, au cas où cet appareil serait celui de ${owner}. Dites-nous que ce n'est pas le cas, et vous verrez ce qui est déjà pris, et pourrez offrir à votre tour.`,
     unfold: (owner: string) => `Je ne suis pas ${owner}, voir les cadeaux`,

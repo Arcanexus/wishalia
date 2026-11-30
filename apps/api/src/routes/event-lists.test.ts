@@ -36,10 +36,20 @@ async function send(options: InjectOptions): Promise<Answer> {
   return { status: response.statusCode, body: response.body ? response.json() : null };
 }
 
-const manage = (cookie: string, method: NonNullable<InjectOptions["method"]>, url: string, payload?: object) =>
-  send({ method, url: `/manage${url}`, headers: { cookie }, ...(payload ? { payload } : {}) });
+const manage = (
+  cookie: string,
+  method: NonNullable<InjectOptions["method"]>,
+  url: string,
+  payload?: object,
+) => send({ method, url: `/manage${url}`, headers: { cookie }, ...(payload ? { payload } : {}) });
 
-const pub = (token: string, method: NonNullable<InjectOptions["method"]>, url: string, cookie?: string, payload?: object) =>
+const pub = (
+  token: string,
+  method: NonNullable<InjectOptions["method"]>,
+  url: string,
+  cookie?: string,
+  payload?: object,
+) =>
   send({
     method,
     url: `/public${url}`,
@@ -194,7 +204,9 @@ describe("an event shared by several people", () => {
     // Twice changes nothing
     expect((await manage(lea, "POST", "/events/join", { token: invitation })).body.people).toHaveLength(2);
     expect((await manage(lea, "POST", "/events/invitation", { token: invitation })).body.joined).toBe(true);
-    expect((await manage(lea, "GET", "/events")).body.map((one: { id: string }) => one.id)).toContain(christmas);
+    expect((await manage(lea, "GET", "/events")).body.map((one: { id: string }) => one.id)).toContain(
+      christmas,
+    );
   });
 
   it("lets someone who joined bring their own list, and see only their own items", async () => {
@@ -206,7 +218,9 @@ describe("an event shared by several people", () => {
     expect(items.map((one) => one.id)).toEqual([kite]);
     // Never another person's item, through the event or by its id
     expect((await manage(lea, "PUT", `/events/${christmas}/items/${bike}`)).status).toBe(404);
-    const mine = (await manage(alex, "GET", "/events")).body.find((one: { id: string }) => one.id === christmas);
+    const mine = (await manage(alex, "GET", "/events")).body.find(
+      (one: { id: string }) => one.id === christmas,
+    );
     expect(mine.lists).toEqual([{ id: alexList, name: "Noël d'Alex" }]);
   });
 
@@ -230,7 +244,10 @@ describe("the event's link", () => {
     });
     expect(created.status).toBe(201);
     link = created.body.token;
-    expect((await manage(mamie, "POST", "/share-links", { scope: "event", eventId: christmas, audience: "X" })).status).toBe(404);
+    expect(
+      (await manage(mamie, "POST", "/share-links", { scope: "event", eventId: christmas, audience: "X" }))
+        .status,
+    ).toBe(404);
 
     const view = await pub(link, "GET", "/view", mamie);
     expect(view.status).toBe(200);
@@ -254,7 +271,10 @@ describe("the event's link", () => {
     const seenByAlex = await pub(link, "GET", "/view", alex);
     expect(seenByAlex.body.viewer).toBe("guest");
     const byId = new Map(seenByAlex.body.items.map((one: { id: string }) => [one.id, one]));
-    expect(byId.get(kite)).toMatchObject({ own: false, funding: expect.objectContaining({ reservedUnits: 1 }) });
+    expect(byId.get(kite)).toMatchObject({
+      own: false,
+      funding: expect.objectContaining({ reservedUnits: 1 }),
+    });
     expect(byId.get(bike)).toMatchObject({ own: true, funding: null });
     expect(seenByAlex.body.lists.find((one: { id: string }) => one.id === alexList).mine).toBe(true);
 
@@ -270,7 +290,11 @@ describe("the event's link", () => {
   });
 
   it("is the owner's page only when every list shown is theirs", async () => {
-    const own = await manage(alex, "POST", "/share-links", { scope: "event", eventId: christmas, audience: "Moi" });
+    const own = await manage(alex, "POST", "/share-links", {
+      scope: "event",
+      eventId: christmas,
+      audience: "Moi",
+    });
     // Through his own link, Alex still sees Léa's list: he is a guest of hers
     expect((await pub(own.body.token, "GET", "/view", alex)).body.viewer).toBe("guest");
   });
@@ -278,18 +302,28 @@ describe("the event's link", () => {
 
 describe("a list link of a list for an event", () => {
   it("says the event and counts a gift for it by default", async () => {
-    const created = await manage(alex, "POST", "/share-links", { scope: "list", listId: alexList, audience: "Mamie" });
+    const created = await manage(alex, "POST", "/share-links", {
+      scope: "list",
+      listId: alexList,
+      audience: "Mamie",
+    });
     const view = await pub(created.body.token, "GET", "/view", mamie);
     expect(view.body.list.eventId).toBe(christmas);
     expect(view.body.events).toEqual([expect.objectContaining({ id: christmas, open: true })]);
     expect(view.body.items[0].eventIds).toEqual([christmas]);
 
-    const lampLink = await manage(alex, "POST", "/share-links", { scope: "list", listId: alexOther, audience: "Mamie" });
+    const lampLink = await manage(alex, "POST", "/share-links", {
+      scope: "list",
+      listId: alexOther,
+      audience: "Mamie",
+    });
     // Lamp: its list is for no event, yet it was chosen for Christmas
     const lampView = await pub(lampLink.body.token, "GET", "/view", mamie);
     expect(lampView.body.list.eventId).toBeNull();
     expect(lampView.body.items[0].eventIds).toEqual([christmas]);
-    const lampGift = await pub(lampLink.body.token, "POST", `/items/${lamp}/contributions`, mamie, { units: 1 });
+    const lampGift = await pub(lampLink.body.token, "POST", `/items/${lamp}/contributions`, mamie, {
+      units: 1,
+    });
     // Without a list event, a gift asks nothing and counts for none
     expect(lampGift.body.contribution.eventId).toBeNull();
   });
@@ -298,11 +332,15 @@ describe("a list link of a list for an event", () => {
 describe("the secret, person by person", () => {
   it("lifts only for the person who lifts it, and freezes the date once lifted", async () => {
     clock = new Date("2026-12-29T08:00:00Z");
-    expect((await manage(lea, "POST", `/events/${christmas}/reveal`)).body).toMatchObject({ secretLifted: true });
+    expect((await manage(lea, "POST", `/events/${christmas}/reveal`)).body).toMatchObject({
+      secretLifted: true,
+    });
     // Léa now sees who gave her the kite; Alex still sees nothing of his own items
     expect((await history(lea, kite)).map((entry) => entry.type)).toContain("reserved");
     expect((await history(alex, bike)).map((entry) => entry.type)).not.toContain("reserved");
-    const forAlex = (await manage(alex, "GET", "/events")).body.find((one: { id: string }) => one.id === christmas);
+    const forAlex = (await manage(alex, "GET", "/events")).body.find(
+      (one: { id: string }) => one.id === christmas,
+    );
     expect(forAlex).toMatchObject({ secretLifted: false, canReveal: true, dateFrozen: true });
     expect((await manage(alex, "PATCH", `/events/${christmas}`, { date: "2026-12-26" })).body).toEqual({
       error: "secret_already_lifted",
@@ -314,16 +352,25 @@ describe("the secret, person by person", () => {
     });
     expect((await pub(link, "GET", "/view", mamie)).body.event.open).toBe(true);
 
-    expect((await manage(alex, "POST", `/events/${christmas}/reveal`)).body).toMatchObject({ secretLifted: true });
+    expect((await manage(alex, "POST", `/events/${christmas}/reveal`)).body).toMatchObject({
+      secretLifted: true,
+    });
     expect((await history(alex, bike)).map((entry) => entry.type)).toContain("reserved");
     expect((await pub(link, "GET", "/view", mamie)).body.event.open).toBe(false);
 
-    const rows = await t.db.select().from(schema.eventMembers).where(eq(schema.eventMembers.eventId, christmas));
+    const rows = await t.db
+      .select()
+      .from(schema.eventMembers)
+      .where(eq(schema.eventMembers.eventId, christmas));
     expect(rows.every((row) => row.revealedAt !== null)).toBe(true);
   });
 
   it("counts a new gift on a list whose event is over for no event", async () => {
-    const created = await manage(alex, "POST", "/share-links", { scope: "list", listId: alexList, audience: "Tata" });
+    const created = await manage(alex, "POST", "/share-links", {
+      scope: "list",
+      listId: alexList,
+      audience: "Tata",
+    });
     const second = await item(alex, alexList, "Casque 30 €");
     const gift = await pub(created.body.token, "POST", `/items/${second}/contributions`, mamie, { units: 1 });
     expect(gift.status).toBe(201);

@@ -9,7 +9,9 @@
 
   import { autosave, type SaveState } from "#lib/autosave.ts";
   import EventFields from "#lib/EventFields.svelte";
+  import IconButton from "#lib/IconButton.svelte";
   import SaveStatus from "#lib/SaveStatus.svelte";
+  import Icon from "@wishalia/ui/Icon.svelte";
 
   import type { PageProps } from "./$types";
 
@@ -44,6 +46,19 @@
   let updateError = $state<string | null>(
     untrack(() => (form?.update && "error" in form.update ? String(form.update.error) : null)),
   );
+
+  // A shared event (docs/events.md): its people, its invitation link (organiser), the person's lists
+  const shared = $derived(event.people.length > 1);
+  const organizing = $derived(event.role === "organizer");
+  const inviteUrl = $derived(form?.invite && "url" in form.invite ? String(form.invite.url) : null);
+  let copied = $state(false);
+  async function copyInvite() {
+    if (!inviteUrl) return;
+    await navigator.clipboard.writeText(inviteUrl);
+    copied = true;
+  }
+  const listError = $derived(form?.lists && "error" in form.lists ? String(form.lists.error) : null);
+  const inviteError = $derived(form?.invite && "error" in form.invite ? String(form.invite.error) : null);
 </script>
 
 <svelte:head>
@@ -61,8 +76,50 @@
   </a>
 </div>
 
+<section class="card people" aria-labelledby="personnes-titre">
+  <div class="row">
+    <h2 id="personnes-titre"><Icon name="people" />{m.people}</h2>
+    {#if organizing}
+      <form method="POST" action="?/invite" use:enhance>
+        <IconButton icon="invite" label={m.invite.label} tip={m.invite.tip} />
+      </form>
+    {/if}
+  </div>
+  <ul class="names">
+    {#each event.people as person, index (index)}
+      <li>
+        <Icon name="user" />
+        <span>{person.displayName}</span>
+        {#if person.me}<span class="tag">{m.you}</span>{/if}
+        {#if person.organizer}<span class="tag">{m.organizer}</span>{/if}
+      </li>
+    {/each}
+  </ul>
+  {#if inviteUrl}
+    <div class="invite" role="status">
+      <label for="invitation">{m.inviteLink}</label>
+      <div class="copy">
+        <input id="invitation" readonly value={inviteUrl} />
+        <IconButton icon="copy" label={m.copy.label} tip={m.copy.tip} onclick={copyInvite} />
+        <form method="POST" action="?/stopInvite" use:enhance>
+          <IconButton icon="close" label={m.inviteStop.label} tip={m.inviteStop.tip} danger />
+        </form>
+      </div>
+      <p class="muted small">{copied ? m.copied : ""} {m.inviteCopyNow}</p>
+    </div>
+  {:else if form?.invite && "stopped" in form.invite}
+    <p class="muted" role="status">{m.inviteStopped}</p>
+  {:else if organizing}
+    <p class="muted small">{m.inviteHelp}</p>
+  {/if}
+  {#if inviteError}
+    <p class="notice error" role="alert">{m.errors[inviteError] ?? m.failed}</p>
+  {/if}
+</section>
+
 <section class="card secret" aria-labelledby="secret-titre">
   <h2 id="secret-titre">{m.secret}</h2>
+  {#if shared}<p class="muted small">{m.sharedSecret}</p>{/if}
   {#if event.secretLifted}
     <p>{m.lifted}</p>
   {:else if event.canReveal}
@@ -93,6 +150,44 @@
   </p>
 {/if}
 
+<section aria-labelledby="listes-titre" class="lists">
+  <h2 id="listes-titre">{m.lists}</h2>
+  <p class="muted small">{m.listsHelp}</p>
+  {#if event.lists.length === 0}
+    <p class="muted">{m.noLists}</p>
+  {:else}
+    <ul class="items">
+      {#each event.lists as list (list.id)}
+        <li class="card item compact">
+          <a class="title" href={resolve("/(app)/listes/[id]", { id: list.id })}>
+            <Icon name="list" />{list.name}
+          </a>
+          <form method="POST" action="?/detachList" use:enhance>
+            <input type="hidden" name="listId" value={list.id} />
+            <IconButton icon="unlink" label={m.detach.label(list.name)} tip={m.detach.tip} />
+          </form>
+        </li>
+      {/each}
+    </ul>
+  {/if}
+  {#if data.attachable.length > 0}
+    <form method="POST" action="?/attachList" class="attach" use:enhance>
+      <label for="liste-a-rattacher">{m.attachChoose}</label>
+      <div class="line">
+        <select id="liste-a-rattacher" name="listId" required>
+          {#each data.attachable as list (list.id)}
+            <option value={list.id}>{list.event ? `${list.name} (${list.event})` : list.name}</option>
+          {/each}
+        </select>
+        <button type="submit">{m.attach}</button>
+      </div>
+    </form>
+  {/if}
+  {#if listError}
+    <p class="notice error" role="alert">{m.errors[listError] ?? m.failed}</p>
+  {/if}
+</section>
+
 <section aria-labelledby="choisies-titre">
   <h2 id="choisies-titre">{m.wishes(data.selected.length)}</h2>
   {#if data.selected.length === 0}
@@ -109,12 +204,19 @@
               </p>{/if}
             {#if gifts}<Gifts {gifts} none={m.noGift} />{/if}
           </div>
-          <form method="POST" action="?/removeItem" use:enhance>
-            <input type="hidden" name="itemId" value={item.id} />
-            <button type="submit" class="secondary" aria-label={m.removeLabel(item.title)}>
-              {m.remove}
-            </button>
-          </form>
+          {#if item.throughList}
+            <!-- In it with its whole list: the list leaves the event, not one of its wishes -->
+            <span class="muted through">
+              <Icon name="list" />{m.throughList(data.listNames[item.listId] ?? "")}
+            </span>
+          {:else}
+            <form method="POST" action="?/removeItem" use:enhance>
+              <input type="hidden" name="itemId" value={item.id} />
+              <button type="submit" class="secondary" aria-label={m.removeLabel(item.title)}>
+                {m.remove}
+              </button>
+            </form>
+          {/if}
         </li>
       {/each}
     </ul>
@@ -141,32 +243,36 @@
   </section>
 {/if}
 
-<details class="card settings" open={Boolean(form?.update && "error" in form.update)}>
-  <summary>{m.settings}</summary>
-  <form
-    method="POST"
-    action="?/update"
-    use:autosave={{
-      onState: (state) => (saveState = state),
-      onResult: async (result) => {
-        if (result.type === "success") {
-          updateError = null;
-          await invalidateAll();
-          return true;
-        }
-        updateError =
-          result.type === "failure"
-            ? String((result.data?.update as { error?: string } | undefined)?.error ?? "failed")
-            : null;
-        return false;
-      },
-    }}
-  >
-    <input type="hidden" name="frozen" value={event.secretLifted ? "1" : "0"} />
-    <EventFields values={startValues} error={updateError} frozen={event.secretLifted} />
-    <SaveStatus state={saveState} error={updateError ? all.autosave.refused : null} />
-  </form>
-</details>
+{#if organizing}
+  <details class="card settings" open={Boolean(form?.update && "error" in form.update)}>
+    <summary>{m.settings}</summary>
+    <form
+      method="POST"
+      action="?/update"
+      use:autosave={{
+        onState: (state) => (saveState = state),
+        onResult: async (result) => {
+          if (result.type === "success") {
+            updateError = null;
+            await invalidateAll();
+            return true;
+          }
+          updateError =
+            result.type === "failure"
+              ? String((result.data?.update as { error?: string } | undefined)?.error ?? "failed")
+              : null;
+          return false;
+        },
+      }}
+    >
+      <input type="hidden" name="frozen" value={event.dateFrozen ? "1" : "0"} />
+      <EventFields values={startValues} error={updateError} frozen={event.dateFrozen} />
+      <SaveStatus state={saveState} error={updateError ? all.autosave.refused : null} />
+    </form>
+  </details>
+{:else}
+  <p class="muted small settings">{m.organizerOnly}</p>
+{/if}
 
 <style>
   .back {
@@ -254,5 +360,81 @@
   }
   .notice {
     margin: 0 0 1rem;
+  }
+  .people {
+    margin: 1.5rem 0 0;
+  }
+  .row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+  }
+  .row h2,
+  .lists h2 {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    margin: 0;
+  }
+  .names {
+    list-style: none;
+    padding: 0;
+    margin: 0.75rem 0 0;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem 1.25rem;
+  }
+  .names li {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    min-height: 2rem;
+  }
+  .tag {
+    padding: 0.05rem 0.55rem;
+    border-radius: 999px;
+    border: 1px solid var(--border);
+    font-size: 0.85rem;
+    font-weight: 600;
+  }
+  .invite {
+    margin-top: 1rem;
+  }
+  .copy {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+  }
+  .copy input {
+    flex: 1 1 auto;
+    min-width: 0;
+    font-family: ui-monospace, monospace;
+    font-size: 0.9rem;
+  }
+  .small {
+    font-size: 0.95rem;
+  }
+  .lists {
+    margin-bottom: 1rem;
+  }
+  .lists .title {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    font-weight: 600;
+  }
+  .attach .line {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+  }
+  .attach select {
+    flex: 1 1 14rem;
+  }
+  .through {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
   }
 </style>

@@ -34,7 +34,11 @@ export type Reveals = Map<string, Date | null>;
 export const revealKey = (eventId: string, userId: string) => `${eventId}:${userId}`;
 
 /** When each of these people lifted the secret of each of these events. */
-export async function revealsOf(tx: Tx, eventIds: readonly string[], userIds: readonly string[]): Promise<Reveals> {
+export async function revealsOf(
+  tx: Tx,
+  eventIds: readonly string[],
+  userIds: readonly string[],
+): Promise<Reveals> {
   const reveals: Reveals = new Map();
   if (eventIds.length === 0 || userIds.length === 0) return reveals;
   const rows = await tx
@@ -61,7 +65,10 @@ export interface ListEvent {
   date: string;
 }
 
-export async function listEventsOf(tx: Tx, eventIds: readonly (string | null)[]): Promise<Map<string, ListEvent>> {
+export async function listEventsOf(
+  tx: Tx,
+  eventIds: readonly (string | null)[],
+): Promise<Map<string, ListEvent>> {
   const ids = [...new Set(eventIds.filter((id): id is string => id !== null))];
   const found = new Map<string, ListEvent>();
   if (ids.length === 0) return found;
@@ -117,8 +124,9 @@ export async function setListEvent(
     payload: { eventId: event, listId: list.id },
     visibility: "owner" as const,
   });
+  const before = list.eventId;
   await recordHistory(tx, [
-    ...(list.eventId ? items.map((item) => entry("removed_from_event", item.id, list.eventId!)) : []),
+    ...(before ? items.map((item) => entry("removed_from_event", item.id, before)) : []),
     ...(eventId ? items.map((item) => entry("added_to_event", item.id, eventId)) : []),
   ]);
 }

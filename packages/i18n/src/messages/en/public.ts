@@ -52,6 +52,8 @@ export const publicSite: PublicMessages = {
       text: " You see the list as your family does, but without anything they give you: the surprise stays whole.",
     },
     notOwner: (owner) => `Aren't you ${owner}?`,
+    listBy: (owner) => `by ${owner}`,
+    ownList: "Your list: you see nothing of what you are given, the surprise stays whole.",
     folded: (owner) =>
       `What your family gives stays hidden for now, in case this device is ${owner}'s. Tell us it isn't, and you will see what is already taken, and can give in turn.`,
     unfold: (owner) => `I'm not ${owner}, show the gifts`,

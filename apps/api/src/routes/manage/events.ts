@@ -117,7 +117,9 @@ export const eventRoutes: FastifyPluginAsync<ManageDeps> = async (app, { db, now
           .values({ ...input, ownerId: me })
           .returning(),
       );
-      const member = first(await tx.insert(schema.eventMembers).values({ eventId: event.id, userId: me }).returning());
+      const member = first(
+        await tx.insert(schema.eventMembers).values({ eventId: event.id, userId: me }).returning(),
+      );
       if (list) await setListEvent(tx, list, event.id, me);
       return describeOne(tx, me, { event, member, role: "organizer" });
     });
@@ -181,11 +183,19 @@ export const eventRoutes: FastifyPluginAsync<ManageDeps> = async (app, { db, now
     await db.transaction(async (tx) => {
       await membershipOf(tx, me, eventId);
       const [item] = await tx
-        .select({ id: schema.wishes.id, parentId: schema.wishes.parentId, listEventId: schema.wishLists.eventId })
+        .select({
+          id: schema.wishes.id,
+          parentId: schema.wishes.parentId,
+          listEventId: schema.wishLists.eventId,
+        })
         .from(schema.wishes)
         .innerJoin(schema.wishLists, eq(schema.wishLists.id, schema.wishes.listId))
         .where(
-          and(eq(schema.wishes.id, itemId), eq(schema.wishLists.ownerId, me), isNull(schema.wishes.deletedAt)),
+          and(
+            eq(schema.wishes.id, itemId),
+            eq(schema.wishLists.ownerId, me),
+            isNull(schema.wishes.deletedAt),
+          ),
         );
       if (!item) throw notFound();
       // A series comes to an event whole, with every volume: never one volume alone (docs/series.md)
@@ -225,7 +235,13 @@ export const eventRoutes: FastifyPluginAsync<ManageDeps> = async (app, { db, now
         .returning();
       if (removed.length === 0) throw notFound();
       await recordHistory(tx, [
-        { wishId: itemId, type: "removed_from_event", actorId: me, payload: { eventId }, visibility: "owner" },
+        {
+          wishId: itemId,
+          type: "removed_from_event",
+          actorId: me,
+          payload: { eventId },
+          visibility: "owner",
+        },
       ]);
     });
     return reply.status(204).send();
@@ -270,7 +286,10 @@ export const eventRoutes: FastifyPluginAsync<ManageDeps> = async (app, { db, now
     const membership = await membershipOf(db, me, eventId);
     if (!canEditEvent(membership.role)) throw new HttpError(403, "organizer_only");
     const token = newToken();
-    await db.update(schema.events).set({ inviteTokenHash: hashToken(token) }).where(eq(schema.events.id, eventId));
+    await db
+      .update(schema.events)
+      .set({ inviteTokenHash: hashToken(token) })
+      .where(eq(schema.events.id, eventId));
     return reply.status(201).send({ token });
   });
 
