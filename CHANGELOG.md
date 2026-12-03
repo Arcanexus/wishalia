@@ -6,6 +6,8 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-12-03
+
 ### Added
 
 - « Mes participations » on « Mes listes » (`docs/participations.md`, wiki « My-participations »):
@@ -130,6 +132,8 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- The images take Alpine's security fixes at every build (`apk upgrade`), so a fix released
+  after the Node.js image (BusyBox, OpenSSL) no longer fails the image scan.
 - A wish moved to another list from its editor kept its old place number there: it now comes
   first in its new list.
 - Images cut halfway on a slow server: the frontends cut the answer after 15 s even while it was
