@@ -6,6 +6,8 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-12-03
+
 ### Added
 
 - « Mes participations » on « Mes listes » (`docs/participations.md`, wiki « My-participations »):

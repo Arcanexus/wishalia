@@ -66,7 +66,7 @@ Every page of the app, the sign-in page included, ends with two things, on both 
   of the wiki in a new tab, in the page's language ([Guide d'utilisation](guide-utilisateur.md) in
   French). A server can lead it to its own help page with `config.helpUrl` (`HELP_URL`, see
   [Configuration](configuration.md)).
-- **« Version 0.0.9 »**: the version that runs, to give when reporting a problem. It is the release
+- **« Version 1.0.0 »**: the version that runs, to give when reporting a problem. It is the release
   of the image (`APP_VERSION`, set from the tag), or the version the app was built from for an
   image of a branch or a development run.
 
