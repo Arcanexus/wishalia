@@ -48,8 +48,10 @@ ARG VERSION=dev
 ENV NODE_ENV=production \
     APP_VERSION=${VERSION}
 
+# Alpine's security fixes come out before the node image is rebuilt: taken at every build.
 # npm, corepack and yarn are not used at run time: removed, so image scanners do not report their CVEs
-RUN rm -rf /usr/local/lib/node_modules/npm /usr/local/lib/node_modules/corepack \
+RUN apk upgrade --no-cache \
+    && rm -rf /usr/local/lib/node_modules/npm /usr/local/lib/node_modules/corepack \
         /usr/local/bin/npm /usr/local/bin/npx /usr/local/bin/corepack /opt/yarn* /usr/local/bin/yarn* \
     && adduser -D -H -u 10001 -s /sbin/nologin wishalia
 

@@ -109,7 +109,8 @@ The API is internal: only the two frontends reach it, server side, and a Network
   `metrics.allowFrom` peers may scrape the API and the worker. Labels carry route patterns, never a
   URL, so no id or share link token ends up in Prometheus.
 - Containers: non-root user 10001, read-only root filesystem, no Linux capability, seccomp
-  `RuntimeDefault`, no service account token, no npm in the runtime image.
+  `RuntimeDefault`, no service account token, no npm in the runtime image, and Alpine's security
+  fixes taken at every build (`apk upgrade`), before the Node.js image itself is rebuilt.
 - Supply chain: install scripts are allowed for esbuild only; Dependabot, CodeQL, `pnpm audit` and
   a Trivy scan of the images run in CI.
 
