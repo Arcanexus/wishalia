@@ -23,7 +23,7 @@
     "@wishalia/i18n": "workspace:*",
     "@wishalia/metrics": "workspace:*",
     "@wishalia/storage": "workspace:*",
-    "better-auth": "^1.7.28",
+    "better-auth": "^1.7.29",
     "drizzle-orm": "^0.45.4",
     "fastify": "^5.12.8",
     "nodemailer": "^10.6.3",
