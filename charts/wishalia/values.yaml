@@ -213,7 +213,7 @@ images:
       enabled: false
       image:
         repository: noooste/garage-ui
-        tag: v0.14.0
+        tag: v0.15.0
         pullPolicy: IfNotPresent
       # Its own host, through the chart's ingress settings (ingress.className and annotations), e.g.
       # garage.wishalia.example.com. Empty: no ingress (kubectl port-forward on its Service, 8080).
@@ -247,7 +247,7 @@ images:
     enabled: true
     image:
       repository: nginxinc/nginx-unprivileged
-      tag: 1.30.4-alpine
+      tag: 1.31.7-alpine
       pullPolicy: IfNotPresent
     port: 8080
     # The most the thumbnails take (nginx max_size: k, m or g); the least used go first. A
@@ -272,7 +272,7 @@ images:
   imgproxy:
     image:
       repository: ghcr.io/imgproxy/imgproxy
-      tag: v4.0.25
+      tag: v4.0.27
       pullPolicy: IfNotPresent
     replicas: 1
     port: 8080

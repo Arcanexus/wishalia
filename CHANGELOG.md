@@ -6,6 +6,12 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- Helm chart: images updated to their latest releases: imgproxy `v4.0.25` → `v4.0.27`, the Garage console
+  (`noooste/garage-ui`) `v0.14.0` → `v0.15.0`, the thumbnail cache (`nginxinc/nginx-unprivileged`)
+  `1.30.4-alpine` → `1.31.7-alpine` (nginx stable 1.30 → mainline 1.31).
+
 ## [1.0.0] - 2026-12-03
 
 ### Added
