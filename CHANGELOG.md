@@ -6,11 +6,18 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [1.0.1] - 2026-12-10
+
+Maintenance release: no change to features or data, no migration.
+
 ### Changed
 
 - Helm chart: images updated to their latest releases: imgproxy `v4.0.25` → `v4.0.27`, the Garage console
   (`noooste/garage-ui`) `v0.14.0` → `v0.15.0`, the thumbnail cache (`nginxinc/nginx-unprivileged`)
   `1.30.4-alpine` → `1.31.7-alpine` (nginx stable 1.30 → mainline 1.31).
+- Dependencies: `better-auth` and `@better-auth/passkey` 1.7.28 → 1.7.29, `nodemailer` 10.6.1 → 10.6.3,
+  `postgres` 4.1.1 → 4.2.0, and the development tools (eslint 10.16, prettier 3.10.2, svelte 5.60.1,
+  vite 8.4.1, svelte-check, pglite, vite-plugin-svelte).
 
 ## [1.0.0] - 2026-12-03
 

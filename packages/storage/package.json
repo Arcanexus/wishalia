@@ -1,6 +1,6 @@
 {
   "name": "@wishalia/storage",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "private": true,
   "type": "module",
   "description": "The images of the items: S3 bucket, format sniffing, signed imgproxy paths and the SSRF-guarded fetch of an address.",
