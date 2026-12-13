@@ -16,7 +16,7 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@better-auth/passkey": "^1.7.29",
+    "@better-auth/passkey": "^1.7.30",
     "@fastify/helmet": "^13.2.1",
     "@wishalia/db": "workspace:*",
     "@wishalia/domain": "workspace:*",
