@@ -17,7 +17,7 @@
   },
   "dependencies": {
     "@better-auth/passkey": "^1.7.29",
-    "@fastify/helmet": "^13.2.0",
+    "@fastify/helmet": "^13.2.1",
     "@wishalia/db": "workspace:*",
     "@wishalia/domain": "workspace:*",
     "@wishalia/i18n": "workspace:*",
