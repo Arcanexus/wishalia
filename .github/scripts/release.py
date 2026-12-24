@@ -88,6 +88,8 @@ def notes(tag: str, section: str) -> str:
         "## Install\n\n"
         + "".join(f"- Image: `ghcr.io/{REPO.lower()}-{app}:{version}`\n" for app in APPS)
         + f"- Chart: `helm install wishalia oci://ghcr.io/{owner}/charts/wishalia --version {version}`\n"
+        + "- SBOM (SPDX JSON) of each image and of the sources: the `.spdx.json` files below, "
+        + f"see [Security](https://github.com/{REPO}/blob/{tag}/docs/security.md#sbom)\n"
     )
 
 

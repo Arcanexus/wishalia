@@ -77,6 +77,7 @@ server, not hidden in the page.
 | ⚡ **Light**             | Little JavaScript, quick on a modest phone.                                  |
 | 🏠 **Self-hosted**       | Four images, one Helm chart (PostgreSQL included, or yours), a REST API.     |
 | 📈 **Observable**        | Prometheus metrics and a ServiceMonitor, with nothing that spoils.           |
+| 📋 **Traceable**         | Each release lists what its images are made of (SBOM, SPDX).                 |
 
 ## Quick start
 

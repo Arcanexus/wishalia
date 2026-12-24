@@ -112,7 +112,29 @@ The API is internal: only the two frontends reach it, server side, and a Network
   `RuntimeDefault`, no service account token, no npm in the runtime image, and Alpine's security
   fixes taken at every build (`apk upgrade`), before the Node.js image itself is rebuilt.
 - Supply chain: install scripts are allowed for esbuild only; Dependabot, CodeQL, `pnpm audit` and
-  a Trivy scan of the images run in CI.
+  a Trivy scan of the images run in CI. Each release carries its [SBOMs](#sbom).
+
+## SBOM
+
+From the version after 1.0.1, every [release](https://github.com/Arcanexus/wishalia/releases) carries
+its software bills of materials (SBOM), the inventories of what it is made of, in SPDX JSON, written by
+[Syft](https://github.com/anchore/syft):
+
+| File                                              | What it lists                                                                                                           |
+| ------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| `wishalia-<app>-<version>-linux-<arch>.spdx.json` | A published image (`api`, `worker`, `web-app`, `web-public`; `amd64`, `arm64`): Alpine packages, Node.js, npm packages. |
+| `wishalia-<version>-sources.spdx.json`            | Every npm package of `pnpm-lock.yaml`, development tools included.                                                      |
+
+The build bundles some packages into the frontends (Svelte, SvelteKit, the fonts): an image no longer
+shows them, only the sources' file does. The other images the chart can deploy (PostgreSQL, Garage,
+imgproxy, nginx) are not in these files.
+
+To look for known vulnerabilities in a version you run, with [Grype](https://github.com/anchore/grype):
+
+```sh
+gh release download vX.Y.Z --repo Arcanexus/wishalia --pattern '*.spdx.json'
+grype sbom:wishalia-api-X.Y.Z-linux-amd64.spdx.json
+```
 
 ## Reporting a vulnerability
 

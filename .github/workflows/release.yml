@@ -1,14 +1,17 @@
 name: Release
 
 # Creates the GitHub Release of a tag (v1.2.3, or v1.2.3-rc.1 marked as a pre-release), with the notes of
-# its CHANGELOG section. The tag must match the versions of package.json and Chart.yaml
-# (.github/scripts/release.py). A release that already exists, created by hand, is left as it is.
+# its CHANGELOG section and the SBOMs of the images and the sources (.github/scripts/sbom.py). The tag must
+# match the versions of package.json and Chart.yaml (.github/scripts/release.py). A release that already
+# exists, created by hand, is left as it is.
+# Called by docker-publish.yml once the images of the tag are published: the SBOMs are read from them, and
+# releases are immutable, so no file can be added afterwards.
 on:
-  push:
-    tags: ["v*.*.*"]
+  workflow_call:
 
 permissions:
   contents: write
+  packages: read
 
 jobs:
   release:
@@ -21,6 +24,19 @@ jobs:
           python-version: "3.15"
       - name: Check the versions and write the notes
         run: python .github/scripts/release.py "$GITHUB_REF_NAME" --notes notes.md
+      - name: Log into ghcr.io
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Install Syft
+        id: syft
+        uses: anchore/sbom-action/download-syft@dfcb83b97731532d72be422cbc51ee64adb6fd56 # v0.24.4
+      - name: Write the SBOMs
+        env:
+          SYFT: ${{ steps.syft.outputs.cmd }}
+        run: python .github/scripts/sbom.py "${GITHUB_REF_NAME#v}" sbom
       - name: Create the GitHub Release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -31,4 +47,6 @@ jobs:
           fi
           prerelease=""
           case "$GITHUB_REF_NAME" in *-*) prerelease="--prerelease" ;; esac
-          gh release create "$GITHUB_REF_NAME" --verify-tag --title "$GITHUB_REF_NAME" --notes-file notes.md $prerelease
+          # With files, gh publishes the release only once they are all uploaded
+          gh release create "$GITHUB_REF_NAME" --verify-tag --title "$GITHUB_REF_NAME" --notes-file notes.md $prerelease \
+            sbom/*.spdx.json

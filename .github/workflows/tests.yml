@@ -406,3 +406,11 @@ jobs:
       - name: Versions of package.json and Chart.yaml agree
         # A release candidate of the current version: checks that package.json and Chart.yaml agree
         run: python .github/scripts/release.py "v$(node -p "require('./package.json').version")-rc.1" > /dev/null
+      - name: Install Syft
+        id: syft
+        uses: anchore/sbom-action/download-syft@dfcb83b97731532d72be422cbc51ee64adb6fd56 # v0.24.4
+      - name: The SBOM of the sources lists their packages
+        # Those of the images need the published images: written at the release
+        env:
+          SYFT: ${{ steps.syft.outputs.cmd }}
+        run: python .github/scripts/sbom.py 0.0.0 "$RUNNER_TEMP/sbom" --source-only

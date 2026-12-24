@@ -4,6 +4,8 @@ Wishalia ships as four images and one Helm chart, published for every release:
 
 - images: `ghcr.io/arcanexus/wishalia-{api,worker,web-app,web-public}:<version>` (amd64, arm64)
 - chart: `oci://ghcr.io/arcanexus/charts/wishalia`
+- SBOMs: what each image holds, in SPDX JSON, attached to the GitHub Release (see
+  [Security](security.md#sbom))
 
 ## Prerequisites
 

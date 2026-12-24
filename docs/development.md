@@ -35,6 +35,8 @@ arm64.
 
 1. Move the `[Unreleased]` section of the CHANGELOG to `[X.Y.Z] - <date>`.
 2. Set the version in `package.json` and in `charts/wishalia/Chart.yaml` (`version` and `appVersion`).
-3. Tag `vX.Y.Z`: the CI checks the versions, publishes the images, the chart and the GitHub Release.
+3. Tag `vX.Y.Z`: the CI checks the versions, publishes the images and the chart, then the
+   GitHub Release with its [SBOMs](security.md#sbom), read from the published images. Releases are
+   immutable: a file cannot be added to one afterwards. If the release job fails, run it again.
 
 The documentation in `docs/` is published to the wiki on every merge to `main`.
