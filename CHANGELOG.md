@@ -6,6 +6,12 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- Releases carry their SBOMs (software bill of materials), in SPDX JSON: one per image and platform,
+  and one for the sources, which also lists the packages bundled into the frontends
+  (`docs/security.md#sbom`). The GitHub Release is now created once the images are published.
+
 ## [1.0.1] - 2026-12-10
 
 Maintenance release: no change to features or data, no migration.
