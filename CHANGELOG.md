@@ -11,9 +11,20 @@ All notable changes to this project are documented here. The format follows
 - Releases carry their SBOMs (software bill of materials), in SPDX JSON: one per image and platform,
   and one for the sources, which also lists the packages bundled into the frontends
   (`docs/security.md#sbom`). The GitHub Release is now created once the images are published.
+- Page weight budgets in the CI, `pnpm page-weight` (`docs/development.md#page-weight`): the HTML, the
+  scripts and styles, and the calls to the API of four pages, on a list of 60 wishes.
 
 ### Changed
 
+- The pages are sent compressed by the two frontends, whatever the ingress does
+  (`docs/architecture.md#performance`): a list of 60 wishes goes from 1.1 MB to about 50 KB in the
+  management app, and from about 200 to 35 KB for the guests.
+- The dialog « Vers une autre liste » is made when it is opened, no longer for every wish in advance:
+  half the page or less to read for the phone, and less memory for the `web-app` pod, which a list of
+  300 wishes could push over its default limit.
+- Who gave what on a list or an event is read in one call (`POST /manage/items/histories`), no longer
+  one per wish: a list of 100 received wishes made more than 500 database queries.
+- The API image no longer carries PGlite, the database of the tests: 27 MB less.
 - Helm chart: `existingSecret` is loaded by the API, the worker and the migration Job only, no longer by the two
   frontends, which read none of it. If you kept a setting of a frontend in that Secret, move it to
   `webApp.env` or `webPublic.env`.

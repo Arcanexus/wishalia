@@ -10,10 +10,11 @@ function request(
   url: string,
   status = 200,
   cookies: Record<string, string> = {},
+  headers: Record<string, string> = {},
 ): HandleInput {
   return {
     event: {
-      request: new Request(`https://example.test${url}`),
+      request: new Request(`https://example.test${url}`, { headers }),
       route: { id: routeId },
       cookies: { get: (name: string) => cookies[name] },
       locals: {},
@@ -65,6 +66,17 @@ describe("hooks", () => {
       /_count\{component="web-public",method="GET",route="unmatched",status_code="404"\} 1/,
     );
     expect(text).not.toContain("s3cr3t");
+  });
+
+  it("compresses the pages for the browsers that take it", async () => {
+    const page = () =>
+      ({
+        ...request("/", "/", 200, {}, { "accept-encoding": "gzip" }),
+        resolve: async () => new Response("<p></p>", { headers: { "content-type": "text/html" } }),
+      }) as unknown as HandleInput;
+    const response = await handle(page());
+    expect(response.headers.get("content-encoding")).toBe("gzip");
+    expect(response.headers.get("x-frame-options")).toBe("DENY");
   });
 
   it("starts no metrics server without METRICS_PORT", async () => {

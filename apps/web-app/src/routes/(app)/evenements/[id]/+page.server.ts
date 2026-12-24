@@ -3,8 +3,8 @@ import { appMessages } from "@wishalia/i18n/messages/app";
 
 import { removeAddress, saveAddress } from "#lib/server/addresses.ts";
 import { ApiError, apiJson } from "#lib/server/api.ts";
-import { giftsFor, readEventForm } from "#lib/server/events.ts";
-import type { Gift, HistoryEntry, Item, List, WishEvent } from "#lib/types.ts";
+import { giftsFor, historiesOf, readEventForm } from "#lib/server/events.ts";
+import type { Gift, Item, List, WishEvent } from "#lib/types.ts";
 
 import type { Actions, PageServerLoad } from "./$types";
 
@@ -67,17 +67,13 @@ export const load: PageServerLoad = async (event) => {
     const all = byList.flat();
     const givenTo = (item: Item) =>
       item.kind === "series" ? all.filter((volume) => volume.parentId === item.id) : [item];
-    const histories = await Promise.all(
-      selected.map((item) =>
-        Promise.all(
-          givenTo(item).map((one) => apiJson<HistoryEntry[]>(event, `/manage/items/${one.id}/history`)),
-        ),
-      ),
+    const histories = await historiesOf(
+      event,
+      selected.flatMap(givenTo).map((one) => one.id),
     );
-    selected.forEach(
-      (item, index) =>
-        (gifts[item.id] = (histories[index] ?? []).flatMap((history) => giftsFor(history, id))),
-    );
+    for (const item of selected) {
+      gifts[item.id] = givenTo(item).flatMap((one) => giftsFor(histories[one.id] ?? [], id));
+    }
   }
 
   // The lists that may join it: the person's others, whatever event they are for now

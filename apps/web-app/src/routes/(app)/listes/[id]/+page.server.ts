@@ -27,8 +27,8 @@ import {
   saveListEvent,
   saveListSettings,
 } from "#lib/server/lists.ts";
-import { giftsFor } from "#lib/server/events.ts";
-import type { Gift, HistoryEntry, Item, List, ShareLink, WishEvent } from "#lib/types.ts";
+import { giftsFor, historiesOf } from "#lib/server/events.ts";
+import type { Gift, Item, List, ShareLink, WishEvent } from "#lib/types.ts";
 
 import type { Actions, PageServerLoad } from "./$types";
 
@@ -68,11 +68,12 @@ export const load: PageServerLoad = async (event) => {
   const lifted = items.filter((item) =>
     list.revealMode === "manual" ? list.secretLifted : item.status === "received",
   );
-  const histories = await Promise.all(
-    lifted.map((item) => apiJson<HistoryEntry[]>(event, `/manage/items/${item.id}/history`)),
+  const histories = await historiesOf(
+    event,
+    lifted.map((item) => item.id),
   );
   const gifts: Record<string, Gift[]> = {};
-  lifted.forEach((item, index) => (gifts[item.id] = giftsFor(histories[index] ?? [], null)));
+  for (const item of lifted) gifts[item.id] = giftsFor(histories[item.id] ?? [], null);
   return {
     list,
     items,

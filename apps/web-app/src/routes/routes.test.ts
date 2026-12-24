@@ -370,10 +370,12 @@ describe("a list page", () => {
           { id: ITEM, status: "open" },
           { id: RECEIVED, status: "received" },
         ]),
-      [`GET /manage/items/${RECEIVED}/history`]: () =>
-        json([
-          { ...gift, payload: { contributionId: "a", eventId: null, name: "Paul", message: "Merci !" } },
-        ]),
+      "POST /manage/items/histories": () =>
+        json({
+          [RECEIVED]: [
+            { ...gift, payload: { contributionId: "a", eventId: null, name: "Paul", message: "Merci !" } },
+          ],
+        }),
       "GET /manage/events": () => json([]),
       "GET /manage/share-links": () => json([]),
     });
@@ -384,18 +386,19 @@ describe("a list page", () => {
       [RECEIVED]: [{ name: "Paul", amountCents: null, units: null, message: "Merci !" }],
     });
     // The open item's history is never asked for: its secret holds
-    expect(api.calls.map((call) => call.path)).not.toContain(`/manage/items/${ITEM}/history`);
+    const asked = (calls: typeof api.calls) => calls.filter((call) => call.path.endsWith("/histories"));
+    expect(asked(api.calls).map((call) => call.body)).toEqual([{ itemIds: [RECEIVED] }]);
 
     // A list whose secret the owner lifted: every item
     const lifted = fakeApi({
       "GET /manage/lists": () => json([list({ revealMode: "manual", secretLifted: true })]),
       [`GET /manage/lists/${LIST}/items`]: () => json([{ id: ITEM, status: "open" }]),
-      [`GET /manage/items/${ITEM}/history`]: () => json([]),
+      "POST /manage/items/histories": () => json({ [ITEM]: [] }),
       "GET /manage/events": () => json([]),
       "GET /manage/share-links": () => json([]),
     });
     await run(listPage, fakeEvent({ params: { id: LIST } }).event);
-    expect(lifted.calls.map((call) => call.path)).toContain(`/manage/items/${ITEM}/history`);
+    expect(asked(lifted.calls).map((call) => call.body)).toEqual([{ itemIds: [ITEM] }]);
   });
 
   it("answers 404 for someone else's list or a wrong address", async () => {

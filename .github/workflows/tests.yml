@@ -37,6 +37,9 @@ jobs:
         run: pnpm lint
       - name: Typecheck
         run: pnpm typecheck
+      - name: Page weight budgets
+        # The built apps on an in-memory database (docs/development.md#page-weight)
+        run: pnpm page-weight
       - name: Tests with coverage
         # Fails under the thresholds of vitest.config.ts
         run: pnpm coverage

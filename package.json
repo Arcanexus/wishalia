@@ -16,6 +16,7 @@
     "typecheck": "turbo run typecheck",
     "test": "turbo run test",
     "coverage": "vitest run --coverage",
+    "page-weight": "node .github/scripts/page_weight.mjs",
     "format": "prettier --write .",
     "format:check": "prettier --check ."
   },

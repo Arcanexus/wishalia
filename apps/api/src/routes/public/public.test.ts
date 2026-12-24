@@ -420,6 +420,20 @@ describe("anti-spoil on the public view", () => {
     const sealed = (await manage(owner, "GET", `/items/${lonely}/history`)).body as { type: string }[];
     expect(sealed.map((entry) => entry.type)).not.toContain("reserved");
     expect(JSON.stringify(sealed)).not.toContain("Bon appétit");
+    // The same rule for several items at once, each with its own secret
+    const together = async () => {
+      const { status, body } = await manage(owner, "POST", "/items/histories", {
+        itemIds: [lonely, lego, bike],
+      });
+      expect(status).toBe(200);
+      return body as Record<string, { type: string }[]>;
+    };
+    const kept = await together();
+    expect(kept[lonely]).toEqual(sealed);
+    expect(JSON.stringify(kept[lonely])).not.toContain("Parrain");
+    for (const id of [lego, bike]) {
+      expect(kept[id]).toEqual((await manage(owner, "GET", `/items/${id}/history`)).body);
+    }
 
     expect((await manage(owner, "PATCH", `/items/${lonely}`, { status: "received" })).status).toBe(200);
     const after = (await guest(listLink.body.token, "GET", "/view", { cookie: owner })).body;
@@ -430,6 +444,7 @@ describe("anti-spoil on the public view", () => {
       type: string;
       payload: { name?: string; message?: string | null };
     }[];
+    expect((await together())[lonely]).toEqual(lifted);
     // The guest's word reaches the owner with the name, once the secret is lifted
     expect(lifted.find((entry) => entry.type === "reserved")?.payload).toMatchObject({
       name: "Parrain",

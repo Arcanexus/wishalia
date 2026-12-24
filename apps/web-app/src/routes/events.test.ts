@@ -79,7 +79,7 @@ describe("an event page", () => {
     });
     expect(event.locals.christmas).toBe(true);
     // The secret is kept: no history asked
-    expect(api.calls.some((call) => call.path.endsWith("/history"))).toBe(false);
+    expect(api.calls.some((call) => call.path.endsWith("/histories"))).toBe(false);
   });
 
   it("shows who gave what once the secret is lifted", async () => {
@@ -87,14 +87,16 @@ describe("an event page", () => {
       "GET /manage/events": () => json([wishEvent({ secretLifted: true, kind: "birthday" })]),
       "GET /manage/lists": () => json([]),
       [`GET /manage/events/${EVENT}/items`]: () => json([items(ITEM)]),
-      [`GET /manage/items/${ITEM}/history`]: () =>
-        json([
-          {
-            id: 1,
-            type: "contribution_added",
-            payload: { contributionId: "a", eventId: EVENT, amountCents: 1000, name: "Marie" },
-          },
-        ]),
+      "POST /manage/items/histories": () =>
+        json({
+          [ITEM]: [
+            {
+              id: 1,
+              type: "contribution_added",
+              payload: { contributionId: "a", eventId: EVENT, amountCents: 1000, name: "Marie" },
+            },
+          ],
+        }),
     });
     const event = at();
     expect((await run(eventPage, event)).value).toMatchObject({

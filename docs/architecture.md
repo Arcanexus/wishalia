@@ -50,3 +50,21 @@ as `/manage` (the same routes) and never any contribution data. The ingress forw
 | Amounts    | Integers in cents         | No floating point on money.                                                |
 | Deployment | One Helm chart, ArgoCD    | Matches the homelab GitOps flow.                                           |
 | Metrics    | prom-client, own port     | Prometheus standard; a separate port keeps `/metrics` off the ingress.     |
+
+## Performance
+
+The pages are made on the server and must stay quick on a modest phone, on a slow network.
+
+- **Compressed pages.** The two frontends compress (gzip) the pages and the data they render, in
+  `@wishalia/ui/compress.ts`: a list of 60 wishes is sent in about 50 KB. The static files are
+  compressed once, at build time. The ingress has nothing to do; one that compresses too leaves
+  these answers alone. The one exception is explained in [Security](security.md#defences-in-place).
+- **Nothing per wish that can wait.** A list repeats its card for each wish, so what a card holds
+  counts many times over: the dialog to move or copy a wish is only made when it is opened.
+- **One call per question, not per wish.** Who gave what on a whole list or event is one call to
+  the API, in a fixed number of queries.
+- **Images** are lazy, in the size shown, and made once
+  ([the thumbnail cache](images.md#the-thumbnail-cache)).
+
+The CI checks the [weight of the pages](development.md#page-weight), so that none of this comes
+undone unnoticed.

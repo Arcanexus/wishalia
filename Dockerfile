@@ -41,6 +41,11 @@ RUN --mount=type=cache,id=pnpm,target=/pnpm/store \
     pnpm --filter "@wishalia/${APP}" deploy --prod /out \
     && if [ -d "apps/${APP}/build" ]; then cp -r "apps/${APP}/build" /out/build; fi
 
+# PGlite, the PostgreSQL of the tests (27 MB): Drizzle names it as an optional peer, so pnpm brings
+# it along even with --prod. No code outside the tests loads it
+RUN find /out/node_modules -name pglite -path '*/@electric-sql/pglite' -type l -delete \
+    && rm -rf /out/node_modules/.pnpm/@electric-sql+pglite@*
+
 
 FROM node:${NODE_VERSION}-alpine
 ARG APP

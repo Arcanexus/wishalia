@@ -15,6 +15,7 @@
       "default": "./src/public/*.svelte"
     },
     "./public/*.ts": "./src/public/*.ts",
+    "./compress.ts": "./src/compress.ts",
     "./i18n.ts": "./src/i18n.ts",
     "./gallery.ts": "./src/gallery.ts",
     "./Gallery.svelte": {

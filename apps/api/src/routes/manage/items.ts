@@ -1,9 +1,7 @@
 import { schema } from "@wishalia/db";
 import {
-  canSeeHistoryEntry,
   cleanUrl,
   copiedWish,
-  giftListOf,
   diffWish,
   type EditableWish,
   inReadingOrder,
@@ -11,7 +9,6 @@ import {
   MAX_VOLUMES,
   parseQuickAdd,
   refuseVolume,
-  type SecretState,
   seriesTitleOf,
 } from "@wishalia/domain";
 import type { Locale } from "@wishalia/i18n";
@@ -22,13 +19,12 @@ import { and, asc, eq, inArray, isNull, ne, notInArray, sql } from "drizzle-orm"
 import type { FastifyPluginAsync } from "fastify";
 import { z } from "zod";
 
-import { revealsOf } from "../../events.js";
 import { type HistoryEntry, recordHistory, type Tx } from "../../history.js";
 import { first, HttpError, notFound, parse, userId } from "../../http.js";
+import { historiesOf } from "./histories.js";
 import type { ManageDeps } from "./index.js";
 import { imageOf, removeInBackground } from "../../images.js";
 import { deleteItems } from "../../removal.js";
-import { itemSecret, revealState } from "../../secrets.js";
 import { itemImageRoutes } from "./item-images.js";
 import { ownerItem } from "./serialize.js";
 
@@ -468,84 +464,13 @@ export const itemRoutes: FastifyPluginAsync<ManageDeps> = async (app, { db, now,
    */
   app.get("/items/:itemId/history", async (request) => {
     const { itemId } = parse(itemParams, request.params);
-    const item = await ownedItem(db, userId(request), itemId);
-    const list = first(await db.select().from(schema.wishLists).where(eq(schema.wishLists.id, item.listId)));
-
-    const entries = await db
-      .select()
-      .from(schema.itemEvents)
-      .where(eq(schema.itemEvents.wishId, itemId))
-      .orderBy(asc(schema.itemEvents.at), asc(schema.itemEvents.id));
-
-    const eventIds = [
-      ...new Set(
-        entries.map((entry) => entry.payload.eventId).filter((id): id is string => typeof id === "string"),
-      ),
-    ];
-    const events = eventIds.length
-      ? await db.select().from(schema.events).where(inArray(schema.events.id, eventIds))
-      : [];
-    const byId = new Map(events.map((event) => [event.id, event]));
-    // The owner's own secret of each event: lifting it is per person (docs/events.md)
-    const reveals = await revealsOf(db, eventIds, [list.ownerId]);
-    // A gift made without an event keeps the secret of the list it was made on, wherever its wish
-    // went since (docs/move-copy.md): the list of the link it came through
-    const contributionIds = [
-      ...new Set(
-        entries
-          .filter((entry) => entry.visibility === "sealed" && typeof entry.payload.eventId !== "string")
-          .map((entry) => entry.payload.contributionId)
-          .filter((id): id is string => typeof id === "string"),
-      ),
-    ];
-    const giftLists = new Map<string, string>();
-    if (contributionIds.length > 0) {
-      const rows = await db
-        .select({ id: schema.contributions.id, listId: schema.shareLinks.listId })
-        .from(schema.contributions)
-        .leftJoin(schema.shareLinks, eq(schema.shareLinks.id, schema.contributions.shareLinkId))
-        .where(inArray(schema.contributions.id, contributionIds));
-      for (const row of rows) giftLists.set(row.id, giftListOf(row.listId, item.listId));
-    }
-    const otherListIds = [...new Set(giftLists.values())].filter((id) => id !== list.id);
-    const lists = new Map([[list.id, list]]);
-    if (otherListIds.length > 0) {
-      for (const row of await db
-        .select()
-        .from(schema.wishLists)
-        .where(inArray(schema.wishLists.id, otherListIds))) {
-        lists.set(row.id, row);
-      }
-    }
-    const at = now();
-
     // The REST API v1 never gives contribution data (CLAUDE.md, rule 2), not even once a secret
     // is lifted: who gave what stays in the management app
-    const sealedAllowed = request.scope !== "v1";
-    return entries
-      .filter((entry) => {
-        if (entry.visibility === "sealed" && !sealedAllowed) return false;
-        const eventId = entry.payload.eventId;
-        const event = typeof eventId === "string" ? byId.get(eventId) : undefined;
-        const state: SecretState = event
-          ? revealState(event, list.ownerId, reveals)
-          : typeof eventId === "string"
-            ? // An event that cannot be found keeps its secret
-              { eventDate: "9999-12-31", revealDelayDays: 0, revealedAt: null }
-            : // A contribution without an event: its item and the list it was made on keep the secret
-              itemSecret(
-                item,
-                lists.get(giftListOf(giftLists.get(String(entry.payload.contributionId)), list.id)) ?? list,
-              );
-        return canSeeHistoryEntry(entry.visibility, "owner", state, at);
-      })
-      .map((entry) => ({
-        id: entry.id,
-        type: entry.type,
-        at: entry.at.toISOString(),
-        actorId: entry.actorId,
-        payload: entry.payload,
-      }));
+    const sealed = request.scope !== "v1";
+    const histories = await historiesOf(db, userId(request), [itemId], { at: now(), sealed });
+    const history = histories.get(itemId);
+    if (!history) throw notFound();
+    return history;
   });
 
   /**

@@ -1,0 +1,143 @@
+import { type Database, schema } from "@wishalia/db";
+import { canSeeHistoryEntry, giftListOf, type SecretState } from "@wishalia/domain";
+import { and, asc, eq, inArray, isNull } from "drizzle-orm";
+import type { FastifyPluginAsync } from "fastify";
+import { z } from "zod";
+
+import { revealsOf } from "../../events.js";
+import { parse, userId } from "../../http.js";
+import { itemSecret, revealState } from "../../secrets.js";
+import type { ManageDeps } from "./index.js";
+
+/** The most items whose history is asked at once: the app asks again for the rest. */
+export const MAX_HISTORIES = 500;
+
+export const historiesInput = z.object({ itemIds: z.array(z.uuid()).min(1).max(MAX_HISTORIES) }).strict();
+
+/** A history entry as the owner gets it. */
+export interface OwnerHistoryEntry {
+  id: number;
+  type: string;
+  at: string;
+  actorId: string | null;
+  payload: Record<string, unknown>;
+}
+
+/**
+ * The history of items of the owner, by item id, oldest entry first, in a fixed number of queries
+ * whatever the number of items. An item that is not theirs, or deleted, is left out of the answer.
+ * Each entry goes through the single anti-spoil rule (canSeeHistoryEntry), with the secret of its
+ * own event, or of its item and the list the gift was made on. `sealed: false` leaves every sealed
+ * entry out, even once a secret is lifted.
+ */
+export async function historiesOf(
+  db: Database,
+  ownerId: string,
+  itemIds: readonly string[],
+  { at, sealed }: { at: Date; sealed: boolean },
+): Promise<Map<string, OwnerHistoryEntry[]>> {
+  const rows = await db
+    .select({ wish: schema.wishes, list: schema.wishLists })
+    .from(schema.wishes)
+    .innerJoin(schema.wishLists, eq(schema.wishLists.id, schema.wishes.listId))
+    .where(
+      and(
+        inArray(schema.wishes.id, [...new Set(itemIds)]),
+        eq(schema.wishLists.ownerId, ownerId),
+        isNull(schema.wishes.deletedAt),
+      ),
+    );
+  const owned = new Map(rows.map((row) => [row.wish.id, row]));
+  const found = new Map<string, OwnerHistoryEntry[]>(rows.map((row) => [row.wish.id, []]));
+  if (rows.length === 0) return found;
+
+  const entries = await db
+    .select()
+    .from(schema.itemEvents)
+    .where(inArray(schema.itemEvents.wishId, [...owned.keys()]))
+    .orderBy(asc(schema.itemEvents.at), asc(schema.itemEvents.id));
+
+  const eventIds = [
+    ...new Set(
+      entries.map((entry) => entry.payload.eventId).filter((id): id is string => typeof id === "string"),
+    ),
+  ];
+  const events = eventIds.length
+    ? await db.select().from(schema.events).where(inArray(schema.events.id, eventIds))
+    : [];
+  const eventsById = new Map(events.map((event) => [event.id, event]));
+  // The owner's own secret of each event: lifting it is per person (docs/events.md)
+  const reveals = await revealsOf(db, eventIds, [ownerId]);
+
+  // A gift made without an event keeps the secret of the list it was made on, wherever its wish
+  // went since (docs/move-copy.md): the list of the link it came through
+  const contributionIds = [
+    ...new Set(
+      entries
+        .filter((entry) => entry.visibility === "sealed" && typeof entry.payload.eventId !== "string")
+        .map((entry) => entry.payload.contributionId)
+        .filter((id): id is string => typeof id === "string"),
+    ),
+  ];
+  /** Contribution id → the list of the link it came through, null without one. */
+  const linkLists = new Map<string, string | null>();
+  if (contributionIds.length > 0) {
+    const made = await db
+      .select({ id: schema.contributions.id, listId: schema.shareLinks.listId })
+      .from(schema.contributions)
+      .leftJoin(schema.shareLinks, eq(schema.shareLinks.id, schema.contributions.shareLinkId))
+      .where(inArray(schema.contributions.id, contributionIds));
+    for (const row of made) linkLists.set(row.id, row.listId);
+  }
+  const lists = new Map(rows.map((row) => [row.list.id, row.list]));
+  const otherListIds = [...new Set(linkLists.values())].filter(
+    (id): id is string => id !== null && !lists.has(id),
+  );
+  if (otherListIds.length > 0) {
+    for (const list of await db
+      .select()
+      .from(schema.wishLists)
+      .where(inArray(schema.wishLists.id, otherListIds))) {
+      lists.set(list.id, list);
+    }
+  }
+
+  for (const entry of entries) {
+    const row = owned.get(entry.wishId);
+    if (!row || (entry.visibility === "sealed" && !sealed)) continue;
+    const { eventId } = entry.payload;
+    let state: SecretState;
+    if (typeof eventId === "string") {
+      const event = eventsById.get(eventId);
+      // An event that cannot be found keeps its secret
+      state = event
+        ? revealState(event, ownerId, reveals)
+        : { eventDate: "9999-12-31", revealDelayDays: 0, revealedAt: null };
+    } else {
+      // A contribution without an event: its item and the list it was made on keep the secret
+      const made = giftListOf(linkLists.get(String(entry.payload.contributionId)), row.list.id);
+      state = itemSecret(row.wish, lists.get(made) ?? row.list);
+    }
+    if (!canSeeHistoryEntry(entry.visibility, "owner", state, at)) continue;
+    found.get(entry.wishId)?.push({
+      id: entry.id,
+      type: entry.type,
+      at: entry.at.toISOString(),
+      actorId: entry.actorId,
+      payload: entry.payload,
+    });
+  }
+  return found;
+}
+
+/**
+ * The histories of several items in one call, for the pages that show who gave what on a whole
+ * list or event. A POST that writes nothing: the ids of a long list do not fit in an address.
+ * Never on the REST API v1, which has the history of one item only.
+ */
+export const historyRoutes: FastifyPluginAsync<ManageDeps> = async (app, { db, now }) => {
+  app.post("/items/histories", async (request) => {
+    const { itemIds } = parse(historiesInput, request.body);
+    return Object.fromEntries(await historiesOf(db, userId(request), itemIds, { at: now(), sealed: true }));
+  });
+};
