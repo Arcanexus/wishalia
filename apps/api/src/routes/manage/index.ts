@@ -8,6 +8,7 @@ import type { Images } from "../../images.js";
 import type { FetchPage } from "../../remote.js";
 import { apiTokenRoutes } from "./api-tokens.js";
 import { eventRoutes } from "./events.js";
+import { historyRoutes } from "./histories.js";
 import { importRoutes } from "./imports.js";
 import { itemRoutes } from "./items.js";
 import { refreshRoutes } from "./refresh.js";
@@ -75,6 +76,7 @@ export const manageRoutes: FastifyPluginAsync<ShareDeps & { auth: Auth; fetchPag
   await app.register(meRoutes, { db, now, images, publicOrigin: config.PUBLIC_ORIGIN });
   await app.register(listRoutes, { db, now, images, publicOrigin: config.PUBLIC_ORIGIN });
   await app.register(itemRoutes, { db, now, images });
+  await app.register(historyRoutes, { db, now, images });
   await app.register(refreshRoutes, { db, now, images });
   await app.register(liveRoutes, { db, now, images });
   await app.register(eventRoutes, { db, now, images, publicOrigin: config.PUBLIC_ORIGIN });

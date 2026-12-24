@@ -169,6 +169,7 @@ describe("the REST API v1", () => {
     const viaToken = await v1(secret, "GET", `/items/${item.id}/history`);
     expect(viaToken.status).toBe(200);
     expect(JSON.stringify(viaToken.body)).not.toMatch(/contribution|Mamie|5000|amount/i);
+    expect((await v1(secret, "POST", "/items/histories", { itemIds: [item.id] })).status).toBe(404);
     clock = before;
   });
 

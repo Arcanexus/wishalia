@@ -74,7 +74,7 @@ server, not hidden in the page.
 | 📱 **On the phone**      | Installs like an app; « Partager » from any shop adds a wish.                |
 | 📥 **Bring your lists**  | Import from Wishlistr, a CSV or JSON export, or a pasted list.               |
 | 🌍 **Your language**     | French and English, chosen by the browser or in the settings.                |
-| ⚡ **Light**             | Little JavaScript, quick on a modest phone.                                  |
+| ⚡ **Light**             | Little JavaScript, compressed pages, quick on a modest phone.                |
 | 🏠 **Self-hosted**       | Four images, one Helm chart (PostgreSQL included, or yours), a REST API.     |
 | 📈 **Observable**        | Prometheus metrics and a ServiceMonitor, with nothing that spoils.           |
 | 📋 **Traceable**         | Each release lists what its images are made of (SBOM, SPDX).                 |

@@ -1,5 +1,6 @@
 import { fail, type RequestEvent } from "@sveltejs/kit";
 
+import { apiJson } from "#lib/server/api.ts";
 import type { EventKind, Gift, HistoryEntry } from "#lib/types.ts";
 
 type FormEvent = Pick<RequestEvent, "request">;
@@ -65,4 +66,20 @@ export function giftsFor(history: readonly HistoryEntry[], eventId: string | nul
       units: typeof entry.payload.units === "number" ? entry.payload.units : null,
       message: typeof entry.payload.message === "string" ? entry.payload.message : null,
     }));
+}
+
+/** The most items the API gives the history of at once. */
+const HISTORIES_PER_CALL = 500;
+
+/** The histories of items, by item id, in one call however long the list is (docs/api.md). */
+export async function historiesOf(
+  event: Parameters<typeof apiJson>[0],
+  itemIds: readonly string[],
+): Promise<Record<string, HistoryEntry[]>> {
+  const calls: Promise<Record<string, HistoryEntry[]>>[] = [];
+  for (let start = 0; start < itemIds.length; start += HISTORIES_PER_CALL) {
+    const body = { itemIds: itemIds.slice(start, start + HISTORIES_PER_CALL) };
+    calls.push(apiJson(event, "/manage/items/histories", { method: "POST", body }));
+  }
+  return Object.assign({}, ...(await Promise.all(calls))) as Record<string, HistoryEntry[]>;
 }

@@ -366,6 +366,13 @@ describe("editing an item", () => {
     expect((await as(other, "GET", `/items/${item.id}`)).status).toBe(404);
     expect((await as(other, "PATCH", `/items/${item.id}`, { title: "x" })).status).toBe(404);
     expect((await as(other, "GET", `/items/${item.id}/history`)).status).toBe(404);
+    // Someone else's item is left out, never said to exist
+    const itemIds = [item.id];
+    expect(await as(other, "POST", "/items/histories", { itemIds })).toEqual({ status: 200, body: {} });
+    expect((await as(owner, "POST", "/items/histories", { itemIds })).body).toEqual({
+      [item.id]: await history(owner, item.id),
+    });
+    expect((await as(owner, "POST", "/items/histories", { itemIds: [] })).status).toBe(400);
     expect((await as(owner, "GET", `/items/${item.id}`)).body.title).toBe("Privé");
   });
 });

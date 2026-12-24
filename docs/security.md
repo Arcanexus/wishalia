@@ -58,6 +58,9 @@ to the API and the worker only ([Configuration](configuration.md#in-the-secret))
 
 - Content Security Policy: `default-src 'none'` on the API; a nonce-based policy written by
   SvelteKit on the frontends, with `frame-ancestors 'none'`.
+- Compressed pages never help guess a secret from their size (the BREACH attack): a page is sent
+  uncompressed when another site opened it with words of its own in the address (`Sec-Fetch-Site`
+  and a query). A share link opened from a webmail has no query, and stays compressed.
 - `Referrer-Policy: same-origin` on the two frontends (`no-referrer` on the API), so that a share link
   token never leaks to another site. Not `no-referrer` on the frontends: browsers would then send
   `Origin: null` with a plain form, which the CSRF check refuses.

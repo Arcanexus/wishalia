@@ -4,6 +4,7 @@
   import Icon from "@wishalia/ui/Icon.svelte";
   import ListBadge from "@wishalia/ui/ListBadge.svelte";
   import { useI18n } from "@wishalia/ui/i18n.ts";
+  import { tick } from "svelte";
 
   import type { List } from "./types.ts";
 
@@ -29,6 +30,16 @@
   const id = $props.id();
   let dialog = $state<HTMLDialogElement>();
   let busy = $state(false);
+  /**
+   * Made at its first opening, never before: a list has one per wish, each with every list to
+   * choose from, and they were more than half of the page (docs/architecture.md#performance).
+   */
+  let opened = $state(false);
+  const open = async () => {
+    opened = true;
+    await tick();
+    dialog?.showModal();
+  };
   const others = $derived(lists.filter((list) => list.id !== listId));
   const here = $derived(lists.find((list) => list.id === listId));
   // The first other list is chosen at first: the common case is a move
@@ -46,91 +57,93 @@
   class="menu-item"
   aria-label={m.openLabel(item.title)}
   aria-haspopup="dialog"
-  onclick={() => dialog?.showModal()}
+  onclick={open}
 >
   <Icon name="moveTo" />{m.open}
 </button>
 
-<dialog bind:this={dialog} use:onBody class="transfer" aria-labelledby="{id}-titre">
-  <h2 id="{id}-titre">{m.title(item.title)}</h2>
-  <form
-    method="POST"
-    action="?/transfer"
-    use:enhance={() => {
-      busy = true;
-      return async ({ update }) => {
-        dialog?.close();
-        busy = false;
-        await update();
-      };
-    }}
-  >
-    <input type="hidden" name="itemId" value={item.id} />
-    <input type="hidden" name="title" value={item.title} />
-    <fieldset>
-      <legend>{m.legend}</legend>
-      {#each others as list (list.id)}
-        <label class="choice">
-          <input
-            type="radio"
-            name="listId"
-            value={list.id}
-            checked={target === list.id}
-            onchange={() => (chosen = list.id)}
-          />
-          <ListBadge picture={list} size="small" />
-          <span>{list.name}</span>
-        </label>
-      {/each}
-      {#if here}
-        <label class="choice">
-          <input
-            type="radio"
-            name="listId"
-            value={here.id}
-            checked={target === here.id}
-            onchange={() => (chosen = here.id)}
-          />
-          <ListBadge picture={here} size="small" />
-          <span>{m.here(here.name)}</span>
-        </label>
-      {/if}
-    </fieldset>
+{#if opened}
+  <dialog bind:this={dialog} use:onBody class="transfer" aria-labelledby="{id}-titre">
+    <h2 id="{id}-titre">{m.title(item.title)}</h2>
+    <form
+      method="POST"
+      action="?/transfer"
+      use:enhance={() => {
+        busy = true;
+        return async ({ update }) => {
+          dialog?.close();
+          busy = false;
+          await update();
+        };
+      }}
+    >
+      <input type="hidden" name="itemId" value={item.id} />
+      <input type="hidden" name="title" value={item.title} />
+      <fieldset>
+        <legend>{m.legend}</legend>
+        {#each others as list (list.id)}
+          <label class="choice">
+            <input
+              type="radio"
+              name="listId"
+              value={list.id}
+              checked={target === list.id}
+              onchange={() => (chosen = list.id)}
+            />
+            <ListBadge picture={list} size="small" />
+            <span>{list.name}</span>
+          </label>
+        {/each}
+        {#if here}
+          <label class="choice">
+            <input
+              type="radio"
+              name="listId"
+              value={here.id}
+              checked={target === here.id}
+              onchange={() => (chosen = here.id)}
+            />
+            <ListBadge picture={here} size="small" />
+            <span>{m.here(here.name)}</span>
+          </label>
+        {/if}
+      </fieldset>
 
-    <div class="ways">
-      <div class="way">
-        <button
-          type="submit"
-          name="how"
-          value="move"
-          aria-label={m.moveLabel(item.title)}
-          aria-describedby="{id}-deplacer"
-          disabled={busy || target === listId}
-        >
-          <Icon name="moveTo" />{m.move}
-        </button>
-        <p id="{id}-deplacer" class="muted">{target === listId ? m.sameList : m.moveHelp}</p>
+      <div class="ways">
+        <div class="way">
+          <button
+            type="submit"
+            name="how"
+            value="move"
+            aria-label={m.moveLabel(item.title)}
+            aria-describedby="{id}-deplacer"
+            disabled={busy || target === listId}
+          >
+            <Icon name="moveTo" />{m.move}
+          </button>
+          <p id="{id}-deplacer" class="muted">{target === listId ? m.sameList : m.moveHelp}</p>
+        </div>
+        <div class="way">
+          <button
+            type="submit"
+            name="how"
+            value="copy"
+            class="secondary"
+            aria-label={m.copyLabel(item.title)}
+            aria-describedby="{id}-dupliquer"
+            disabled={busy}
+          >
+            <Icon name="copy" />{m.copy}
+          </button>
+          <p id="{id}-dupliquer" class="muted">{m.copyHelp}</p>
+        </div>
       </div>
-      <div class="way">
-        <button
-          type="submit"
-          name="how"
-          value="copy"
-          class="secondary"
-          aria-label={m.copyLabel(item.title)}
-          aria-describedby="{id}-dupliquer"
-          disabled={busy}
-        >
-          <Icon name="copy" />{m.copy}
-        </button>
-        <p id="{id}-dupliquer" class="muted">{m.copyHelp}</p>
+      <div class="buttons">
+        <button type="button" class="secondary" onclick={() => dialog?.close()}>{m.cancel}</button>
       </div>
-    </div>
-    <div class="buttons">
-      <button type="button" class="secondary" onclick={() => dialog?.close()}>{m.cancel}</button>
-    </div>
-  </form>
-</dialog>
+    </form>
+  </dialog>
+{/if}
 
 <style>
   .transfer {

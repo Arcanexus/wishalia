@@ -4,6 +4,7 @@ import { metricsPort, processMetrics } from "@wishalia/metrics";
 
 import { themeColorTags } from "#lib/install.ts";
 import { formatters } from "@wishalia/i18n";
+import { compressed } from "@wishalia/ui/compress.ts";
 
 import { pageLocale, readPreferences } from "#lib/server/preferences.ts";
 import { applySecurityHeaders } from "#lib/security-headers.ts";
@@ -55,5 +56,5 @@ export const handle: Handle = async ({ event, resolve }) => {
     status: response.status,
     seconds: (performance.now() - started) / 1000,
   });
-  return response;
+  return compressed(event.request, response);
 };
