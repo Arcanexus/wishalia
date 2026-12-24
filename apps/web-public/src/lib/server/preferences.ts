@@ -50,7 +50,4 @@ export function writePreference(cookies: Cookies, name: string, value: string, s
   cookies.set(name, value, { path: "/", maxAge: ONE_YEAR, sameSite: "lax", httpOnly: true, secure });
 }
 
-/** Back to a page of this site only: a path, never another site. */
-export function safeReturnPath(value: string | null): string {
-  return value && value.startsWith("/") && !value.startsWith("//") && !value.startsWith("/\\") ? value : "/";
-}
+export { safeReturnPath } from "@wishalia/domain";

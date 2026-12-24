@@ -326,6 +326,17 @@ jobs:
             exit 1
           fi
 
+      - name: The frontends hold no secret
+        run: |
+          out=$(helm template t charts/wishalia --set existingSecret=wsecrets --show-only templates/deployment.yaml)
+          with=$(echo "$out" | awk '/^kind: Deployment/ { name = "" }
+            /^  name:/ && name == "" { name = $2 }
+            /name: wsecrets/ { print name }' | sort | xargs)
+          if [ "$with" != "t-wishalia-api t-wishalia-worker" ]; then
+            echo "::error::existingSecret is loaded by: $with"
+            exit 1
+          fi
+
       - name: The metrics stay inside the cluster
         run: |
           out=$(helm template t charts/wishalia --set existingSecret=s --set ingress.enabled=true \

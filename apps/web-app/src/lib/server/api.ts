@@ -111,7 +111,4 @@ export function forwardSetCookies(cookies: Cookies, response: Response): void {
   }
 }
 
-/** A path to go back to after signing in: only a path of this app, never another site. */
-export function safeReturnPath(value: string | null): string {
-  return value && value.startsWith("/") && !value.startsWith("//") && !value.startsWith("/\\") ? value : "/";
-}
+export { safeReturnPath } from "@wishalia/domain";

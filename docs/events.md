@@ -57,7 +57,9 @@ The family's Christmas is one event for everyone: Alex's list, Léa's list, Tom'
 - **Each person keeps their own secret.** The event's date and delay are the same for everyone, but
   the secret is per person: Léa lifting hers shows her who gave her what, never anything of Alex's.
   Once anyone's secret is lifted (by hand or by itself), the date and the delay no longer change
-  (`409 secret_already_lifted`). Gifts close, person by person, when that person's secret lifts.
+  (`409 secret_already_lifted`). Until then the organiser may move the event, but never so that the
+  change itself lifts everyone's secret: not to a day already over, nor to a delay already spent
+  (`409 would_lift_secret`). Gifts close, person by person, when that person's secret lifts.
 
 ![An event shared by three people: its people, the invitation link, the person's lists](images/app-event-shared.png)
 

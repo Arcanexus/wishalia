@@ -310,7 +310,11 @@
         method="POST"
         action="?/update"
         use:autosave={{
-          onState: (state) => (saveState = state),
+          onState: (state) => {
+            saveState = state;
+            // Back to what is saved, after a refusal: nothing is wrong any more
+            if (state === "saved") updateError = null;
+          },
           onResult: async (result) => {
             if (result.type === "success") {
               updateError = null;

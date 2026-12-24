@@ -19,7 +19,14 @@
   const i18n = useI18n();
   const all = $derived(appMessages(i18n.locale));
   const m = $derived(all.eventFields);
-  const field = (name: string) => (error === `invalid_${name}` ? "true" : undefined);
+  // What is typed stays in the fields when an error appears, until other values come
+  let name = $derived(values?.name ?? "");
+  let date = $derived(values?.date ?? "");
+  let delay = $derived(values?.revealDelayDays ?? 3);
+  const field = (which: string) =>
+    error === `invalid_${which}` || (error === "would_lift_secret" && (which === "date" || which === "delay"))
+      ? "true"
+      : undefined;
 </script>
 
 {#if error}
@@ -34,7 +41,7 @@
       required
       maxlength="100"
       placeholder={m.namePlaceholder}
-      value={values?.name ?? ""}
+      bind:value={name}
       aria-invalid={field("name")}
     />
   </div>
@@ -54,7 +61,7 @@
       type="date"
       required
       readonly={frozen}
-      value={values?.date ?? ""}
+      bind:value={date}
       aria-invalid={field("date")}
     />
   </div>
@@ -70,7 +77,7 @@
         max="365"
         required
         readonly={frozen}
-        value={values?.revealDelayDays ?? 3}
+        bind:value={delay}
         aria-describedby="event-delay-aide"
         aria-invalid={field("delay")}
       />

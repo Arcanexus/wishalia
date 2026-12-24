@@ -8,6 +8,7 @@ import {
   canMoveEventDate,
   giftEvent,
   isListEnded,
+  liftsSecretAtOnce,
   memberRevealState,
 } from "./events.js";
 
@@ -92,6 +93,37 @@ describe("canMoveEventDate", () => {
     expect(
       canMoveEventDate(event, [{ revealedAt: null }], new Date("2026-12-28T23:00:00Z"), "Europe/Paris"),
     ).toBe(false);
+  });
+});
+
+describe("liftsSecretAtOnce", () => {
+  const event = { date: "2026-12-25", revealDelayDays: 3 };
+  const before = new Date("2026-12-10T12:00:00Z");
+  const during = new Date("2026-12-27T12:00:00Z");
+
+  it("refuses a day already over: the secret could be lifted by hand at once, whatever the delay", () => {
+    expect(liftsSecretAtOnce(event, { date: "2026-12-01", revealDelayDays: 3 }, before)).toBe(true);
+    expect(liftsSecretAtOnce(event, { date: "2026-12-09", revealDelayDays: 365 }, before)).toBe(true);
+  });
+
+  it("takes today and any day to come, and the event as it is", () => {
+    expect(liftsSecretAtOnce(event, { date: "2026-12-10", revealDelayDays: 0 }, before)).toBe(false);
+    expect(liftsSecretAtOnce(event, { date: "2027-12-25", revealDelayDays: 3 }, before)).toBe(false);
+    expect(liftsSecretAtOnce(event, event, during)).toBe(false);
+  });
+
+  it("during the delay, refuses only what would end it now", () => {
+    expect(liftsSecretAtOnce(event, { ...event, revealDelayDays: 1 }, during)).toBe(true);
+    expect(liftsSecretAtOnce(event, { ...event, revealDelayDays: 2 }, during)).toBe(false);
+    expect(liftsSecretAtOnce(event, { ...event, date: "2026-12-24" }, during)).toBe(false);
+    expect(liftsSecretAtOnce(event, { ...event, date: "2026-12-23" }, during)).toBe(true);
+  });
+
+  it("counts the days in the time zone", () => {
+    const night = new Date("2026-12-10T23:30:00Z");
+    const next = { date: "2026-12-10", revealDelayDays: 3 };
+    expect(liftsSecretAtOnce(event, next, night)).toBe(false);
+    expect(liftsSecretAtOnce(event, next, night, "Europe/Paris")).toBe(true);
   });
 });
 

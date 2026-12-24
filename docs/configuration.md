@@ -1,7 +1,8 @@
 # Configuration
 
 Every setting comes from an environment variable. The chart sets the non-sensitive ones through a
-ConfigMap and loads the sensitive ones from `existingSecret`. Nothing is hard-coded.
+ConfigMap and loads the sensitive ones from `existingSecret`, in the API and the worker only: the two
+frontends hold no secret. Nothing is hard-coded.
 
 ## Set by the chart
 

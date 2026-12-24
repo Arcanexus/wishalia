@@ -12,6 +12,21 @@ All notable changes to this project are documented here. The format follows
   and one for the sources, which also lists the packages bundled into the frontends
   (`docs/security.md#sbom`). The GitHub Release is now created once the images are published.
 
+### Changed
+
+- Helm chart: `existingSecret` is loaded by the API, the worker and the migration Job only, no longer by the two
+  frontends, which read none of it. If you kept a setting of a frontend in that Secret, move it to
+  `webApp.env` or `webPublic.env`.
+
+### Fixed
+
+- Events: a new date is today or later, and a new delay still has time to run
+  (`409 would_lift_secret`, `docs/events.md`). What was typed in the event's settings now stays in the
+  fields when a save is refused.
+- Links and image addresses: one time limit of 10 seconds for the whole read, and faster reading of
+  large pages (`docs/enrichment.md#safety`).
+- Stricter check of the page to go back to after signing in.
+
 ## [1.0.1] - 2026-12-10
 
 Maintenance release: no change to features or data, no migration.
