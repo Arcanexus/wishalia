@@ -126,7 +126,7 @@ to the API and the worker only ([Configuration](configuration.md#in-the-secret))
 
 ## SBOM
 
-From the version after 1.0.1, every [release](https://github.com/Arcanexus/wishalia/releases) carries
+From version 1.0.2 on, every [release](https://github.com/Arcanexus/wishalia/releases) carries
 its software bills of materials (SBOM), the inventories of what it is made of, in SPDX JSON, written by
 [Syft](https://github.com/anchore/syft):
 

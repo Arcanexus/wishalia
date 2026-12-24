@@ -6,6 +6,11 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [1.0.2] - 2026-12-24
+
+Stricter checks, lighter pages: updating is advised. No migration. Before updating, read the note on
+`existingSecret` below.
+
 ### Added
 
 - Releases carry their SBOMs (software bill of materials), in SPDX JSON: one per image and platform,
@@ -28,6 +33,9 @@ All notable changes to this project are documented here. The format follows
 - Helm chart: `existingSecret` is loaded by the API, the worker and the migration Job only, no longer by the two
   frontends, which read none of it. If you kept a setting of a frontend in that Secret, move it to
   `webApp.env` or `webPublic.env`.
+- Dependencies: `better-auth` and `@better-auth/passkey` 1.7.29 → 1.7.31, `@simplewebauthn/browser` 14.0 → 14.2,
+  `postgres` 4.2.0 → 4.3.0, `nodemailer` 10.6.3 → 10.6.7, `@fastify/helmet` 13.2.1, the fonts, SvelteKit
+  3.5.3, and the development tools.
 
 ### Fixed
 
