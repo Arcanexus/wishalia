@@ -113,7 +113,9 @@ network (server-side request forgery). The worker:
   checked on the address actually connected to, after the DNS answer, so a name that resolves
   inside is refused too;
 - checks every redirect again, and follows five at most;
-- stops after 10 seconds and 3 MB, and only reads HTML.
+- stops after 10 seconds (one limit for the whole read, redirects and body included) and 3 MB, and
+  only reads HTML;
+- searches the page in a time that grows no faster than its size, whatever is written in it.
 
 ## The queue
 

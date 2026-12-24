@@ -273,3 +273,33 @@ describe("extractImages", () => {
     expect(extractImages("<title>Rien</title>")).toEqual([]);
   });
 });
+
+describe("a page written to be slow to read", () => {
+  // The largest page the worker reads (3 MB), made of the pieces each reader looks for
+  const page = (piece: string, start = "") => start + piece.repeat(Math.ceil(3_000_000 / piece.length));
+  const amazon = '<div id="dp">';
+  const pages: Record<string, string> = {
+    "tags never closed": page('<meta <link <img <title <script type="application/ld+json" <input <span '),
+    "elements never closed": page("<title>a"),
+    "JSON-LD never closed": page('<script type="application/ld+json">{'),
+    "Amazon titles never closed": page('<span id="productTitle">', amazon),
+    "a title full of tags": page("<", '<div id="dp"><span id="productTitle">') + "</span>",
+    "prices without an amount": page('<b itemprop="price">'),
+    "one long word in a tag": `<meta ${page("a")}>`,
+    "one long run of spaces in a tag": `<meta a${page(" ")}>`,
+    "a tag of unclosed quotes": `<img ${page(`a="b'`)}>`,
+    "an image link of dots": `${amazon}<img src="${page("._")}">`,
+    "Amazon formats never closed": page('<a id="tmm-grid-swatch-A" class="selected ', amazon),
+    "Amazon prices never closed": page('<i id="price" class="a-offscreen a-price-whole ', amazon),
+  };
+  for (const [name, html] of Object.entries(pages)) {
+    it(`reads ${name} in no time`, () => {
+      const start = performance.now();
+      isBotWall(html);
+      extract(html);
+      extractImages(html);
+      // Tens of milliseconds; minutes when the time grows with the square of the size
+      expect(performance.now() - start).toBeLessThan(3000);
+    }, 20_000);
+  }
+});

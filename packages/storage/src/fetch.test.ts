@@ -66,6 +66,7 @@ describe("safeLookup", () => {
 describe("fetchPage", () => {
   let server: Server;
   let port = 0;
+  let dripsClosed = 0;
   // The test server is on 127.0.0.1: its name resolves there only for these tests
   const lookup = ((_host: string, options: { all?: boolean }, callback: (...args: unknown[]) => void) =>
     options.all
@@ -112,6 +113,31 @@ describe("fetchPage", () => {
         case "/slow":
           setTimeout(() => response.writeHead(200, { "content-type": "text/html" }).end("late"), 500);
           return;
+        case "/cut-gzip": {
+          // Half of a compressed page, then the connection drops
+          const zipped = gzipSync(Buffer.from(Array.from({ length: 5000 }, (_, i) => `${i * 7919}`).join()));
+          response.writeHead(200, { "content-type": "text/html", "content-encoding": "gzip" });
+          response.write(zipped.subarray(0, zipped.length / 2), () => response.destroy());
+          return;
+        }
+        case "/cut":
+          response.writeHead(200, { "content-type": "text/html" });
+          response.write("<title>", () => response.destroy());
+          return;
+        case "/drip":
+        case "/drip-moved": {
+          const moved = request.url === "/drip-moved";
+          response.writeHead(moved ? 302 : 200, { "content-type": "text/html", location: "/page" });
+          const timer = setInterval(() => response.write("x"), 20);
+          response.on("close", () => {
+            clearInterval(timer);
+            dripsClosed += 1;
+          });
+          return;
+        }
+        case "/slow-loop":
+          setTimeout(() => response.writeHead(302, { location: "/slow-loop" }).end(), 60);
+          return;
         default:
           response.writeHead(404).end();
       }
@@ -140,6 +166,22 @@ describe("fetchPage", () => {
     await expect(get("/loop", { maxRedirects: 2 })).rejects.toThrow("too_many_redirects");
     await expect(get("/inside")).rejects.toThrow("blocked_address");
   });
+
+  it("fails on a body cut midway, compressed or not", async () => {
+    await expect(get("/cut")).rejects.toThrow("bad_body");
+    await expect(get("/cut-gzip")).rejects.toThrow("bad_body");
+  }, 2000);
+
+  it("has one time limit for the whole read: a body that never ends, a chain of slow redirects", async () => {
+    await expect(get("/drip", { timeoutMs: 200 })).rejects.toThrow("timeout");
+    await expect(get("/slow-loop", { timeoutMs: 200, maxRedirects: 50 })).rejects.toThrow("timeout");
+  }, 2000);
+
+  it("keeps no connection open to a page it is done with", async () => {
+    dripsClosed = 0;
+    expect((await get("/drip-moved")).html).toBe("<title>Été</title>");
+    await expect.poll(() => dripsClosed).toBe(1);
+  }, 2000);
 
   it("fetches an image with the same guard, and refuses a page or a vector image", async () => {
     const image = await fetchImage(at("/photo.png"), { lookup, port });

@@ -642,6 +642,8 @@ export const app: AppMessages = {
       invalid_date: "Choose the date of the event.",
       invalid_delay: "The delay is a number of days, from 0 to 365.",
       secret_already_lifted: "The secret is lifted: the date and the delay no longer change.",
+      would_lift_secret:
+        "This date or delay would lift everyone's secret right away. Choose a day to come, or a longer delay.",
     },
     failed: "Saving didn't go through. Try again.",
     name: "Name",

@@ -573,7 +573,11 @@ export function openApiDocument(config: Config) {
         patch: {
           summary: "Edit an event (its organiser only)",
           requestBody: body(eventPatch),
-          responses: { 200: json(ref("Event")), 403: json(ref("Error"), "Not its organiser") },
+          responses: {
+            200: json(ref("Event")),
+            403: json(ref("Error"), "Not its organiser"),
+            409: json(ref("Error"), "A secret is lifted, or this date or delay would lift it at once"),
+          },
         },
       },
       "/events/{eventId}/items": {

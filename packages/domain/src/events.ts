@@ -4,7 +4,7 @@
  * shared: its organiser invites the others, each one brings their own lists, and each one keeps
  * their own secret.
  */
-import { isSecretLifted, type RevealState } from "./anti-spoil.js";
+import { autoRevealAt, canRevealSecret, isSecretLifted, type RevealState } from "./anti-spoil.js";
 
 /** Who someone is in an event: the one who made it, or a person who joined it. */
 export type EventRole = "organizer" | "member";
@@ -53,6 +53,22 @@ export function canMoveEventDate(
   timeZone = "UTC",
 ): boolean {
   return members.every((member) => !isSecretLifted(memberRevealState(event, member, timeZone), now));
+}
+
+/**
+ * Whether a new date or delay would lift the secret on the spot, for everyone and for good: by
+ * itself, its delay already over, or by hand, its day already over while the event's is still to
+ * come. The organiser may move an event, never end the others' secret by doing so.
+ */
+export function liftsSecretAtOnce(
+  event: { date: string; revealDelayDays: number },
+  next: { date: string; revealDelayDays: number },
+  now: Date,
+  timeZone = "UTC",
+): boolean {
+  const byHand = (date: string) => canRevealSecret({ eventDate: date, timeZone }, now);
+  const autoAt = autoRevealAt({ eventDate: next.date, revealDelayDays: next.revealDelayDays, timeZone });
+  return now.getTime() >= autoAt.getTime() || (byHand(next.date) && !byHand(event.date));
 }
 
 /**

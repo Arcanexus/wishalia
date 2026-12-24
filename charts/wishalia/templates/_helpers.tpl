@@ -43,10 +43,10 @@ app.kubernetes.io/component: {{ .component }}
 
 {{- /* The components: values key, image and Service name suffix, and whether the ingress exposes it */ -}}
 {{- define "wishalia.components" -}}
-api: { values: api, exposed: false }
-worker: { values: worker, exposed: false }
-web-app: { values: webApp, exposed: true }
-web-public: { values: webPublic, exposed: true }
+api: { values: api, exposed: false, secrets: true }
+worker: { values: worker, exposed: false, secrets: true }
+web-app: { values: webApp, exposed: true, secrets: false }
+web-public: { values: webPublic, exposed: true, secrets: false }
 {{- end }}
 
 {{- define "wishalia.apiUrl" -}}

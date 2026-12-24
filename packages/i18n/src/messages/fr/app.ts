@@ -674,6 +674,8 @@ export const app = {
       invalid_date: "Choisissez la date de l'événement.",
       invalid_delay: "Le délai est un nombre de jours, de 0 à 365.",
       secret_already_lifted: "Le secret est levé : la date et le délai ne changent plus.",
+      would_lift_secret:
+        "Cette date ou ce délai lèverait tout de suite le secret de chacun. Choisissez un jour à venir, ou un délai plus long.",
     } as Record<string, string>,
     failed: "L'enregistrement n'a pas abouti. Réessayez.",
     name: "Nom",

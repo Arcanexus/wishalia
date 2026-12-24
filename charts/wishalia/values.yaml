@@ -74,8 +74,9 @@ auth:
   mailFrom: ""
 
 # Secret holding the sensitive settings (S3 keys, auth secrets, and DATABASE_URL when you bring
-# your own database), loaded as environment variables by every component. Create it with your secret manager (External Secrets,
-# Sealed Secrets...): the chart never holds a secret value.
+# your own database), loaded as environment variables by the API and the worker (never by the two
+# frontends, which hold no secret). Create it with your secret manager (External Secrets, Sealed
+# Secrets...): the chart never holds a secret value.
 existingSecret: ""
 
 # The database. Either the chart deploys its own PostgreSQL (postgresql.enabled, the default), or

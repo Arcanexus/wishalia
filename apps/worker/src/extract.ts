@@ -11,12 +11,65 @@ import { decodeEntities, type Found } from "@wishalia/domain";
 /** Decodes the HTML entities of an attribute or a <title> (the shared table of @wishalia/domain). */
 export { decodeEntities };
 
+/**
+ * The page is read in one go, in a time that grows with its size and no faster: a pattern never
+ * looks for the end of a tag or of an element again and again. A page is up to 3 MB of anything,
+ * and one worker reads for everyone.
+ */
+
+interface Tag {
+  /** The whole opening tag, <meta …>. */
+  text: string;
+  /** Its name, in lower case. */
+  name: string;
+  /** Where it starts and where it ends (just after ">") in the page. */
+  start: number;
+  end: number;
+}
+
+/** The opening tags with one of these names (a pattern), in order; a tag never closed ends the page. */
+function* tags(html: string, names: string): Generator<Tag> {
+  const opening = new RegExp(`<(${names})\\b`, "gi");
+  for (let match = opening.exec(html); match; match = opening.exec(html)) {
+    const close = html.indexOf(">", opening.lastIndex);
+    if (close < 0) return;
+    opening.lastIndex = close + 1;
+    yield {
+      text: html.slice(match.index, close + 1),
+      name: (match[1] ?? "").toLowerCase(),
+      start: match.index,
+      end: close + 1,
+    };
+  }
+}
+
+/** What the elements with this name hold, those whose opening tag matches; one never closed ends the page. */
+function* inside(html: string, name: string, opening?: RegExp): Generator<string> {
+  const closing = new RegExp(`</${name}>`, "gi");
+  let from = 0;
+  for (const tag of tags(html, name)) {
+    if (tag.start < from || (opening && !opening.test(tag.text))) continue;
+    closing.lastIndex = tag.end;
+    const end = closing.exec(html);
+    if (!end) return;
+    from = closing.lastIndex;
+    yield html.slice(tag.end, end.index);
+  }
+}
+
+/** The first tag of this name that matches, as its text. */
+function firstTag(html: string, names: string, pattern: RegExp): Tag | undefined {
+  for (const tag of tags(html, names)) if (pattern.test(tag.text)) return tag;
+  return undefined;
+}
+
 /** The attributes of one tag: <meta property="og:title" content="…"> → { property, content }. */
 function attributes(tag: string): Record<string, string> {
   const result: Record<string, string> = {};
-  for (const match of tag.matchAll(/([a-z:-]+)\s*=\s*("([^"]*)"|'([^']*)'|([^\s"'>]+))/gi)) {
+  // The value is optional: a name without one is passed over in one step
+  for (const match of tag.matchAll(/([a-z:-]+)(?:\s*=\s*("([^"]*)"|'([^']*)'|([^\s"'>]+)))?/gi)) {
     const name = match[1]?.toLowerCase();
-    if (name) result[name] = decodeEntities(match[3] ?? match[4] ?? match[5] ?? "");
+    if (name && match[2] !== undefined) result[name] = decodeEntities(match[3] ?? match[4] ?? match[5] ?? "");
   }
   return result;
 }
@@ -90,16 +143,21 @@ function offerPrice(offers: unknown): { priceCents: number | null; currency: str
   return { priceCents: null, currency: null };
 }
 
-function fromJsonLd(html: string): Found {
-  for (const match of html.matchAll(
-    /<script\b[^>]*type\s*=\s*["']?application\/ld\+json["']?[^>]*>([\s\S]*?)<\/script>/gi,
-  )) {
+/** The JSON-LD documents of the page; a broken one is skipped. */
+function* jsonLd(html: string): Generator<unknown> {
+  for (const text of inside(html, "script", /\btype\s*=\s*["']?application\/ld\+json\b/i)) {
     let document: unknown;
     try {
-      document = JSON.parse(match[1] ?? "");
+      document = JSON.parse(text);
     } catch {
       continue;
     }
+    yield document;
+  }
+}
+
+function fromJsonLd(html: string): Found {
+  for (const document of jsonLd(html)) {
     for (const node of nodes(document)) {
       if (!isProduct(node)) continue;
       const name = typeof node.name === "string" ? decodeEntities(node.name) : null;
@@ -111,8 +169,8 @@ function fromJsonLd(html: string): Found {
 
 function fromMeta(html: string): Found {
   const meta = new Map<string, string>();
-  for (const match of html.matchAll(/<meta\b[^>]*>/gi)) {
-    const tag = attributes(match[0]);
+  for (const { text } of tags(html, "meta")) {
+    const tag = attributes(text);
     const key = (tag.property ?? tag.name ?? tag.itemprop)?.toLowerCase();
     if (key && tag.content !== undefined && !meta.has(key)) meta.set(key, tag.content);
   }
@@ -128,7 +186,7 @@ function fromMeta(html: string): Found {
 
 /** The text of an element, tags removed and entities decoded. */
 const textOf = (inner: string) =>
-  decodeEntities(inner.replace(/<[^>]*>/g, " "))
+  decodeEntities(inner.replace(/<[^<>]*>/g, " "))
     .replace(/\s+/g, " ")
     .trim();
 
@@ -175,7 +233,7 @@ function shownAmount(
  */
 function fromAmazon(html: string): Found {
   if (!isAmazon(html)) return {};
-  const title = html.match(/<span\b[^>]*\bid\s*=\s*["']productTitle["'][^>]*>([\s\S]*?)<\/span>/i)?.[1];
+  const [title] = inside(html, "span", /\bid\s*=\s*["']productTitle["']/i);
   const found: Found = { title: title ? textOf(title) || null : null, priceCents: null, currency: null };
   for (const id of AMAZON_PRICE_BLOCKS) {
     const zone = after(html, id);
@@ -204,28 +262,32 @@ function fromAmazon(html: string): Found {
     if (plain) return { ...found, ...plain };
   }
   // The format shown, among a book's formats (Kindle, broché, relié): its price
-  const swatch = html.match(
-    /<[a-z]+\b(?=[^>]*\bid\s*=\s*["']tmm-grid-swatch-[\w-]+["'])(?=[^>]*\bclass\s*=\s*["'][^"']*\bselected\b)[^>]*>/i,
+  const swatch = firstTag(
+    html,
+    "[a-z]+",
+    /^(?=[^>]*\bid\s*=\s*["']tmm-grid-swatch-[\w-]+["'])(?=[^>]*\bclass\s*=\s*["'][^"']*\bselected\b)/i,
   );
-  if (swatch?.index !== undefined) {
+  if (swatch) {
     const slot = html
-      .slice(swatch.index, swatch.index + 3000)
+      .slice(swatch.start, swatch.start + 3000)
       .match(/class\s*=\s*["'][^"']*\bslot-price\b[^"']*["'][^>]*>([\s\S]*?)<\/span>\s*<\/span>/i)?.[1];
     const price = shownAmount(slot && textOf(slot));
     if (price) return { ...found, ...price };
   }
   // The hidden fields of the "add to cart" form, then the data of the variants' selector
-  for (const match of html.matchAll(/<input\b[^>]*>/gi)) {
-    const tag = attributes(match[0]);
+  for (const { text } of tags(html, "input")) {
+    const tag = attributes(text);
     if (
       ["attach-base-product-price", "twister-plus-price-data-price"].includes(tag.id ?? "") ||
       /customerVisiblePrice\]\[amount\]$/.test(tag.name ?? "")
     ) {
       const cents = priceToCents(tag.value);
       if (cents !== null) {
-        const unit = html.match(
-          /<input\b[^>]*(?:id\s*=\s*["'](?:attach-currency-of-preference|twister-plus-price-data-price-unit)["']|name\s*=\s*["'][^"']*customerVisiblePrice\]\[currencyCode\]["'])[^>]*>/i,
-        )?.[0];
+        const unit = firstTag(
+          html,
+          "input",
+          /id\s*=\s*["'](?:attach-currency-of-preference|twister-plus-price-data-price-unit)["']|name\s*=\s*["'][^"']*customerVisiblePrice\]\[currencyCode\]["']/i,
+        )?.text;
         return { ...found, priceCents: cents, currency: currencyOf(unit ? attributes(unit).value : null) };
       }
     }
@@ -240,17 +302,18 @@ function fromAmazon(html: string): Found {
 
 /** Microdata (`itemprop="price"`) on any element: its `content`, or its text. */
 function fromMicrodata(html: string): Found {
-  for (const match of html.matchAll(/<([a-z]+)\b[^>]*\bitemprop\s*=\s*["']price["'][^>]*>/gi)) {
-    const tag = attributes(match[0]);
-    let value = tag.content;
+  for (const { text, name, end } of tags(html, "[a-z]+")) {
+    if (!/\bitemprop\s*=\s*["']price["']/i.test(text)) continue;
+    let value = attributes(text).content;
     if (value === undefined) {
-      const rest = html.slice((match.index ?? 0) + match[0].length);
-      const end = rest.search(new RegExp(`</${match[1]}\\s*>`, "i"));
-      value = textOf(rest.slice(0, end < 0 ? 200 : Math.min(end, 200)));
+      // Its text: the few characters up to its closing tag
+      const rest = html.slice(end, end + 200);
+      const close = rest.search(new RegExp(`</${name}\\b`, "i"));
+      value = textOf(close < 0 ? rest : rest.slice(0, close));
     }
     const cents = priceToCents(firstAmount(value));
     if (cents === null) continue;
-    const unit = html.match(/<[a-z]+\b[^>]*\bitemprop\s*=\s*["']priceCurrency["'][^>]*>/i)?.[0];
+    const unit = firstTag(html, "[a-z]+", /\bitemprop\s*=\s*["']priceCurrency["']/i)?.text;
     return { priceCents: cents, currency: (unit && attributes(unit).content) || currencyOf(value) };
   }
   return {};
@@ -263,6 +326,9 @@ function fromPage(html: string): Found {
   return { title: amazon.title ?? null, ...fromMicrodata(html) };
 }
 
+/** The title of a wall against robots. */
+const WALL_TITLE = /^\s*(Robot Check|Attention Required!|Just a moment\.\.\.)\s*$/i;
+
 /**
  * Whether the page is a wall put up against robots (a CAPTCHA, « Continuer vos achats »), not the
  * product: the worker then tries again later, and says the link could not be read.
@@ -271,13 +337,13 @@ export function isBotWall(html: string): boolean {
   if (/\bid\s*=\s*["']productTitle["']/i.test(html)) return false;
   return (
     /\/errors\/validateCaptcha|api-services-support@amazon\.com/i.test(html) ||
-    /<title\b[^>]*>\s*(Robot Check|Attention Required!|Just a moment\.\.\.)\s*<\/title>/i.test(html) ||
+    [...inside(html, "title")].some((title) => WALL_TITLE.test(title)) ||
     /\bcf-chl-|captcha-delivery\.com|px-captcha/i.test(html)
   );
 }
 
 function fromTitle(html: string): string | null {
-  const title = html.match(/<title\b[^>]*>([\s\S]*?)<\/title>/i)?.[1];
+  const [title] = inside(html, "title");
   return title ? decodeEntities(title).replace(/\s+/g, " ").trim() || null : null;
 }
 
@@ -294,15 +360,7 @@ function ldImages(value: unknown, depth = 0): string[] {
 }
 
 function productImages(html: string): string[] {
-  for (const match of html.matchAll(
-    /<script\b[^>]*type\s*=\s*["']?application\/ld\+json["']?[^>]*>([\s\S]*?)<\/script>/gi,
-  )) {
-    let document: unknown;
-    try {
-      document = JSON.parse(match[1] ?? "");
-    } catch {
-      continue;
-    }
+  for (const document of jsonLd(html)) {
     for (const node of nodes(document)) {
       if (isProduct(node)) return ldImages(node.image).map(decodeEntities);
     }
@@ -313,12 +371,15 @@ function productImages(html: string): string[] {
 /** A picture of the page's body that looks like a photo of the product, not a logo or an icon. */
 const NOT_A_PHOTO = /\.svg(\?|$)|^data:|logo|icon|sprite|pixel|avatar|badge|flag|placeholder|spinner|loader/i;
 
+/** Longer than any real address of an image. */
+const MAX_LINK_LENGTH = 2048;
+
 function bodyImages(html: string): string[] {
   const links: string[] = [];
-  for (const match of html.matchAll(/<img\b[^>]*>/gi)) {
-    const tag = attributes(match[0]);
+  for (const { text } of tags(html, "img")) {
+    const tag = attributes(text);
     const src = tag["data-src"] || tag["data-zoom-image"] || tag["data-old-hires"] || tag.src;
-    if (!src || NOT_A_PHOTO.test(src)) continue;
+    if (!src || src.length > MAX_LINK_LENGTH || NOT_A_PHOTO.test(src)) continue;
     const small = ["width", "height"].some((side) => {
       const value = Number.parseInt(tag[side] ?? "", 10);
       return Number.isFinite(value) && value < 120;
@@ -345,8 +406,8 @@ export function amazonLarge(link: string): string {
  */
 function amazonImages(html: string): string[] {
   const main: string[] = [];
-  for (const match of html.matchAll(/<img\b[^>]*>/gi)) {
-    const tag = attributes(match[0]);
+  for (const { text } of tags(html, "img")) {
+    const tag = attributes(text);
     if (!["landingImage", "imgBlkFront", "ebooksImgBlkFront", "main-image"].includes(tag.id ?? "")) continue;
     if (tag["data-old-hires"]) main.push(tag["data-old-hires"]);
     try {
@@ -392,8 +453,8 @@ function amazonImages(html: string): string[] {
 export function extractImages(html: string): string[] {
   if (isAmazon(html)) return amazonImages(html);
   const meta: string[] = [];
-  for (const match of html.matchAll(/<(meta|link)\b[^>]*>/gi)) {
-    const tag = attributes(match[0]);
+  for (const { text } of tags(html, "meta|link")) {
+    const tag = attributes(text);
     const key = (tag.property ?? tag.name ?? tag.rel)?.toLowerCase();
     const value = tag.content ?? tag.href;
     if (

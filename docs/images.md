@@ -34,7 +34,7 @@ an item without one). Its page has, in this order, every choice saved at once:
   - **« Ou l'adresse d'une image »**: an `http(s)` address typed or pasted (a paste in the empty
     field fetches it at once). The API fetches it **through the same SSRF guard as the worker**
     (below), so an address on the local network, the cluster or a non-standard port is refused
-    (`url_refused`); a site that does not answer in 10 seconds gives `url_unreachable`. Twenty
+    (`url_refused`); an image that is not read whole in 10 seconds gives `url_unreachable`. Twenty
     addresses a minute per owner at most. The address itself is not kept, not even in the history.
 
   JPEG, PNG, WebP, GIF, AVIF or HEIC, 10 MB at most, read from the bytes. A photo over 1.5 MB is

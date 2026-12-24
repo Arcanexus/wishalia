@@ -6,6 +6,7 @@ import {
   canMoveEventDate,
   canRevealSecret,
   DEFAULT_REVEAL_DELAY_DAYS,
+  liftsSecretAtOnce,
 } from "@wishalia/domain";
 import { and, asc, eq, inArray, isNotNull, isNull } from "drizzle-orm";
 import type { FastifyPluginAsync } from "fastify";
@@ -153,7 +154,8 @@ export const eventRoutes: FastifyPluginAsync<ListDeps> = async (app, { db, now, 
 
   /**
    * The organiser changes what everyone shares: the name, the type, whether it is public, and the
-   * date and the delay until someone's secret is lifted (by hand or by itself), never after.
+   * date and the delay until someone's secret is lifted (by hand or by itself), never after, and
+   * never so that the change itself lifts it.
    */
   app.patch("/events/:eventId", async (request) => {
     const { eventId } = parse(eventParams, request.params);
@@ -170,6 +172,14 @@ export const eventRoutes: FastifyPluginAsync<ListDeps> = async (app, { db, now, 
           .where(eq(schema.eventMembers.eventId, eventId));
         if (!canMoveEventDate(membership.event, members, at, timeZone())) {
           throw new HttpError(409, "secret_already_lifted");
+        }
+        const { date, revealDelayDays } = membership.event;
+        const next = {
+          date: patch.date ?? date,
+          revealDelayDays: patch.revealDelayDays ?? revealDelayDays,
+        };
+        if (liftsSecretAtOnce(membership.event, next, at, timeZone())) {
+          throw new HttpError(409, "would_lift_secret");
         }
       }
       const event = first(

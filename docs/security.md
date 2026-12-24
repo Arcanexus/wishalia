@@ -51,6 +51,8 @@ The [REST API v1](rest-api.md), when on, has its own host (`hosts.api`): the ing
 token only, never by cookie, and has the rights of the management app: no contribution data.
 
 The API is internal: only the two frontends reach it, server side, and a NetworkPolicy enforces it.
+The frontends, the only pods on the Internet side, hold no secret: the chart gives `existingSecret`
+to the API and the worker only ([Configuration](configuration.md#in-the-secret)).
 
 ## Defences in place
 
@@ -74,6 +76,11 @@ The API is internal: only the two frontends reach it, server side, and a Network
 - Sign-in: no password anywhere; OIDC, passkeys and single-use magic links (stored hashed), on
   invitation only. Origin and CSRF checks always on, rate limit on `/auth/*`. See
   [Authentication](authentication.md).
+- A way back (`retour`, after signing in or a display choice) is a path of the same site only, read
+  as a browser reads it (`safeReturnPath`).
+- Reading a page or an image (the worker, the API) has one time limit for the whole read and a size
+  limit, and the page is searched in a time that grows no faster than its size: a slow or odd site
+  never holds the others up ([Enrichment](enrichment.md#safety)).
 - Ownership: every `/manage` route checks the owner and answers 404 for anything else, so that ids
   cannot be probed. Stored links are cleaned and limited to `http(s)`. Errors never carry details.
 - Personal access tokens: only their SHA-256 hash is stored, they always expire (a year at most),

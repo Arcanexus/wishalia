@@ -3,7 +3,7 @@ import http from "node:http";
 import https from "node:https";
 import { BlockList, isIP } from "node:net";
 import { createBrotliDecompress, createGunzip, createInflate } from "node:zlib";
-import type { Readable } from "node:stream";
+import { pipeline, type Readable, type Transform } from "node:stream";
 
 import { MAX_IMAGE_BYTES } from "@wishalia/domain";
 
@@ -12,7 +12,8 @@ import { MAX_IMAGE_BYTES } from "@wishalia/domain";
  * item's link for the worker, an image address for the API. The link comes from the owner,
  * so neither may become a way into the cluster or the home network (SSRF): only http(s) on the
  * standard ports, only public addresses (checked on the address actually connected to, also after
- * each redirect), a time limit, a size limit, and only the type asked for (HTML, or an image).
+ * each redirect), a time limit for the whole read, a size limit, and only the
+ * type asked for (HTML, or an image).
  */
 
 export class FetchError extends Error {
@@ -88,6 +89,7 @@ export function safeLookup(hostname: string, options: { all?: boolean }, callbac
 }
 
 export interface FetchOptions {
+  /** The time limit of the whole read, redirects and body included (10 seconds by default). */
   timeoutMs?: number;
   maxBytes?: number;
   maxRedirects?: number;
@@ -145,17 +147,18 @@ export function checkUrl(raw: string): URL {
   return url;
 }
 
-function decode(stream: Readable, encoding: string | undefined): Readable {
+/** What undoes the compression of an answer, null when there is none. */
+function decoder(encoding: string | undefined): Transform | null {
   switch (encoding?.trim().toLowerCase()) {
     case "gzip":
     case "x-gzip":
-      return stream.pipe(createGunzip());
+      return createGunzip();
     case "deflate":
-      return stream.pipe(createInflate());
+      return createInflate();
     case "br":
-      return stream.pipe(createBrotliDecompress());
+      return createBrotliDecompress();
     default:
-      return stream;
+      return null;
   }
 }
 
@@ -169,20 +172,36 @@ function charsetOf(contentType: string): string {
   }
 }
 
-/** One request, without following redirects. */
+/**
+ * One request, without following redirects, given up when `signal` aborts (the time limit of the
+ * whole read). It always settles, and its connection closes with it: nothing more is read of an
+ * answer that is refused, or of a redirect.
+ */
 function request(
   url: URL,
-  options: Required<Omit<FetchOptions, "port">> & { port: number | undefined },
+  options: Required<Omit<FetchOptions, "port" | "timeoutMs">> & { port: number | undefined },
   wanted: Wanted,
+  signal: AbortSignal,
 ): Promise<{ location?: string; file?: Download }> {
   const client = url.protocol === "https:" ? https : http;
   return new Promise((resolve, reject) => {
+    if (signal.aborted) return reject(new FetchError("timeout"));
+    const giveUp = () => fail("timeout");
+    const settle = () => signal.removeEventListener("abort", giveUp);
+    const done = (result: { location?: string; file?: Download }) => {
+      settle();
+      resolve(result);
+    };
+    const fail = (code: string) => {
+      settle();
+      reject(new FetchError(code));
+      req.destroy();
+    };
     const req = client.get(
       url,
       {
         lookup: options.lookup as never,
         ...(options.port ? { port: options.port } : {}),
-        timeout: options.timeoutMs,
         headers: {
           "user-agent": USER_AGENT,
           accept: wanted.accept,
@@ -193,44 +212,37 @@ function request(
       (response) => {
         const status = response.statusCode ?? 0;
         if (status >= 300 && status < 400 && response.headers.location) {
-          response.resume();
-          resolve({ location: response.headers.location });
+          done({ location: response.headers.location });
+          req.destroy();
           return;
         }
         if (status < 200 || status >= 300) {
-          response.resume();
-          reject(new FetchError(`http_${status}`));
+          fail(`http_${status}`);
           return;
         }
         const type = response.headers["content-type"] ?? "";
         if (!wanted.type.test(type)) {
-          response.resume();
-          reject(new FetchError(wanted === HTML ? "not_html" : "not_image"));
+          fail(wanted === HTML ? "not_html" : "not_image");
           return;
         }
-        const body = decode(response, response.headers["content-encoding"]);
         const chunks: Buffer[] = [];
         let size = 0;
+        const unzip = decoder(response.headers["content-encoding"]);
+        // pipeline, not pipe: an answer cut midway must end the decompression too
+        const body: Readable = unzip ? pipeline(response, unzip, () => undefined) : response;
         body.on("data", (chunk: Buffer) => {
           size += chunk.length;
-          if (size > options.maxBytes) {
-            req.destroy(new FetchError("too_large"));
-            body.destroy();
-            reject(new FetchError("too_large"));
-            return;
-          }
+          if (size > options.maxBytes) return fail("too_large");
           chunks.push(chunk);
         });
-        body.on("error", () => reject(new FetchError("bad_body")));
+        body.on("error", () => fail("bad_body"));
         body.on("end", () => {
-          resolve({ file: { url: url.href, bytes: Buffer.concat(chunks), contentType: type } });
+          done({ file: { url: url.href, bytes: Buffer.concat(chunks), contentType: type } });
         });
       },
     );
-    req.on("timeout", () => req.destroy(new FetchError("timeout")));
-    req.on("error", (error) =>
-      reject(error instanceof FetchError ? error : new FetchError(errorCode(error))),
-    );
+    signal.addEventListener("abort", giveUp, { once: true });
+    req.on("error", (error) => fail(error instanceof FetchError ? error.code : errorCode(error)));
   });
 }
 
@@ -244,8 +256,9 @@ async function fetchFile(
   wanted: Wanted,
   maxBytes: number,
 ): Promise<Download> {
+  // One limit for the whole read, redirects and body included: a site cannot hold the reader
+  const signal = AbortSignal.timeout(options.timeoutMs ?? 10_000);
   const settings = {
-    timeoutMs: options.timeoutMs ?? 10_000,
     maxBytes: options.maxBytes ?? maxBytes,
     maxRedirects: options.maxRedirects ?? 5,
     lookup: options.lookup ?? safeLookup,
@@ -253,7 +266,7 @@ async function fetchFile(
   };
   let url = checkUrl(raw);
   for (let hop = 0; hop <= settings.maxRedirects; hop += 1) {
-    const { location, file } = await request(url, settings, wanted);
+    const { location, file } = await request(url, settings, wanted, signal);
     if (file) return file;
     url = checkUrl(new URL(location ?? "", url).href);
   }

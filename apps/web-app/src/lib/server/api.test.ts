@@ -90,6 +90,10 @@ describe("safeReturnPath", () => {
       "https://evil.test",
       "//evil.test",
       "/\\evil.test",
+      "/\t/evil.test",
+      "/\n/evil.test",
+      "/\r\\evil.test",
+      "/listes\n",
       "javascript:alert(1)",
     ]) {
       expect(safeReturnPath(unsafe)).toBe("/");

@@ -330,6 +330,22 @@ describe("a list link of a list for an event", () => {
 });
 
 describe("the secret, person by person", () => {
+  it("keeps the event as it is when a new date or delay would lift the secret at once", async () => {
+    clock = new Date("2026-12-10T08:00:00Z");
+    const change = (body: object) => manage(alex, "PATCH", `/events/${christmas}`, body);
+    for (const body of [{ date: "2026-12-01" }, { date: "2026-12-09", revealDelayDays: 365 }]) {
+      expect(await change(body)).toMatchObject({ status: 409, body: { error: "would_lift_secret" } });
+    }
+    const mine = (await manage(alex, "GET", "/events")).body.find(
+      (one: { id: string }) => one.id === christmas,
+    );
+    expect(mine).toMatchObject({ date: "2026-12-25", secretLifted: false, dateFrozen: false });
+    // Its settings saved again without a change, two days after the event, are no new date
+    clock = new Date("2026-12-27T07:00:00Z");
+    expect((await change({ date: mine.date, revealDelayDays: mine.revealDelayDays })).status).toBe(200);
+    expect((await change({ revealDelayDays: 0 })).body).toEqual({ error: "would_lift_secret" });
+  });
+
   it("lifts only for the person who lifts it, and freezes the date once lifted", async () => {
     clock = new Date("2026-12-27T08:00:00Z");
     expect((await manage(lea, "POST", `/events/${christmas}/reveal`)).body).toMatchObject({

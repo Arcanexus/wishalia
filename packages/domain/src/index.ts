@@ -208,12 +208,14 @@ export {
   canMoveEventDate,
   giftEvent,
   isListEnded,
+  liftsSecretAtOnce,
   memberRevealState,
   type EventMemberSecret,
   type EventRole,
   type EventVisibility,
   type GiftEventChoice,
 } from "./events.js";
+export { safeReturnPath } from "./return-path.js";
 export { cameAlong, copiedWish, giftListOf, type CopiedFields } from "./transfer.js";
 export {
   linkOfParticipationKey,

@@ -99,9 +99,10 @@ spec:
           envFrom:
             - configMapRef:
                 name: {{ include "wishalia.fullname" $ }}
-            {{- with $.Values.existingSecret }}
+            {{- /* The frontends, the only components exposed, hold no secret: they go through the API */}}
+            {{- if and $def.secrets $.Values.existingSecret }}
             - secretRef:
-                name: {{ . }}
+                name: {{ $.Values.existingSecret }}
             {{- end }}
           {{- with $.Values.startupProbe }}
           startupProbe:
