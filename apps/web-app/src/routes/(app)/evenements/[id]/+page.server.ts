@@ -3,8 +3,9 @@ import { appMessages } from "@wishalia/i18n/messages/app";
 
 import { removeAddress, saveAddress } from "#lib/server/addresses.ts";
 import { ApiError, apiJson } from "#lib/server/api.ts";
-import { giftsFor, givenOf, historiesOf, readEventForm } from "#lib/server/events.ts";
-import type { Gift, Given, Item, List, WishEvent } from "#lib/types.ts";
+import { historiesOf, readEventForm } from "#lib/server/events.ts";
+import { giftsView, type GiftsView } from "#lib/server/gifts-view.ts";
+import type { Item, List, WishEvent } from "#lib/types.ts";
 
 import type { Actions, PageServerLoad } from "./$types";
 
@@ -41,7 +42,7 @@ export const load: PageServerLoad = async (event) => {
   event.locals.christmas = found.kind === "christmas";
   // Who left only sees their secret, to lift it by hand (docs/events.md)
   if (found.left) {
-    return { event: found, selected: [], choices: [], gifts: {}, given: {}, attachable: [], listNames: {} };
+    return { event: found, selected: [], choices: [], given: null, attachable: [], listNames: {} };
   }
 
   const [selected, ...byList] = await Promise.all([
@@ -60,25 +61,22 @@ export const load: PageServerLoad = async (event) => {
     }))
     .filter((group) => group.items.length > 0);
 
-  // Who gave what: only once the secret is lifted, and the API gives nothing before (anti-spoil)
-  const gifts: Record<string, Gift[]> = {};
-  const given: Record<string, Given> = {};
+  // Who gave what, as the guests' view shows it: only once the secret is lifted, and the API gives
+  // nothing before (anti-spoil). A series comes with its volumes, given one by one
+  let given: GiftsView | null = null;
   if (found.secretLifted) {
-    // A series was given volume by volume: its gifts are those of its volumes
     const all = byList.flat();
-    const givenTo = (item: Item) =>
-      item.kind === "series" ? all.filter((volume) => volume.parentId === item.id) : [item];
+    const shown = selected.flatMap((item) => [
+      item,
+      ...(item.kind === "series"
+        ? all.filter((volume) => volume.parentId === item.id && !chosen.has(volume.id))
+        : []),
+    ]);
     const histories = await historiesOf(
       event,
-      selected.flatMap(givenTo).map((one) => one.id),
+      shown.map((item) => item.id),
     );
-    for (const item of selected) {
-      gifts[item.id] = givenTo(item).flatMap((one) => giftsFor(histories[one.id] ?? [], [id]));
-      // Complete or not, over every event it was given for, unless it can be given at each of them
-      const covering = giftsFor(histories[item.id] ?? [], item.repeatable ? [id] : undefined);
-      const covered = (gifts[item.id]?.length ?? 0) > 0 ? givenOf(item, covering) : null;
-      if (covered) given[item.id] = covered;
-    }
+    given = giftsView(shown, histories, id);
   }
 
   // The lists that may join it: the person's others, whatever event they are for now
@@ -86,7 +84,7 @@ export const load: PageServerLoad = async (event) => {
     .filter((list) => list.event?.id !== id)
     .map((list) => ({ id: list.id, name: list.name, event: list.event?.name ?? null }));
   const listNames = Object.fromEntries(lists.map((list) => [list.id, list.name]));
-  return { event: found, selected, choices, gifts, given, attachable, listNames };
+  return { event: found, selected, choices, given, attachable, listNames };
 };
 
 export const actions: Actions = {

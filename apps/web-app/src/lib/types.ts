@@ -194,20 +194,13 @@ export interface HistoryEntry {
 
 /** Who gave what to an item of an event, once its secret is lifted. */
 export interface Gift {
+  /** The event it was given for, null for none. */
+  eventId: string | null;
   name: string | null;
   amountCents: number | null;
   units: number | null;
   /** The word the guest left for the owner. */
   message: string | null;
-}
-
-/** How much of a wish the gifts the owner may see cover, once the secret is lifted. */
-export interface Given {
-  complete: boolean;
-  /** What was given in amounts, and the price or target it goes towards, when there is one. */
-  amounts: { totalCents: number; targetCents: number | null } | null;
-  /** The copies given out of those wanted, for a wish of several copies. */
-  copies: { given: number; wanted: number } | null;
 }
 
 export interface ShareLink {

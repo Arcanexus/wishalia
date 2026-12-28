@@ -122,9 +122,13 @@ You are never told whether something was given: the surprise stays whole. See
 ## Occasions
 
 « Events » gathers your occasions (a birthday, Christmas…) and the wishes of each. The secret lifts
-by itself at midnight on the last day of the delay (3 days after the event by default), and shows
-you who gave you what, so that you can say thank you. Can't wait? « Lift the secret » does it from
-the day after the event.
+by itself the day after the event, at midnight, and shows you who gave you what, so that you can say
+thank you. The organiser may keep it a few days longer, in the event's settings; « Lift the secret »
+then shows it to you without waiting, from the day after.
+
+If your list is for that event, it then looks the way your family sees it: the icon of each wish (to
+give, in progress, complete), the bar of shared gifts, who took part, with the amounts and the words
+they left. Your buttons are still there: edit, move, archive, reorder…
 
 A list can be **for an event**: in its settings (the cog), « The list's event » attaches it to an
 event, or creates one for it. All its wishes are then in it, and the event's date becomes the list's

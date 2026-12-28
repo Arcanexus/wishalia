@@ -252,8 +252,7 @@ describe("a public event, and leaving one", () => {
       event: left,
       selected: [],
       choices: [],
-      gifts: {},
-      given: {},
+      given: null,
       attachable: [],
       listNames: {},
     });

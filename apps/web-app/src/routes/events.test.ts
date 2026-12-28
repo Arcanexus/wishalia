@@ -81,8 +81,7 @@ describe("an event page", () => {
       event: wishEvent(),
       selected: [items(ITEM)],
       choices: [{ list: { id: LIST, name: "Mes envies" }, items: [items(OTHER)] }],
-      gifts: {},
-      given: {},
+      given: null,
       // The person's lists that may join it, and the names of the event's items' lists
       attachable: [{ id: LIST, name: "Mes envies", event: null }],
       listNames: { [LIST]: "Mes envies" },
@@ -110,8 +109,10 @@ describe("an event page", () => {
     });
     const event = at();
     expect((await run(eventPage, event)).value).toMatchObject({
-      gifts: { [ITEM]: [{ name: "Marie", amountCents: 1000, units: null }] },
-      given: { [ITEM]: { amounts: { totalCents: 1000 } } },
+      given: {
+        items: [{ id: ITEM, funding: { state: "in_progress", totalCents: 1000 } }],
+        gifts: { [ITEM]: [{ name: "Marie", amountCents: 1000, units: null }] },
+      },
     });
     expect(event.locals.christmas).toBe(false);
   });

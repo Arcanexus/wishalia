@@ -101,29 +101,33 @@ icon, once confirmed):
 
 ## The secret: at midnight, or by hand
 
-- **By itself**: for each person still in the event, the secret lifts at **midnight at the end of
-  the delay's last day**: with Christmas on the 25th and 3 days of delay, in the night of the 28th to
-  the 29th. A delay of 0 lifts it at midnight on the evening of the event. Midnight is that of
-  `TIME_ZONE` ([Configuration](configuration.md), `Europe/Paris` in the chart).
-- **By hand**: each person may lift theirs before, from the end of the event's day (the next
-  morning), and who left an event lifts it by hand only.
+- **By itself**: for each person still in the event, the secret lifts **the day after the event**, at
+  midnight on the evening of its day. The organiser may keep it longer: with a delay of 3 days,
+  Christmas on the 25th lifts in the night of the 28th to the 29th. Midnight is that of `TIME_ZONE`
+  ([Configuration](configuration.md), `Europe/Paris` in the chart).
+- **By hand**: each person may lift theirs before the end of the delay, from the end of the event's
+  day (the next morning), never sooner, and who left an event lifts it by hand only.
 
-The event's page says both: « Vous pourrez lever le secret à partir du 26 décembre 2026. Sans rien
-faire, il se lèvera tout seul le 28 décembre 2026 à minuit. »
+The delay was 3 days by default up to 1.0.3. An event made before keeps its own, which its organiser
+changes in its settings.
 
-The page of a list that is for the event says so too, once the day is over: « Ce qu'on vous offre
-reste secret jusqu'au 28 décembre 2026 à minuit. », with « Voir maintenant », which leads to the
-event's page to lift it by hand.
+The event's page says when. With a delay, the page of a list that is for the event says so too, once
+the day is over: « Ce qu'on vous offre reste secret jusqu'au 28 décembre 2026 à minuit. », with
+« Voir maintenant », which leads to the event's page to lift it by hand.
 
-![The day after: the list says until when the secret is kept](images/app-list-secret-kept.png)
+![With a delay, the list says until when the secret is kept](images/app-list-secret-kept.png)
 
-Once the secret is lifted, **the list and the event's page both show who gave what**, under each
-wish, and how far it went: a check when it was given in full, a clock when it was only given in part,
-with the amount (« 20 € sur 39 € ») or the copies (« 2 sur 4 »). Only the gifts whose secret is lifted
-are shown and counted: a gift for another event, still sealed, is not. A wish that can be given again
-at every event is judged on this one only.
+Once the secret is lifted, **the list and the event's page show what the guests see**: the same
+cards, with their status icons, the bar of a shared gift or a pool, the copies, who gave, and the
+gauge of what is complete, in progress or still to give. Under each wish come the amounts and the
+words left for the owner, which the guests do not see. Nobody needs the public view to read their own list,
+and the list keeps **all of its owner's buttons**: add, edit, received, move or copy, archive,
+delete, reorder, search.
 
-![The list once the secret is lifted: what was given, in full or in part](images/app-list-gifts.png)
+Only the gifts whose secret is lifted are shown and counted: a gift for another event, still sealed,
+is not. A wish that can be given again at every event is judged on this one only.
+
+![The list once the secret is lifted: the guests' cards, with the owner's buttons](images/app-list-gifts.png)
 
 ## The event's link
 

@@ -155,3 +155,44 @@ export function itemState(
   }
   return ratio > 0 ? "in_progress" : "free";
 }
+
+/** Where an item stands, as the public view draws it: its state, its amounts or copies. */
+export interface FundingSummary {
+  state: ItemState;
+  /** 0 to 1. */
+  progress: number;
+  totalCents?: Cents;
+  remainingCents?: Cents | null;
+  overshootCents?: Cents | null;
+  byEvent?: { eventId: string | null; amountCents: Cents }[];
+  reservedUnits?: number;
+  timesGiven?: number;
+}
+
+/**
+ * The figures of an item's gifts, for the guests and, once the secret is lifted, for the owner:
+ * the caller passes only the contributions the viewer may see (canSeeContributions).
+ */
+export function fundingSummary(
+  wish: WishFunding,
+  contributions: readonly ContributionFunding[],
+  eventId?: string | null,
+): FundingSummary {
+  const total = totalFunded(contributions);
+  const target = amountTarget(wish);
+  const byAmounts = {
+    totalCents: total,
+    remainingCents: target === null ? null : remainingToFund(target, total),
+    overshootCents: target === null ? null : overshoot(target, total),
+    byEvent: [...fundingByEvent(contributions)].map(([id, amountCents]) => ({ eventId: id, amountCents })),
+  };
+  return {
+    state: itemState(wish, contributions, eventId),
+    progress: progress(wish, contributions),
+    ...(wish.kind === "pool"
+      ? byAmounts
+      : // A gift shared by amounts also says how much is gathered and what is left of its price
+        { reservedUnits: reservedUnits(contributions), ...(takesShares(wish) ? byAmounts : {}) }),
+    ...(wish.repeatable ? { timesGiven: timesGiven(contributions) } : {}),
+  };
+}

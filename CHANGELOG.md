@@ -8,14 +8,20 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
-- Once the secret is lifted, a check or a clock says whether a wish was given in full or in part, with
-  the amount or the copies given, on the list's and the event's pages.
+- Once the secret is lifted, the owner's list and the event's page show the guests' own view: status
+  icons, bars, copies, who gave, the gauge of the whole, plus the amounts and the words left. The list
+  keeps all of its owner's buttons.
+
+### Changed
+
+- The secret of a new event lifts by itself the day after it, no longer after 3 days (migration 0020:
+  a default only). The events made before keep their delay, changed in their settings.
 
 ### Fixed
 
 - The page of a list that is for an event showed nothing of what was given, even once the event's
-  secret was lifted: only the event's page did. It now shows who gave what, and before that, once the
-  day is over, until when the secret is kept, with a link to lift it.
+  secret was lifted: only the event's page did. While a delay keeps the secret past the event's day,
+  the list now says until when, with a link to lift it.
 
 ## [1.0.3] - 2026-12-28
 

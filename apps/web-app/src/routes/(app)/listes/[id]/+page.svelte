@@ -18,10 +18,13 @@
   import Icon from "@wishalia/ui/Icon.svelte";
   import Menu from "@wishalia/ui/Menu.svelte";
   import { useI18n } from "@wishalia/ui/i18n.ts";
+  import type { PublicItem } from "@wishalia/ui/public/types.ts";
+  import { cardsOf } from "@wishalia/ui/public/view.ts";
   import { followLive, holding } from "@wishalia/ui/live.ts";
 
   import ConfirmDelete from "#lib/ConfirmDelete.svelte";
   import { deletions } from "#lib/undo.svelte.ts";
+  import GiftCards from "#lib/GiftCards.svelte";
   import Gifts from "#lib/Gifts.svelte";
   import ItemEditor from "#lib/ItemEditor.svelte";
   import ItemThumb from "#lib/ItemThumb.svelte";
@@ -339,6 +342,28 @@
   }
   const closed = $derived(own.filter((item) => item.status !== "open"));
 
+  // Once the secret is lifted, the wishes show as the guests see them, with who gave what
+  // (docs/events.md). The changes on their way show there too, before the server has them
+  const byItem = $derived(new Map(items.map((item) => [item.id, item])));
+  const revealed = $derived(
+    (data.given?.items ?? []).flatMap((card): PublicItem[] => {
+      const item = byItem.get(card.id);
+      if (!item) return [];
+      if (data.given?.gifts[card.id] || card.kind === "series") return [card];
+      return item.status === "archived" ? [] : [{ ...card, status: item.status }];
+    }),
+  );
+  const found = $derived.by(() => {
+    const kept = new Set(own.filter(matches).map((item) => item.id));
+    return revealed.filter((card) => kept.has(card.parentId ?? card.id));
+  });
+  /** What is kept folded at the bottom: received or archived, and not among the cards above. */
+  const aside = $derived.by(() => {
+    if (!data.given || ordering) return closed;
+    const above = new Set(revealed.map((card) => card.id));
+    return closed.filter((item) => !above.has(item.id));
+  });
+
   /** After a « Recharger »: the page shows « Lecture du lien… » and looks again, from the start. */
   const reread =
     () =>
@@ -585,7 +610,7 @@
         <Icon name="check" />{m.reorder.done}
       </a>
     {:else}
-      {#if hydrated && open.length > 3}
+      {#if hydrated && (data.given ? cardsOf(revealed) : open).length > 3}
         <div class="search">
           <label class="visually-hidden" for="chercher">{m.search.label}</label>
           <Icon name="search" />
@@ -618,9 +643,23 @@
     <!-- eslint-enable svelte/no-navigation-without-resolve -->
   </div>
   {#if words && !ordering}
-    <p class="muted found" role="status">{m.search.found(visible.length, open.length)}</p>
+    <p class="muted found" role="status">
+      {data.given
+        ? m.search.found(cardsOf(found).length, cardsOf(revealed).length)
+        : m.search.found(visible.length, open.length)}
+    </p>
   {/if}
-  {#if open.length === 0}
+  {#if data.given && !ordering}
+    <!-- The secret is lifted: the guests' own view, with who gave what, and the owner's buttons -->
+    <GiftCards
+      items={words ? found : revealed}
+      total={revealed}
+      gifts={data.given.gifts}
+      events={data.events}
+      scope="list"
+      extra={ownerTools}
+    />
+  {:else if open.length === 0}
     <p class="muted">{m.empty}</p>
   {:else}
     {#if form?.move && "error" in form.move}
@@ -731,71 +770,9 @@
                 </p>
                 <p class="muted help">{m.unreadableHelp}</p>
               {/if}
-              {#if data.gifts[item.id]?.length}<Gifts
-                  gifts={data.gifts[item.id] ?? []}
-                  given={data.given[item.id]}
-                  none=""
-                />{/if}
+              {#if data.gifts[item.id]?.length}<Gifts gifts={data.gifts[item.id] ?? []} none="" />{/if}
             </div>
-            <!-- The same icons, in the same order, on every card; « reload », only for a link, comes
-               first so that the others stay lined up from one card to the next -->
-            <div class="tools">
-              <form method="POST" action="?/status" use:enhance={setStatus(item, "received")}>
-                <input type="hidden" name="itemId" value={item.id} />
-                <input type="hidden" name="status" value="received" />
-                <IconButton icon="heart" label={m.receivedLabel(item.title)} tip={m.received} />
-              </form>
-              <IconButton
-                icon="pencil"
-                label={m.edit.label(item.title)}
-                tip={m.edit.tip}
-                href="?modifier={item.id}"
-                expanded={editing === item.id}
-                controls="edit-{item.id}"
-                onclick={() => toggleEdit(item.id)}
-              />
-              <!-- The actions used less often, behind « ⋯ » -->
-              <Menu icon="more" label={m.more(item.title)}>
-                {#if link && item.enrichment !== "pending"}
-                  <form method="POST" action="?/refresh" use:enhance={reread}>
-                    <input type="hidden" name="itemId" value={item.id} />
-                    <button type="submit" class="menu-item" aria-label={m.refresh.label(item.title)}>
-                      <Icon name="reload" />{m.refresh.tip}
-                    </button>
-                  </form>
-                {/if}
-                {#if data.lists.length > 0}
-                  <TransferDialog {item} listId={data.list.id} lists={data.lists} />
-                {/if}
-                <form method="POST" action="?/status" use:enhance={setStatus(item, "archived")}>
-                  <input type="hidden" name="itemId" value={item.id} />
-                  <input type="hidden" name="status" value="archived" />
-                  <button type="submit" class="menu-item" aria-label={m.archiveLabel(item.title)}>
-                    <Icon name="archive" />{m.archive}
-                  </button>
-                </form>
-                <hr class="menu-separator" />
-                <ConfirmDelete
-                  item
-                  label={m.deleteLabel(item.title)}
-                  tip={m.deleteTip}
-                  title={removal.itemTitle(item.title)}
-                  help={[removal.itemHelp, removal.guests, removal.archiveInstead]}
-                  action="?/deleteItem"
-                  fields={{ itemId: item.id, title: item.title }}
-                  undoable
-                  onconfirm={() => remove(item)}
-                />
-              </Menu>
-            </div>
-            {#if editing === item.id}
-              <ItemEditor
-                {item}
-                lists={data.lists}
-                failed={failedEdit(item)}
-                onclose={() => toggleEdit(item.id)}
-              />
-            {/if}
+            {@render itemTools(item)}
           {/if}
         </li>
       {/each}
@@ -803,11 +780,11 @@
   {/if}
 </section>
 
-{#if closed.length > 0}
+{#if aside.length > 0}
   <details class="closed">
-    <summary>{m.closed(closed.length)}</summary>
+    <summary>{m.closed(aside.length)}</summary>
     <ul class="items">
-      {#each closed as item (item.id)}
+      {#each aside as item (item.id)}
         <li class="card item">
           <ItemThumb {item} listId={data.list.id} {images} small />
           <div class="text">
@@ -818,61 +795,113 @@
               {#if item.kind === "series"}<span>· {s.volumes(volumesBy.get(item.id)?.length ?? 0)}</span>{/if}
             </p>
             {#if data.gifts[item.id]}
-              <Gifts
-                gifts={data.gifts[item.id] ?? []}
-                given={data.given[item.id]}
-                none={data.eventSecret?.lifted ? appMessages(i18n.locale).event.noGift : m.noGiftOutside}
-              />
+              <Gifts gifts={data.gifts[item.id] ?? []} none={m.noGiftOutside} />
             {/if}
           </div>
-          <div class="tools">
-            <form method="POST" action="?/status" use:enhance={setStatus(item, "open")}>
-              <input type="hidden" name="itemId" value={item.id} />
-              <input type="hidden" name="status" value="open" />
-              <IconButton icon="restore" label={m.reopenLabel(item.title)} tip={m.reopen} />
-            </form>
-            <ConfirmDelete
-              label={m.deleteLabel(item.title)}
-              tip={m.deleteTip}
-              title={removal.itemTitle(item.title)}
-              help={[item.kind === "series" ? removal.seriesHelp : removal.itemHelp, removal.guests]}
-              action="?/deleteItem"
-              fields={{ itemId: item.id, title: item.title }}
-              undoable
-              onconfirm={() => remove(item)}
-            />
-          </div>
+          {@render closedTools(item)}
         </li>
       {/each}
     </ul>
   </details>
 {/if}
 
-<!-- A series (docs/series.md): one card, as a wish with several copies, its volumes inside it -->
-{#snippet seriesCard(series: Item)}
-  {@const volumes = volumesBy.get(series.id) ?? []}
-  {@const wanted = volumes.filter((volume) => volume.status === "open")}
-  {@const total = seriesPriceCents(volumes)}
+<!-- What the owner does with a wish: the same buttons on their own card and, once the secret is
+     lifted, on the guests' one -->
+{#snippet itemTools(item: Item, onGuestCard = false)}
+  {@const link = webLink(item)}
+  <!-- The same icons, in the same order, on every card; « reload », only for a link, comes
+               first so that the others stay lined up from one card to the next -->
+  <div class="tools">
+    <form method="POST" action="?/status" use:enhance={setStatus(item, "received")}>
+      <input type="hidden" name="itemId" value={item.id} />
+      <input type="hidden" name="status" value="received" />
+      <IconButton icon="heart" label={m.receivedLabel(item.title)} tip={m.received} />
+    </form>
+    <IconButton
+      icon="pencil"
+      label={m.edit.label(item.title)}
+      tip={m.edit.tip}
+      href="?modifier={item.id}"
+      expanded={editing === item.id}
+      controls="edit-{item.id}"
+      onclick={() => toggleEdit(item.id)}
+    />
+    <!-- The actions used less often, behind « ⋯ » -->
+    <Menu icon="more" label={m.more(item.title)}>
+      {#if onGuestCard && images}
+        {@const change = item.image ? m.imageEdit : m.imageAdd}
+        <!-- The guests' card has no pencil on its image -->
+        <a
+          class="menu-item"
+          href={resolve("/(app)/listes/[id]/image/[itemId]", { id: data.list.id, itemId: item.id })}
+          aria-label={change.label(item.title)}
+        >
+          <Icon name={item.image ? "image" : "plus"} />{change.tip}
+        </a>
+      {/if}
+      {#if link && item.enrichment !== "pending"}
+        <form method="POST" action="?/refresh" use:enhance={reread}>
+          <input type="hidden" name="itemId" value={item.id} />
+          <button type="submit" class="menu-item" aria-label={m.refresh.label(item.title)}>
+            <Icon name="reload" />{m.refresh.tip}
+          </button>
+        </form>
+      {/if}
+      {#if data.lists.length > 0}
+        <TransferDialog {item} listId={data.list.id} lists={data.lists} />
+      {/if}
+      <form method="POST" action="?/status" use:enhance={setStatus(item, "archived")}>
+        <input type="hidden" name="itemId" value={item.id} />
+        <input type="hidden" name="status" value="archived" />
+        <button type="submit" class="menu-item" aria-label={m.archiveLabel(item.title)}>
+          <Icon name="archive" />{m.archive}
+        </button>
+      </form>
+      <hr class="menu-separator" />
+      <ConfirmDelete
+        item
+        label={m.deleteLabel(item.title)}
+        tip={m.deleteTip}
+        title={removal.itemTitle(item.title)}
+        help={[removal.itemHelp, removal.guests, removal.archiveInstead]}
+        action="?/deleteItem"
+        fields={{ itemId: item.id, title: item.title }}
+        undoable
+        onconfirm={() => remove(item)}
+      />
+    </Menu>
+  </div>
+  {#if editing === item.id}
+    <ItemEditor {item} lists={data.lists} failed={failedEdit(item)} onclose={() => toggleEdit(item.id)} />
+  {/if}
+{/snippet}
+
+{#snippet closedTools(item: Item)}
+  <div class="tools">
+    <form method="POST" action="?/status" use:enhance={setStatus(item, "open")}>
+      <input type="hidden" name="itemId" value={item.id} />
+      <input type="hidden" name="status" value="open" />
+      <IconButton icon="restore" label={m.reopenLabel(item.title)} tip={m.reopen} />
+    </form>
+    <ConfirmDelete
+      label={m.deleteLabel(item.title)}
+      tip={m.deleteTip}
+      title={removal.itemTitle(item.title)}
+      help={[item.kind === "series" ? removal.seriesHelp : removal.itemHelp, removal.guests]}
+      action="?/deleteItem"
+      fields={{ itemId: item.id, title: item.title }}
+      undoable
+      onconfirm={() => remove(item)}
+    />
+  </div>
+{/snippet}
+
+{#snippet seriesTools(series: Item)}
   <!-- The wishes that look like its volumes first, ticked, in their reading order -->
   {@const others = [
     ...inReadingOrder(candidates.filter((item) => belongs(item, series))),
     ...candidates.filter((item) => !belongs(item, series)),
   ]}
-  <ItemThumb
-    item={{ ...series, image: series.image ?? wanted.find((volume) => volume.image)?.image ?? null }}
-    listId={data.list.id}
-    {images}
-  />
-  <div class="text">
-    <h3>{series.title}</h3>
-    <p class="muted meta">
-      <span class="kind with-icon">
-        <Icon name="series" size="1.2rem" />{s.kind}
-      </span>
-      {#if total !== null}<span class="price">{s.total(i18n.fmt.money(total))}</span>{/if}
-    </p>
-    {#if series.notes}<p class="notes">{series.notes}</p>{/if}
-  </div>
   <div class="tools">
     <IconButton
       icon="pencil"
@@ -957,34 +986,9 @@
       {#if others.length > 0}<button type="submit">{s.gather.submit}</button>{/if}
     </form>
   {/if}
-  <!-- Folded by default; open once unfolded, while one of its volumes is being edited, and after
-       a volume is added to it, to show it. The volumes are lines, the open ones first -->
-  {#if volumes.length === 0}
-    <p class="muted wide">{s.empty}</p>
-  {:else}
-    {@const tiles = [...plannedVolumes(wanted), ...volumes.filter((volume) => volume.status !== "open")]}
-    {@const edited = volumes.find((volume) => volume.id === editing)}
-    <details
-      class="fold wide"
-      open={unfolded.has(series.id) || edited !== undefined}
-      ontoggle={(event) => fold(series.id, event.currentTarget.open)}
-    >
-      <summary><Icon name="chevronRight" size="1.2rem" />{s.volumes(volumes.length)}</summary>
-      <ol class="tiles" aria-label={s.volumes(volumes.length)}>
-        {#each tiles as volume (volume.id)}
-          {@render volumeTile(volume, series)}
-        {/each}
-      </ol>
-      {#if edited}
-        <ItemEditor
-          item={edited}
-          lists={data.lists}
-          failed={failedEdit(edited)}
-          onclose={() => toggleEdit(edited.id)}
-        />
-      {/if}
-    </details>
-  {/if}
+{/snippet}
+
+{#snippet addVolume(series: Item)}
   <!-- Adding a volume stays at hand, folded or not -->
   <div class="wide">
     <form
@@ -1015,8 +1019,169 @@
   </div>
 {/snippet}
 
-{#snippet volumeTile(volume: Item, series: Item)}
+{#snippet volumeTools(volume: Item)}
   {@const link = webLink(volume)}
+  {@const isOpen = volume.status === "open"}
+  <div class="tile-tools">
+    {#if isOpen}
+      <IconButton
+        icon="pencil"
+        label={m.edit.label(volume.title)}
+        tip={m.edit.tip}
+        href="?modifier={volume.id}"
+        expanded={editing === volume.id}
+        controls="edit-{volume.id}"
+        onclick={() => toggleEdit(volume.id)}
+      />
+    {/if}
+    <Menu icon="more" label={m.more(volume.title)}>
+      {#if link}
+        <a class="menu-item" href={link} rel="noopener noreferrer external" target="_blank">
+          <Icon name="external" />{host(link)}<span class="visually-hidden">{m.newTab}</span>
+        </a>
+      {/if}
+      {#if isOpen && images}
+        {@const words = volume.image ? m.imageEdit : m.imageAdd}
+        <a
+          class="menu-item"
+          href={resolve("/(app)/listes/[id]/image/[itemId]", { id: data.list.id, itemId: volume.id })}
+          aria-label={words.label(volume.title)}
+        >
+          <Icon name={volume.image ? "image" : "plus"} />{words.tip}
+        </a>
+      {/if}
+      {#if isOpen}
+        <form method="POST" action="?/status" use:enhance={setStatus(volume, "received")}>
+          <input type="hidden" name="itemId" value={volume.id} />
+          <input type="hidden" name="status" value="received" />
+          <button type="submit" class="menu-item" aria-label={m.receivedLabel(volume.title)}>
+            <Icon name="heart" />{m.received}
+          </button>
+        </form>
+        {#if link && volume.enrichment !== "pending"}
+          <form method="POST" action="?/refresh" use:enhance={reread}>
+            <input type="hidden" name="itemId" value={volume.id} />
+            <button type="submit" class="menu-item" aria-label={m.refresh.label(volume.title)}>
+              <Icon name="reload" />{m.refresh.tip}
+            </button>
+          </form>
+        {/if}
+      {:else}
+        <form method="POST" action="?/status" use:enhance={setStatus(volume, "open")}>
+          <input type="hidden" name="itemId" value={volume.id} />
+          <input type="hidden" name="status" value="open" />
+          <button type="submit" class="menu-item" aria-label={m.reopenLabel(volume.title)}>
+            <Icon name="restore" />{m.reopen}
+          </button>
+        </form>
+      {/if}
+      <form method="POST" action="?/takeOut" use:enhance>
+        <input type="hidden" name="itemId" value={volume.id} />
+        <button type="submit" class="menu-item" aria-label={s.takeOut.label(volume.title)}>
+          <Icon name="takeOut" />{s.takeOut.tip}
+        </button>
+      </form>
+      <hr class="menu-separator" />
+      <ConfirmDelete
+        item
+        label={m.deleteLabel(volume.title)}
+        tip={m.deleteTip}
+        title={removal.itemTitle(volume.title)}
+        help={[removal.itemHelp, removal.guests]}
+        action="?/deleteItem"
+        fields={{ itemId: volume.id, title: volume.title }}
+        undoable
+        onconfirm={() => remove(volume)}
+      />
+    </Menu>
+  </div>
+{/snippet}
+
+<!-- On a guests' card, once the secret is lifted: the owner's buttons (docs/events.md) -->
+{#snippet ownerTools(card: PublicItem)}
+  {@const item = byItem.get(card.id)}
+  {#if item?.kind === "series" && item.status === "open"}
+    {@const edited = volumesBy.get(item.id)?.find((volume) => volume.id === editing)}
+    <div class="under">
+      {@render seriesTools(item)}
+      {#if edited}
+        <ItemEditor
+          item={edited}
+          lists={data.lists}
+          failed={failedEdit(edited)}
+          onclose={() => toggleEdit(edited.id)}
+        />
+      {/if}
+      {@render addVolume(item)}
+    </div>
+  {:else if item?.parentId}
+    {@render volumeTools(item)}
+  {:else if item?.status === "open"}
+    <div class="under">{@render itemTools(item, true)}</div>
+  {:else if item}
+    <div class="under">
+      <p class="muted meta state">
+        <Icon name={item.status === "received" ? "heart" : "archive"} size="1rem" />
+        {item.status === "received" ? m.receivedState : m.archivedState}
+      </p>
+      {@render closedTools(item)}
+    </div>
+  {/if}
+{/snippet}
+
+<!-- A series (docs/series.md): one card, as a wish with several copies, its volumes inside it -->
+{#snippet seriesCard(series: Item)}
+  {@const volumes = volumesBy.get(series.id) ?? []}
+  {@const wanted = volumes.filter((volume) => volume.status === "open")}
+  {@const total = seriesPriceCents(volumes)}
+  <ItemThumb
+    item={{ ...series, image: series.image ?? wanted.find((volume) => volume.image)?.image ?? null }}
+    listId={data.list.id}
+    {images}
+  />
+  <div class="text">
+    <h3>{series.title}</h3>
+    <p class="muted meta">
+      <span class="kind with-icon">
+        <Icon name="series" size="1.2rem" />{s.kind}
+      </span>
+      {#if total !== null}<span class="price">{s.total(i18n.fmt.money(total))}</span>{/if}
+    </p>
+    {#if series.notes}<p class="notes">{series.notes}</p>{/if}
+  </div>
+  {@render seriesTools(series)}
+  <!-- Folded by default; open once unfolded, while one of its volumes is being edited, and after
+       a volume is added to it, to show it. The volumes are lines, the open ones first -->
+  {#if volumes.length === 0}
+    <p class="muted wide">{s.empty}</p>
+  {:else}
+    {@const tiles = [...plannedVolumes(wanted), ...volumes.filter((volume) => volume.status !== "open")]}
+    {@const edited = volumes.find((volume) => volume.id === editing)}
+    <details
+      class="fold wide"
+      open={unfolded.has(series.id) || edited !== undefined}
+      ontoggle={(event) => fold(series.id, event.currentTarget.open)}
+    >
+      <summary><Icon name="chevronRight" size="1.2rem" />{s.volumes(volumes.length)}</summary>
+      <ol class="tiles" aria-label={s.volumes(volumes.length)}>
+        {#each tiles as volume (volume.id)}
+          {@render volumeTile(volume, series)}
+        {/each}
+      </ol>
+      {#if edited}
+        <ItemEditor
+          item={edited}
+          lists={data.lists}
+          failed={failedEdit(edited)}
+          onclose={() => toggleEdit(edited.id)}
+        />
+      {/if}
+    </details>
+  {/if}
+  {@render addVolume(series)}
+{/snippet}
+
+{#snippet volumeTile(volume: Item, series: Item)}
   {@const isOpen = volume.status === "open"}
   {@const label = tileName(volume, series)}
   <li class="tile" class:done={!isOpen} data-id={volume.id}>
@@ -1045,84 +1210,8 @@
         <span class="reading failed">{m.unreadable}</span>
       </p>
     {/if}
-    {#if data.gifts[volume.id]?.length}<Gifts
-        gifts={data.gifts[volume.id] ?? []}
-        given={data.given[volume.id]}
-        none=""
-      />{/if}
-    <div class="tile-tools">
-      {#if isOpen}
-        <IconButton
-          icon="pencil"
-          label={m.edit.label(volume.title)}
-          tip={m.edit.tip}
-          href="?modifier={volume.id}"
-          expanded={editing === volume.id}
-          controls="edit-{volume.id}"
-          onclick={() => toggleEdit(volume.id)}
-        />
-      {/if}
-      <Menu icon="more" label={m.more(volume.title)}>
-        {#if link}
-          <a class="menu-item" href={link} rel="noopener noreferrer external" target="_blank">
-            <Icon name="external" />{host(link)}<span class="visually-hidden">{m.newTab}</span>
-          </a>
-        {/if}
-        {#if isOpen && images}
-          {@const words = volume.image ? m.imageEdit : m.imageAdd}
-          <a
-            class="menu-item"
-            href={resolve("/(app)/listes/[id]/image/[itemId]", { id: data.list.id, itemId: volume.id })}
-            aria-label={words.label(volume.title)}
-          >
-            <Icon name={volume.image ? "image" : "plus"} />{words.tip}
-          </a>
-        {/if}
-        {#if isOpen}
-          <form method="POST" action="?/status" use:enhance={setStatus(volume, "received")}>
-            <input type="hidden" name="itemId" value={volume.id} />
-            <input type="hidden" name="status" value="received" />
-            <button type="submit" class="menu-item" aria-label={m.receivedLabel(volume.title)}>
-              <Icon name="heart" />{m.received}
-            </button>
-          </form>
-          {#if link && volume.enrichment !== "pending"}
-            <form method="POST" action="?/refresh" use:enhance={reread}>
-              <input type="hidden" name="itemId" value={volume.id} />
-              <button type="submit" class="menu-item" aria-label={m.refresh.label(volume.title)}>
-                <Icon name="reload" />{m.refresh.tip}
-              </button>
-            </form>
-          {/if}
-        {:else}
-          <form method="POST" action="?/status" use:enhance={setStatus(volume, "open")}>
-            <input type="hidden" name="itemId" value={volume.id} />
-            <input type="hidden" name="status" value="open" />
-            <button type="submit" class="menu-item" aria-label={m.reopenLabel(volume.title)}>
-              <Icon name="restore" />{m.reopen}
-            </button>
-          </form>
-        {/if}
-        <form method="POST" action="?/takeOut" use:enhance>
-          <input type="hidden" name="itemId" value={volume.id} />
-          <button type="submit" class="menu-item" aria-label={s.takeOut.label(volume.title)}>
-            <Icon name="takeOut" />{s.takeOut.tip}
-          </button>
-        </form>
-        <hr class="menu-separator" />
-        <ConfirmDelete
-          item
-          label={m.deleteLabel(volume.title)}
-          tip={m.deleteTip}
-          title={removal.itemTitle(volume.title)}
-          help={[removal.itemHelp, removal.guests]}
-          action="?/deleteItem"
-          fields={{ itemId: volume.id, title: volume.title }}
-          undoable
-          onconfirm={() => remove(volume)}
-        />
-      </Menu>
-    </div>
+    {#if data.gifts[volume.id]?.length}<Gifts gifts={data.gifts[volume.id] ?? []} none="" />{/if}
+    {@render volumeTools(volume)}
   </li>
 {/snippet}
 
@@ -1218,6 +1307,15 @@
   .ends.ended {
     color: var(--text-2);
     font-weight: 400;
+  }
+  .under {
+    margin-top: 0.75rem;
+  }
+  .under > .tools {
+    justify-content: flex-end;
+  }
+  .under > .state {
+    margin: 0 0 0.5rem;
   }
   .kept {
     display: flex;

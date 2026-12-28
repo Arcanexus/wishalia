@@ -22,6 +22,7 @@
     scope,
     label = null,
     children,
+    footer,
   }: {
     item: PublicItem;
     events: PublicEvent[];
@@ -29,6 +30,8 @@
     /** A volume inside its series' card (docs/series.md): its short name (« T30 »), a smaller row. */
     label?: string | null;
     children?: Snippet;
+    /** Under the whole card, its image included: the owner's buttons once their secret is lifted. */
+    footer?: Snippet;
   } = $props();
   const nested = $derived(label !== null);
 
@@ -165,9 +168,14 @@
     {/if}
     {@render children?.()}
   </div>
+  {#if footer}<div class="footer">{@render footer()}</div>{/if}
 </li>
 
 <style>
+  .footer {
+    grid-column: 1 / -1;
+    min-width: 0;
+  }
   .updating {
     display: flex;
     align-items: center;

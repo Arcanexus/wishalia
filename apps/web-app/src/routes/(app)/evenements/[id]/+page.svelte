@@ -1,6 +1,6 @@
 <script lang="ts">
   import { untrack } from "svelte";
-  import Gifts from "#lib/Gifts.svelte";
+  import GiftCards from "#lib/GiftCards.svelte";
   import { enhance } from "$app/forms";
   import { invalidateAll } from "$app/navigation";
   import { resolve } from "$app/paths";
@@ -16,6 +16,8 @@
   import IconButton from "#lib/IconButton.svelte";
   import SaveStatus from "#lib/SaveStatus.svelte";
   import Icon from "@wishalia/ui/Icon.svelte";
+
+  import type { Item } from "#lib/types.ts";
 
   import type { PageProps } from "./$types";
 
@@ -112,6 +114,22 @@
   {/if}
 </div>
 
+{#snippet inEvent(item: Item)}
+  {#if item.throughList}
+    <!-- In it with its whole list: the list leaves the event, not one of its wishes -->
+    <span class="muted through">
+      <Icon name="list" />{m.throughList(data.listNames[item.listId] ?? "")}
+    </span>
+  {:else}
+    <form method="POST" action="?/removeItem" use:enhance>
+      <input type="hidden" name="itemId" value={item.id} />
+      <button type="submit" class="secondary" aria-label={m.removeLabel(item.title)}>
+        {m.remove}
+      </button>
+    </form>
+  {/if}
+{/snippet}
+
 {#snippet secret()}
   <section class="card secret" id="secret" aria-labelledby="secret-titre">
     <h2 id="secret-titre">{m.secret}</h2>
@@ -135,8 +153,12 @@
           <button type="submit" class="accent">{m.lift}</button>
         </form>
       {:else}
-        <p>{m.kept}<strong>{i18n.fmt.date(dayAfter)}</strong>.</p>
-        {#if event.autoRevealOn}<p class="auto">
+        {#if event.autoRevealOn === event.date}
+          <p class="auto"><Icon name="clock" />{m.dayAfter(i18n.fmt.date(dayAfter))}</p>
+        {:else}
+          <p>{m.kept}<strong>{i18n.fmt.date(dayAfter)}</strong>.</p>
+        {/if}
+        {#if event.autoRevealOn && event.autoRevealOn !== event.date}<p class="auto">
             <Icon name="clock" />{m.autoOn(i18n.fmt.date(event.autoRevealOn))}
           </p>{/if}
       {/if}
@@ -252,31 +274,25 @@
     <h2 id="choisies-titre">{m.wishes(data.selected.length)}</h2>
     {#if data.selected.length === 0}
       <p class="muted">{m.none}</p>
+    {:else if data.given}
+      <!-- The secret is lifted: the guests' own view, with who gave what (docs/events.md) -->
+      <GiftCards items={data.given.items} gifts={data.given.gifts} events={[event]} scope="event">
+        {#snippet extra(card)}
+          {@const item = data.selected.find((candidate) => candidate.id === card.id)}
+          {#if item && !item.parentId}<div class="in-event">{@render inEvent(item)}</div>{/if}
+        {/snippet}
+      </GiftCards>
     {:else}
       <ul class="items">
         {#each data.selected as item (item.id)}
-          {@const gifts = data.gifts[item.id]}
           <li class="card item">
             <div class="text">
               <h3>{item.title}</h3>
               {#if item.priceCents !== null}<p class="muted meta">
                   {i18n.fmt.money(item.priceCents)}
                 </p>{/if}
-              {#if gifts}<Gifts {gifts} given={data.given[item.id]} none={m.noGift} />{/if}
             </div>
-            {#if item.throughList}
-              <!-- In it with its whole list: the list leaves the event, not one of its wishes -->
-              <span class="muted through">
-                <Icon name="list" />{m.throughList(data.listNames[item.listId] ?? "")}
-              </span>
-            {:else}
-              <form method="POST" action="?/removeItem" use:enhance>
-                <input type="hidden" name="itemId" value={item.id} />
-                <button type="submit" class="secondary" aria-label={m.removeLabel(item.title)}>
-                  {m.remove}
-                </button>
-              </form>
-            {/if}
+            {@render inEvent(item)}
           </li>
         {/each}
       </ul>
@@ -637,6 +653,9 @@
     display: inline-flex;
     align-items: center;
     gap: 0.5rem;
+  }
+  .in-event {
+    margin-top: 0.75rem;
   }
   .through {
     display: flex;

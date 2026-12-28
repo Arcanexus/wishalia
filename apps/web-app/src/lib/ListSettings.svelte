@@ -9,7 +9,7 @@
   import { useI18n } from "@wishalia/ui/i18n.ts";
 
   import { autosave, type SaveState } from "./autosave.ts";
-  import { suggestAddress } from "@wishalia/domain";
+  import { DEFAULT_REVEAL_DELAY_DAYS, suggestAddress } from "@wishalia/domain";
 
   import AddressEditor from "./AddressEditor.svelte";
   import ConfirmDelete from "./ConfirmDelete.svelte";
@@ -91,7 +91,7 @@
           name: form.newEvent.name ?? "",
           kind: form.newEvent.kind ?? "other",
           date: form.newEvent.date ?? "",
-          revealDelayDays: form.newEvent.revealDelayDays ?? 3,
+          revealDelayDays: form.newEvent.revealDelayDays ?? DEFAULT_REVEAL_DELAY_DAYS,
         }
       : null,
   );

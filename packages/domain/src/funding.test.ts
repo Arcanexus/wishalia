@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   amountTarget,
   fundingByEvent,
+  fundingSummary,
   itemState,
   overshoot,
   progress,
@@ -178,5 +179,29 @@ describe("a gift shared by amounts", () => {
     expect(progress(unique, [pledge("e1", 5000)])).toBe(UNPRICED_SHARED_PROGRESS);
     expect(itemState(unique, [pledge("e1", 5000), pledge("e2", 900000)])).toBe("in_progress");
     expect(progress({ ...unique, repeatable: true }, [pledge("e1", 5000)])).toBe(0);
+  });
+});
+
+describe("fundingSummary", () => {
+  it("gives the figures each kind of item shows", () => {
+    expect(fundingSummary(pool, [pledge("e1", 8000), pledge("e2", 3000)])).toEqual({
+      state: "complete",
+      progress: 1,
+      totalCents: 11000,
+      remainingCents: 0,
+      overshootCents: 1000,
+      byEvent: [
+        { eventId: "e1", amountCents: 8000 },
+        { eventId: "e2", amountCents: 3000 },
+      ],
+    });
+    expect(fundingSummary(quantity, [reserve("e1", 2)])).toEqual({
+      state: "in_progress",
+      progress: 0.5,
+      reservedUnits: 2,
+    });
+    expect(
+      fundingSummary({ kind: "unique", repeatable: true }, [reserve("e1"), reserve("e2")], "e3"),
+    ).toMatchObject({ state: "free", timesGiven: 2 });
   });
 });

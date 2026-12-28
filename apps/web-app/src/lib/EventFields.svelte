@@ -1,5 +1,6 @@
 <script lang="ts">
   import { appMessages } from "@wishalia/i18n/messages/app";
+  import { DEFAULT_REVEAL_DELAY_DAYS } from "@wishalia/domain";
   import { useI18n } from "@wishalia/ui/i18n.ts";
 
   import { EVENT_KINDS } from "./format.ts";
@@ -22,7 +23,7 @@
   // What is typed stays in the fields when an error appears, until other values come
   let name = $derived(values?.name ?? "");
   let date = $derived(values?.date ?? "");
-  let delay = $derived(values?.revealDelayDays ?? 3);
+  let delay = $derived(values?.revealDelayDays ?? DEFAULT_REVEAL_DELAY_DAYS);
   const field = (which: string) =>
     error === `invalid_${which}` || (error === "would_lift_secret" && (which === "date" || which === "delay"))
       ? "true"

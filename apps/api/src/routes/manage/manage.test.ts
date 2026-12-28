@@ -386,9 +386,9 @@ describe("events", () => {
     });
     expect(status).toBe(201);
     expect(body).toMatchObject({
-      revealDelayDays: 3,
+      revealDelayDays: 0,
       revealAvailableAt: "2026-12-26T00:00:00.000Z",
-      autoRevealOn: "2026-12-28",
+      autoRevealOn: "2026-12-25",
       canReveal: false,
       secretLifted: false,
     });
@@ -432,7 +432,12 @@ describe("anti-spoil on /manage", () => {
   it("never returns contributions, and seals them in the history until the secret is lifted", async () => {
     clock = new Date("2026-12-20T10:00:00Z");
     const event = (
-      await as(owner, "POST", "/events", { name: "Noël famille", kind: "christmas", date: "2026-12-25" })
+      await as(owner, "POST", "/events", {
+        name: "Noël famille",
+        kind: "christmas",
+        date: "2026-12-25",
+        revealDelayDays: 3,
+      })
     ).body;
     const item = await quickAdd(owner, "Robot cuisine");
     await as(owner, "PATCH", `/items/${item.id}`, { kind: "pool", targetCents: 30000 });

@@ -93,6 +93,7 @@ describe("an event made from a list", () => {
       name: "Noël en famille",
       kind: "christmas",
       date: "2026-12-25",
+      revealDelayDays: 3,
       listId: alexList,
     });
     expect(created.status).toBe(201);
