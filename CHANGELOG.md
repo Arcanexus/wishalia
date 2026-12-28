@@ -6,6 +6,11 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [1.0.5] - 2026-12-28
+
+Lifting the secret of an event also shows the gifts made on its list before it was for the event.
+Migration 0021 runs by itself; nothing to change in the settings.
+
 ### Fixed
 
 - Once the secret of an event is lifted, its list also shows the gifts made before the list was for the
