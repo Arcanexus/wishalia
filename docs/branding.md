@@ -45,8 +45,8 @@ each theme and mode without a variant. Drawings: `packages/ui/src/list-icons.ts`
 
 The buttons of the apps are icons whenever an icon says the thing clearly, from one set
 (`packages/ui/src/icons.ts`, drawn by `@wishalia/ui/Icon.svelte`): plain strokes on a 24 × 24 grid,
-in the colour of the text, so that they follow every theme and mode. A pencil edits, a heart marks
-received, a box archives, a bin deletes (in the danger colour), two turning arrows reload, an eye
+in the colour of the text, so that they follow every theme and mode. A pencil edits, a gift that opens marks
+received, a heart « Mes cadeaux », a box archives, a bin deletes (in the danger colour), two turning arrows reload, an eye
 previews, three linked dots share, a cog opens settings, a cross closes. Books on a shelf mark a
 series, lines with an arrow put wishes into it, an arrow leaving its box takes a volume out, four
 apart squares undo it. Three small rings (« ⋯ ») open a card's menu of the less used actions, a

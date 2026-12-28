@@ -794,7 +794,7 @@
           <div class="text">
             <h3>{item.title}</h3>
             <p class="muted meta state">
-              <Icon name={item.status === "received" ? "heart" : "archive"} size="1rem" />
+              <Icon name={item.status === "received" ? "giftOpen" : "archive"} size="1rem" />
               {item.status === "received" ? m.receivedState : m.archivedState}
               {#if item.kind === "series"}<span>· {s.volumes(volumesBy.get(item.id)?.length ?? 0)}</span>{/if}
             </p>
@@ -811,19 +811,13 @@
 
 <!-- What the owner does with a wish: the same buttons on their own card and, once the secret is
      lifted, on the guests' one -->
-<!-- « Je l'ai reçu »: in words on what was given, once the secret is lifted, a heart elsewhere. Never
-     on a wish given again at every occasion: it stays on the list -->
+<!-- « Je l'ai reçu », a gift that opens. Never on a wish given again at every occasion: it stays on
+     the list -->
 {#snippet receive(item: Item)}
   <form method="POST" action="?/status" use:enhance={setStatus(item, "received")}>
     <input type="hidden" name="itemId" value={item.id} />
     <input type="hidden" name="status" value="received" />
-    {#if data.given?.gifts[item.id] && !ordering}
-      <button type="submit" class="secondary with-icon receive" aria-label={m.receivedLabel(item.title)}>
-        <Icon name="heart" size="1.2rem" />{m.received}
-      </button>
-    {:else}
-      <IconButton icon="heart" label={m.receivedLabel(item.title)} tip={m.received} />
-    {/if}
+    <IconButton icon="giftOpen" label={m.receivedLabel(item.title)} tip={m.received} />
   </form>
 {/snippet}
 
@@ -1044,7 +1038,7 @@
     {#if wasGiven && isOpen && !volume.repeatable}
       {@render receive(volume)}
     {:else if wasGiven && volume.status === "received"}
-      <span class="got with-icon"><Icon name="heart" size="1.2rem" />{m.receivedState}</span>
+      <span class="got with-icon"><Icon name="giftOpen" size="1.2rem" />{m.receivedState}</span>
     {/if}
     {#if isOpen}
       <IconButton
@@ -1079,7 +1073,7 @@
             <input type="hidden" name="itemId" value={volume.id} />
             <input type="hidden" name="status" value="received" />
             <button type="submit" class="menu-item" aria-label={m.receivedLabel(volume.title)}>
-              <Icon name="heart" />{m.received}
+              <Icon name="giftOpen" />{m.received}
             </button>
           </form>
         {/if}
@@ -1151,7 +1145,7 @@
           class:got={item.status === "received"}
           class:muted={item.status !== "received"}
         >
-          <Icon name={item.status === "received" ? "heart" : "archive"} size="1.2rem" />
+          <Icon name={item.status === "received" ? "giftOpen" : "archive"} size="1.2rem" />
           {item.status === "received" ? m.receivedState : m.archivedState}
         </span>
         {@render closedTools(item)}
@@ -1222,7 +1216,7 @@
     <p class="muted meta tile-meta">
       {#if !isOpen}
         <span class="with-icon">
-          <Icon name={volume.status === "received" ? "heart" : "archive"} size="1rem" />
+          <Icon name={volume.status === "received" ? "giftOpen" : "archive"} size="1rem" />
           {volume.status === "received" ? m.receivedState : m.archivedState}
         </span>
       {:else if volume.priceCents !== null}
@@ -1350,10 +1344,6 @@
     align-items: center;
     justify-content: flex-end;
     gap: 0.75rem;
-  }
-  .receive {
-    padding-inline: 0.7rem;
-    white-space: nowrap;
   }
   .got {
     color: var(--link);

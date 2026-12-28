@@ -154,8 +154,8 @@ in the same order and lined up from one card to the next. An item without an ima
 square, an empty frame, so that nothing moves; while its link is read, the square breathes. Two
 icons stay in sight, each with its words in a tip, and the others wait in a menu:
 
-- a **heart**, « Je l'ai reçu »: the item is received (in words on what was given, once the secret is
-  lifted; none on a gift « À chaque occasion », never received);
+- a **gift that opens**, « Je l'ai reçu »: the item is received (none on a gift « À chaque
+  occasion », never received);
 - a **pencil**, « Modifier »: the item opens in place, under its card;
 - **three small rings**, « Plus d'actions »: a menu with « Recharger » for an item with a link (its
   link is read again, a new price, a better photo; what the person typed or sent stays, see
@@ -170,7 +170,7 @@ how many it found (« 2 envies sur 9 »). The cross empties it.
 
 Over the image's corner, a small pencil leads to the item's images (a « + » on an empty frame), as
 the count of images sits over the other corner. Received and archived items wait under « Reçues et
-archivées », with a heart or a box, where the arrow coming back puts them back in the list. Every
+archivées », with an open gift or a box, where the arrow coming back puts them back in the list. Every
 change lands in the item's history. See [Archiving and deleting](archive-delete.md).
 
 ![The items of a list, each in the same grid](images/app-list-items.png)

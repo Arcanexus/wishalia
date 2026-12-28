@@ -5,6 +5,7 @@
   import Gallery from "../Gallery.svelte";
   import Icon from "../Icon.svelte";
   import { useI18n } from "../i18n.ts";
+  import { ICONS } from "../icons.ts";
   import StageIcon from "../StageIcon.svelte";
   import Copies from "./Copies.svelte";
   import Givers from "./Givers.svelte";
@@ -102,10 +103,7 @@
                 <circle class="fill" cx="12" cy="12" r="10" />
                 <path class="mark" d="M7.5 12.5l3 3 6-6.5" />
               {:else}
-                <path
-                  class="fill"
-                  d="M12 20.5s-7.5-4.6-7.5-10A4.3 4.3 0 0 1 12 7.7a4.3 4.3 0 0 1 7.5 2.8c0 5.4-7.5 10-7.5 10z"
-                />
+                {#each ICONS.giftOpen as d (d)}<path {d} />{/each}
               {/if}
             </svg>
           </span>
@@ -254,15 +252,15 @@
   .status.free svg {
     stroke: var(--accent);
   }
-  .status.progress svg {
+  .status.progress svg,
+  .status.received svg {
     stroke: var(--action);
   }
   .status.progress .fill {
     fill: var(--action);
     stroke: none;
   }
-  .status.done .fill,
-  .status.received .fill {
+  .status.done .fill {
     fill: var(--progress);
     stroke: none;
   }
