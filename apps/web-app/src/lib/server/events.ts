@@ -1,7 +1,15 @@
 import { fail, type RequestEvent } from "@sveltejs/kit";
+import {
+  amountTarget,
+  cents,
+  progress,
+  reservedUnits,
+  totalFunded,
+  type WishFunding,
+} from "@wishalia/domain";
 
 import { apiJson } from "#lib/server/api.ts";
-import type { EventKind, Gift, HistoryEntry } from "#lib/types.ts";
+import type { EventKind, Gift, Given, HistoryEntry, Item } from "#lib/types.ts";
 
 type FormEvent = Pick<RequestEvent, "request">;
 
@@ -43,11 +51,12 @@ export async function readEventForm(event: FormEvent, key: "create" | "update" |
 }
 
 /**
- * Who gave what to an item for one event (or for none: null), from its history: the contributions and reservations
- * of that event, without the withdrawn ones. The API only gives these entries once the secret of
- * the event is lifted (anti-spoil): before, the list is empty.
+ * Who gave what to an item for some events (null: for none), or for all of them without `eventIds`,
+ * from its history: the contributions and reservations, without the withdrawn ones. The API only
+ * gives these entries once the secret that keeps them is lifted (anti-spoil): before, the list is
+ * empty.
  */
-export function giftsFor(history: readonly HistoryEntry[], eventId: string | null): Gift[] {
+export function giftsFor(history: readonly HistoryEntry[], eventIds?: readonly (string | null)[]): Gift[] {
   const withdrawn = new Set(
     history
       .filter((entry) => entry.type === "contribution_withdrawn")
@@ -57,7 +66,7 @@ export function giftsFor(history: readonly HistoryEntry[], eventId: string | nul
     .filter(
       (entry) =>
         (entry.type === "contribution_added" || entry.type === "reserved") &&
-        (entry.payload.eventId ?? null) === eventId &&
+        (!eventIds || eventIds.includes((entry.payload.eventId as string | undefined) ?? null)) &&
         !withdrawn.has(entry.payload.contributionId),
     )
     .map((entry) => ({
@@ -66,6 +75,34 @@ export function giftsFor(history: readonly HistoryEntry[], eventId: string | nul
       units: typeof entry.payload.units === "number" ? entry.payload.units : null,
       message: typeof entry.payload.message === "string" ? entry.payload.message : null,
     }));
+}
+
+/**
+ * How much of an item these gifts cover, by the same rule as the guests' view (`progress`), or null
+ * without any. It only counts the gifts it is given, those the API let through: never a sealed one.
+ */
+export function givenOf(item: Item, gifts: readonly Gift[]): Given | null {
+  if (gifts.length === 0) return null;
+  const wish: WishFunding = {
+    kind: item.kind,
+    repeatable: item.repeatable,
+    targetCents: item.targetCents === null ? null : cents(item.targetCents),
+    quantity: item.quantity,
+    priceCents: item.priceCents === null ? null : cents(item.priceCents),
+  };
+  const contributions = gifts.map((gift) => ({
+    eventId: null,
+    status: "active" as const,
+    amountCents: gift.amountCents === null ? null : cents(gift.amountCents),
+    // A reservation without a number of copies is one copy
+    units: gift.amountCents === null ? (gift.units ?? 1) : null,
+  }));
+  const units = reservedUnits(contributions);
+  return {
+    complete: progress(wish, contributions) >= 1,
+    amounts: units === 0 ? { totalCents: totalFunded(contributions), targetCents: amountTarget(wish) } : null,
+    copies: item.kind === "quantity" ? { given: units, wanted: Math.max(1, item.quantity ?? 1) } : null,
+  };
 }
 
 /** The most items the API gives the history of at once. */

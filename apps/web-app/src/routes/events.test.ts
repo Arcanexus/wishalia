@@ -58,7 +58,16 @@ describe("the events page", () => {
 });
 
 describe("an event page", () => {
-  const items = (id: string, status = "open") => ({ id, title: id.slice(-2), status, priceCents: null });
+  const items = (id: string, status = "open") => ({
+    id,
+    title: id.slice(-2),
+    status,
+    kind: "unique",
+    repeatable: false,
+    priceCents: null,
+    targetCents: null,
+    quantity: null,
+  });
 
   it("shows the chosen items, what can still be chosen, and turns Christmas for a Christmas event", async () => {
     const api = fakeApi({
@@ -73,6 +82,7 @@ describe("an event page", () => {
       selected: [items(ITEM)],
       choices: [{ list: { id: LIST, name: "Mes envies" }, items: [items(OTHER)] }],
       gifts: {},
+      given: {},
       // The person's lists that may join it, and the names of the event's items' lists
       attachable: [{ id: LIST, name: "Mes envies", event: null }],
       listNames: { [LIST]: "Mes envies" },
@@ -101,6 +111,7 @@ describe("an event page", () => {
     const event = at();
     expect((await run(eventPage, event)).value).toMatchObject({
       gifts: { [ITEM]: [{ name: "Marie", amountCents: 1000, units: null }] },
+      given: { [ITEM]: { amounts: { totalCents: 1000 } } },
     });
     expect(event.locals.christmas).toBe(false);
   });

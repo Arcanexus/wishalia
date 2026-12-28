@@ -111,6 +111,20 @@ icon, once confirmed):
 The event's page says both: « Vous pourrez lever le secret à partir du 26 décembre 2026. Sans rien
 faire, il se lèvera tout seul le 28 décembre 2026 à minuit. »
 
+The page of a list that is for the event says so too, once the day is over: « Ce qu'on vous offre
+reste secret jusqu'au 28 décembre 2026 à minuit. », with « Voir maintenant », which leads to the
+event's page to lift it by hand.
+
+![The day after: the list says until when the secret is kept](images/app-list-secret-kept.png)
+
+Once the secret is lifted, **the list and the event's page both show who gave what**, under each
+wish, and how far it went: a check when it was given in full, a clock when it was only given in part,
+with the amount (« 20 € sur 39 € ») or the copies (« 2 sur 4 »). Only the gifts whose secret is lifted
+are shown and counted: a gift for another event, still sealed, is not. A wish that can be given again
+at every event is judged on this one only.
+
+![The list once the secret is lifted: what was given, in full or in part](images/app-list-gifts.png)
+
 ## The event's link
 
 Any of the event's people may make a share link for it (« Partager cet événement »). It shows

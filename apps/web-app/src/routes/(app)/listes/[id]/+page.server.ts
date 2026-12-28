@@ -27,8 +27,8 @@ import {
   saveListEvent,
   saveListSettings,
 } from "#lib/server/lists.ts";
-import { giftsFor, historiesOf } from "#lib/server/events.ts";
-import type { Gift, Item, List, ShareLink, WishEvent } from "#lib/types.ts";
+import { giftsFor, givenOf, historiesOf } from "#lib/server/events.ts";
+import type { Gift, Given, Item, List, ShareLink, WishEvent } from "#lib/types.ts";
 
 import type { Actions, PageServerLoad } from "./$types";
 
@@ -63,22 +63,44 @@ export const load: PageServerLoad = async (event) => {
   // The lists an item can move to
   const others = lists.filter((candidate) => !candidate.archivedAt);
 
-  // Who gave what outside any event, where its secret is lifted: the whole list once the owner
-  // lifted it, or each received item (the default). The API gives nothing before (anti-spoil).
-  const lifted = items.filter((item) =>
-    list.revealMode === "manual" ? list.secretLifted : item.status === "received",
+  // Who gave what, where its secret is lifted. The API gives nothing before (anti-spoil), and the
+  // histories are only asked for where there may be something: outside any event, the whole list
+  // once the owner lifted it, or each received item (the default); for an event, every item once
+  // the secret of one of theirs is lifted (docs/events.md).
+  const listEvent = events.find((candidate) => candidate.id === list.event?.id);
+  const outside = new Set(
+    items
+      .filter((item) => (list.revealMode === "manual" ? list.secretLifted : item.status === "received"))
+      .map((item) => item.id),
   );
+  const asked = events.some((candidate) => candidate.secretLifted)
+    ? items
+    : items.filter((item) => outside.has(item.id));
   const histories = await historiesOf(
     event,
-    lifted.map((item) => item.id),
+    asked.map((item) => item.id),
   );
   const gifts: Record<string, Gift[]> = {};
-  for (const item of lifted) gifts[item.id] = giftsFor(histories[item.id] ?? [], null);
+  const given: Record<string, Given> = {};
+  for (const item of asked) {
+    // What can be given again at every event is judged on this one only
+    const only = item.repeatable ? [null, list.event?.id ?? null] : undefined;
+    const found = giftsFor(histories[item.id] ?? [], only);
+    // « Nobody gave it » is only said where the secret is lifted
+    if (found.length > 0 || outside.has(item.id) || listEvent?.secretLifted) gifts[item.id] = found;
+    const covered = givenOf(item, found);
+    if (covered) given[item.id] = covered;
+  }
   return {
     list,
     items,
     lists: others,
     gifts,
+    given,
+    // Where the owner's own secret of the list's event stands, once its day is over
+    eventSecret: listEvent?.canReveal
+      ? { lifted: listEvent.secretLifted, autoRevealOn: listEvent.autoRevealOn }
+      : null,
     events: events.map(({ id, name, kind, date }) => ({ id, name, kind, date })),
     shareLinks: links.filter((link) => link.scope === "list" && link.listId === list.id && link.active),
   };

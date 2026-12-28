@@ -334,12 +334,14 @@ An event's page shows:
 
 Once the secret is lifted, each item shows who gave what for this event: the amount of each
 contribution, or the reservation, under the name the guest gave (« Quelqu'un (anonyme) » when they
-chose to stay anonymous), with the word they left for the owner, if any. Before, the API gives
-nothing of it: the page cannot show what the owner must not see.
+chose to stay anonymous), with the word they left for the owner, if any. A check says the item was
+given in full, a clock that it was only given in part, with how much (« 35 € sur 60 € »). Before, the
+API gives nothing of it: the page cannot show what the owner must not see.
 
-The gifts made without an event show the same way on the list's page, under each item, once their
-secret lifts: when the item is marked received, or when the list's secret is lifted in « Quand je le
-décide » mode.
+The list's page shows the same under each item ([Events](events.md#the-secret-at-midnight-or-by-hand)).
+Once the event's day is over and while its secret is kept, it says until when, with a link to lift it.
+The gifts made without an event show there too, once their own secret lifts: when the item is marked
+received, or when the list's secret is lifted in « Quand je le décide » mode.
 
 ![Who gave what, once the secret is lifted](images/app-event-lifted-dark.png)
 
