@@ -228,7 +228,8 @@ the most used first and the dangerous last:
      stays each person's own. A new theme reloads the page, since the server draws it;
    - **the gifts made without an event**: when their secret lifts, « Quand je marque l'envie
      reçue » (each item's secret lifts once it is received, the default) or « Quand je le décide »
-     (the whole list at once). The choice is frozen once the secret is lifted.
+     (the whole list at once). The choice is frozen once the secret is lifted. If the list is for an
+     event, lifting that event's secret shows those made before too ([Events](events.md)).
 4. **« Événement de la liste »**: the event it is for, among those the person organises or joined,
    « Détacher » (a broken link) to take it out, or « Créer un événement pour cette liste » (name,
    type, date, delay), which the list is then for at once. Every wish of the list is in its event,

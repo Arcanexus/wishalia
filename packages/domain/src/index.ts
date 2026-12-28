@@ -14,6 +14,7 @@ export {
   revealAvailableAt,
   type HistoryVisibility,
   type ItemSecretState,
+  type ListEventSecret,
   type ListRevealMode,
   type SecretState,
   type RevealState,

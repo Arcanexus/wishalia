@@ -120,9 +120,13 @@ export async function setListEvent(
   list: { id: string; eventId: string | null },
   eventId: string | null,
   actorId: string,
+  at: Date,
 ): Promise<void> {
   if (list.eventId === eventId) return;
-  await tx.update(schema.wishLists).set({ eventId }).where(eq(schema.wishLists.id, list.id));
+  await tx
+    .update(schema.wishLists)
+    .set({ eventId, eventSince: eventId ? at : null })
+    .where(eq(schema.wishLists.id, list.id));
   const items = await tx
     .select({ id: schema.wishes.id })
     .from(schema.wishes)
@@ -243,7 +247,7 @@ export async function leaveEvent(tx: Tx, eventId: string, userId: string, at: Da
     .select({ id: schema.wishLists.id, eventId: schema.wishLists.eventId })
     .from(schema.wishLists)
     .where(and(eq(schema.wishLists.eventId, eventId), eq(schema.wishLists.ownerId, userId)));
-  for (const list of lists) await setListEvent(tx, list, null, userId);
+  for (const list of lists) await setListEvent(tx, list, null, userId, at);
   const chosen = await tx
     .delete(schema.eventWishes)
     .where(

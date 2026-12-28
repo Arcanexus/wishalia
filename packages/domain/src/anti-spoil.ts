@@ -158,6 +158,16 @@ export function isSecretLifted(state: RevealState, now: Date): boolean {
   return byHand || (state.autoReveal === true && now.getTime() >= autoRevealAt(state).getTime());
 }
 
+/** When this secret lifts, by hand or by itself, whichever comes first; null while nothing says so. */
+function secretLiftsAt(state: RevealState): number | null {
+  const times: number[] = [];
+  if (state.revealedAt) {
+    times.push(Math.max(state.revealedAt.getTime(), revealAvailableAt(state).getTime()));
+  }
+  if (state.autoReveal === true) times.push(autoRevealAt(state).getTime());
+  return times.length > 0 ? Math.min(...times) : null;
+}
+
 /**
  * How the secret of the contributions made without an event lifts, chosen per list (a list is not
  * always tied to an event):
@@ -173,9 +183,33 @@ export interface ItemSecretState {
   itemReceived: boolean;
   /** When the owner lifted the secret of the list (`manual` mode), null while it is kept. */
   listRevealedAt: Date | null;
+  /** The event of the list the gift was made on, when it has one: its secret may cover the gift too. */
+  listEvent?: ListEventSecret | null;
+}
+
+/** A gift made without an event, on a list that is for one now (docs/events.md). */
+export interface ListEventSecret {
+  /** The owner's own secret of that event. */
+  secret: RevealState;
+  /** Since when the list is for the event; null when unknown, and the event then lifts nothing. */
+  since: Date | null;
+  /** When the gift was made. */
+  givenAt: Date;
+}
+
+/**
+ * Whether a gift made outside the list's event shows with that event's gifts: its secret is lifted,
+ * and both the gift and the list were there before. A gift made after stays secret (it is for the
+ * next time), and putting a list into an event already over never lifts anything.
+ */
+function isLiftedWithListEvent({ secret, since, givenAt }: ListEventSecret, now: Date): boolean {
+  const liftedAt = secretLiftsAt(secret);
+  if (liftedAt === null || !isSecretLifted(secret, now)) return false;
+  return since !== null && since.getTime() < liftedAt && givenAt.getTime() < liftedAt;
 }
 
 function isItemSecretLifted(state: ItemSecretState, now: Date): boolean {
+  if (state.listEvent && isLiftedWithListEvent(state.listEvent, now)) return true;
   if (state.mode === "received") return state.itemReceived;
   return state.listRevealedAt !== null && state.listRevealedAt.getTime() <= now.getTime();
 }

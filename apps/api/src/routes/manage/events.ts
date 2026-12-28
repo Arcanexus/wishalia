@@ -146,7 +146,7 @@ export const eventRoutes: FastifyPluginAsync<ListDeps> = async (app, { db, now, 
       const member = first(
         await tx.insert(schema.eventMembers).values({ eventId: event.id, userId: me }).returning(),
       );
-      if (list) await setListEvent(tx, list, event.id, me);
+      if (list) await setListEvent(tx, list, event.id, me, now());
       return describeOne(tx, me, { event, member, role: "organizer" });
     });
     return reply.status(201).send(described);

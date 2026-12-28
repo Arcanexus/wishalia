@@ -251,7 +251,7 @@ export const listRoutes: FastifyPluginAsync<ListDeps> = async (app, { db, now, i
       if (patch.eventId !== undefined) {
         const [before] = await tx.select().from(schema.wishLists).where(mine).for("update");
         if (!before) throw notFound();
-        await setListEvent(tx, before, patch.eventId, me);
+        await setListEvent(tx, before, patch.eventId, me, now());
       }
       // An icon chosen takes the place of the image the owner had sent: its file goes
       if (patch.icon !== undefined) {

@@ -6,6 +6,14 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- Once the secret of an event is lifted, its list also shows the gifts made before the list was for the
+  event: they stayed hidden until each wish was marked received. A gift made after the secret was
+  lifted stays secret, and putting a list into an event already over lifts nothing (migration 0021).
+- The owner's look at their own share link, once the event's secret was lifted, no longer tells which
+  wishes still have a secret gift.
+
 ## [1.0.4] - 2026-12-28
 
 Once an event is over, the owner's list shows what was given, and ticks off what arrived. Migration 0020

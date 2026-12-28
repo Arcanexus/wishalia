@@ -128,7 +128,7 @@ A contribution:
   that shows other people's lists too: the viewer is recognised item by item, by the owner of each;
 - a contribution with an event is taken and withdrawn until the secret of its event is lifted
   (`event_closed`); one without an event while the item is open (`item_closed`) and the secret of
-  the list is kept (`list_closed`);
+  the list is kept, and that of the list's event if the gift was made before it lifted (`list_closed`);
 - the item row is locked during the check, so the last copy is never reserved twice;
 - an archived item takes nothing (it is out of the view), but a gift pledged to it can be withdrawn.
 

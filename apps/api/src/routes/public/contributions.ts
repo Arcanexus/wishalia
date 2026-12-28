@@ -270,7 +270,20 @@ export const contributionRoutes: FastifyPluginAsync<{
             .from(schema.wishLists)
             .where(eq(schema.wishLists.id, giftListOf(made?.listId, wish.listId))),
         );
-        if (isLifted(itemSecret(wish, list), at)) throw new HttpError(409, "list_closed");
+        // The event the list is for covers it too, once lifted (docs/events.md)
+        const listEvents = list.eventId
+          ? await tx.select().from(schema.events).where(eq(schema.events.id, list.eventId))
+          : [];
+        const secret = itemSecret(wish, list, {
+          givenAt: contribution.createdAt,
+          events: new Map(listEvents.map((event) => [event.id, event])),
+          reveals: await revealsOf(
+            tx,
+            listEvents.map((event) => event.id),
+            [list.ownerId],
+          ),
+        });
+        if (isLifted(secret, at)) throw new HttpError(409, "list_closed");
       } else {
         const [event] = await tx
           .select()

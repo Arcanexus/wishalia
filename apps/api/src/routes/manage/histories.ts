@@ -66,8 +66,6 @@ export async function historiesOf(
     ? await db.select().from(schema.events).where(inArray(schema.events.id, eventIds))
     : [];
   const eventsById = new Map(events.map((event) => [event.id, event]));
-  // The owner's own secret of each event: lifting it is per person (docs/events.md)
-  const reveals = await revealsOf(db, eventIds, [ownerId]);
 
   // A gift made without an event keeps the secret of the list it was made on, wherever its wish
   // went since (docs/move-copy.md): the list of the link it came through
@@ -81,13 +79,22 @@ export async function historiesOf(
   ];
   /** Contribution id → the list of the link it came through, null without one. */
   const linkLists = new Map<string, string | null>();
+  /** Contribution id → when it was made. */
+  const givenAt = new Map<string, Date>();
   if (contributionIds.length > 0) {
     const made = await db
-      .select({ id: schema.contributions.id, listId: schema.shareLinks.listId })
+      .select({
+        id: schema.contributions.id,
+        listId: schema.shareLinks.listId,
+        createdAt: schema.contributions.createdAt,
+      })
       .from(schema.contributions)
       .leftJoin(schema.shareLinks, eq(schema.shareLinks.id, schema.contributions.shareLinkId))
       .where(inArray(schema.contributions.id, contributionIds));
-    for (const row of made) linkLists.set(row.id, row.listId);
+    for (const row of made) {
+      linkLists.set(row.id, row.listId);
+      givenAt.set(row.id, row.createdAt);
+    }
   }
   const lists = new Map(rows.map((row) => [row.list.id, row.list]));
   const otherListIds = [...new Set(linkLists.values())].filter(
@@ -102,6 +109,21 @@ export async function historiesOf(
     }
   }
 
+  // The events of those lists, whose secret also covers the gifts made before it was lifted
+  const listEventIds = [...new Set([...lists.values()].map((list) => list.eventId))].filter(
+    (id): id is string => id !== null && !eventsById.has(id),
+  );
+  if (listEventIds.length > 0) {
+    for (const event of await db
+      .select()
+      .from(schema.events)
+      .where(inArray(schema.events.id, listEventIds))) {
+      eventsById.set(event.id, event);
+    }
+  }
+  // The owner's own secret of each event: lifting it is per person (docs/events.md)
+  const reveals = await revealsOf(db, [...eventsById.keys()], [ownerId]);
+
   for (const entry of entries) {
     const row = owned.get(entry.wishId);
     if (!row || (entry.visibility === "sealed" && !sealed)) continue;
@@ -115,8 +137,14 @@ export async function historiesOf(
         : { eventDate: "9999-12-31", revealDelayDays: 0, revealedAt: null };
     } else {
       // A contribution without an event: its item and the list it was made on keep the secret
-      const made = giftListOf(linkLists.get(String(entry.payload.contributionId)), row.list.id);
-      state = itemSecret(row.wish, lists.get(made) ?? row.list);
+      const contributionId = String(entry.payload.contributionId);
+      const made = giftListOf(linkLists.get(contributionId), row.list.id);
+      const given = givenAt.get(contributionId);
+      state = itemSecret(
+        row.wish,
+        lists.get(made) ?? row.list,
+        given && { givenAt: given, events: eventsById, reveals },
+      );
     }
     if (!canSeeHistoryEntry(entry.visibility, "owner", state, at)) continue;
     found.get(entry.wishId)?.push({

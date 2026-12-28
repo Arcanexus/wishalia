@@ -7,6 +7,7 @@ import {
   canSeeContributions,
   canSeeHistoryEntry,
   isLifted,
+  type ListEventSecret,
   isSecretLifted,
   isTimeZone,
   resolveViewer,
@@ -247,6 +248,47 @@ describe("the secret of a contribution without an event", () => {
     expect(canSeeContributions("owner", manual(null), now)).toBe(false);
     expect(canSeeContributions("owner", manual(new Date("2026-12-01T11:00:00Z")), now)).toBe(true);
     expect(canSeeContributions("owner", manual(new Date("2026-12-02T00:00:00Z")), now)).toBe(false);
+  });
+
+  describe("on a list that is for an event", () => {
+    // Over on 25 December, lifted by itself the midnight after
+    const secret = { eventDate: "2026-12-25", revealDelayDays: 0, revealedAt: null, autoReveal: true };
+    const liftedAt = new Date("2026-12-26T00:00:00Z");
+    const earlier = new Date("2026-11-20T10:00:00Z");
+    const later = new Date("2026-12-27T10:00:00Z");
+    const given = (event: Partial<ListEventSecret>) => ({
+      ...received(false),
+      listEvent: { secret, since: earlier, givenAt: earlier, ...event },
+    });
+
+    it("lifts a gift made before with the event's secret, not sooner", () => {
+      expect(isLifted(given({}), new Date(liftedAt.getTime() - 1))).toBe(false);
+      expect(isLifted(given({}), liftedAt)).toBe(true);
+    });
+
+    it("lifts it by the owner's hand too, before the end of the delay", () => {
+      const byHand = { ...secret, revealDelayDays: 3, revealedAt: new Date("2026-12-26T09:00:00Z") };
+      expect(isLifted(given({ secret: { ...byHand, revealedAt: null } }), later)).toBe(false);
+      expect(isLifted(given({ secret: byHand }), later)).toBe(true);
+      // Made between the lifting by hand and the end of the delay: for the next time
+      expect(isLifted(given({ secret: byHand, givenAt: later }), new Date("2027-01-10T00:00:00Z"))).toBe(
+        false,
+      );
+    });
+
+    it("keeps a gift made once the secret was lifted", () => {
+      expect(isLifted(given({ givenAt: liftedAt }), later)).toBe(false);
+      expect(isLifted(given({ givenAt: later }), new Date("2027-06-01T00:00:00Z"))).toBe(false);
+    });
+
+    it("keeps the gifts of a list put into an event already over, or since nobody knows when", () => {
+      expect(isLifted(given({ since: later }), new Date("2027-06-01T00:00:00Z"))).toBe(false);
+      expect(isLifted(given({ since: null }), later)).toBe(false);
+    });
+
+    it("never lifts for someone who is not in the event", () => {
+      expect(isLifted(given({ secret: { ...secret, autoReveal: false } }), later)).toBe(false);
+    });
   });
 
   it("shows it to the guests all along", () => {

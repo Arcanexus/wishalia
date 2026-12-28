@@ -25,7 +25,10 @@ the funding **out of the page** until they say « Je ne suis pas Léa » (see
 [Data model](data-model.md).
 A gift made without an event keeps the secret of the list it was made on, wherever its wish is
 moved: moving a wish to a list whose secret is lifted shows nothing more
-([Moving and copying](move-copy.md)). Moving and copying are always allowed, with the same answer,
+([Moving and copying](move-copy.md)). The secret of the event that list is for lifts it too, if the gift
+was made, and the list put into the event, before that secret was lifted ([Events](events.md)). While
+one gift is still secret on a wish whose event is lifted, the owner's look at their own link hides the
+funding of all their wishes: one hidden among others would give it away. Moving and copying are always allowed, with the same answer,
 whatever was given.
 « Mes participations » shows a person only their own gifts, and never one on their own lists
 (`participationsOf`, [My participations](participations.md)); its way back to a list (a participation
