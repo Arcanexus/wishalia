@@ -194,6 +194,11 @@ export const wishLists = pgTable(
      * are all in it. An event may hold the lists of several people. Null for a list of no event.
      */
     eventId: uuid("event_id").references((): AnyPgColumn => events.id, { onDelete: "set null" }),
+    /**
+     * Since when it is for that event: a gift made without an event shows with the event's gifts
+     * only if the list was already for it when its secret was lifted.
+     */
+    eventSince: timestamp("event_since", { withTimezone: true }),
     createdAt: createdAt(),
     /** Archived: hidden from the guests and from the owner's lists, restorable. */
     archivedAt: timestamp("archived_at", { withTimezone: true }),

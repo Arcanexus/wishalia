@@ -10,7 +10,18 @@ import { type Reveals, revealKey } from "./events.js";
 
 type EventRow = Pick<typeof schema.events.$inferSelect, "id" | "date" | "revealDelayDays">;
 type WishRow = typeof schema.wishes.$inferSelect;
-type ListRow = Pick<typeof schema.wishLists.$inferSelect, "revealMode" | "revealedAt">;
+type ListRow = Pick<
+  typeof schema.wishLists.$inferSelect,
+  "revealMode" | "revealedAt" | "ownerId" | "eventId" | "eventSince"
+>;
+
+/** A gift made without an event, with what tells the secret of its list's event. */
+export interface GiftSecretContext {
+  givenAt: Date;
+  /** Events by id, the list's among them; one that is missing lifts nothing. */
+  events: ReadonlyMap<string, EventRow>;
+  reveals: Reveals;
+}
 
 /** The time zone whose midnight ends an event's day (TIME_ZONE), set once when the app starts. */
 let eventTimeZone = "UTC";
@@ -33,9 +44,27 @@ export const eventSecret = (
 export const revealState = (event: EventRow, ownerId: string, reveals: Reveals): RevealState =>
   eventSecret(event, reveals.get(revealKey(event.id, ownerId)) ?? null);
 
-/** The secret of the contributions made to an item without an event: its list's mode decides. */
-export const itemSecret = (wish: Pick<WishRow, "status">, list: ListRow): ItemSecretState => ({
-  mode: list.revealMode,
-  itemReceived: wish.status === "received",
-  listRevealedAt: list.revealedAt,
-});
+/**
+ * The secret of the contributions made to an item without an event: its list's mode decides. With
+ * a gift, the event the list is for lifts it too, if the gift was made before (docs/events.md).
+ */
+export const itemSecret = (
+  wish: Pick<WishRow, "status">,
+  list: ListRow,
+  gift?: GiftSecretContext,
+): ItemSecretState => {
+  const event = gift && list.eventId ? gift.events.get(list.eventId) : undefined;
+  return {
+    mode: list.revealMode,
+    itemReceived: wish.status === "received",
+    listRevealedAt: list.revealedAt,
+    listEvent:
+      gift && event
+        ? {
+            secret: revealState(event, list.ownerId, gift.reveals),
+            since: list.eventSince,
+            givenAt: gift.givenAt,
+          }
+        : null,
+  };
+};

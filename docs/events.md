@@ -18,6 +18,8 @@ A list is for at most one event at a time. Then:
 - a gift made through the list's link counts for that event by default, so that the event's secret
   keeps it. Once the owner lifted the secret of that event, a new gift counts for no event (the
   list's own secret then keeps it, as for a list of no event);
+- a gift made without the event, before the list was for it, stays as it was made, but shows with the
+  event's gifts once its secret is lifted ([below](#the-secret-at-midnight-or-by-hand));
 - the list itself stays: once the event is over, it can be attached to the next one, and a wish
   that was not given in full (a pool still open) simply goes on, for the next event.
 
@@ -131,6 +133,16 @@ arrow coming back undoes it. A wish given « À chaque occasion » has none: it 
 Only the gifts whose secret is lifted are shown and counted: a gift for another event, still sealed,
 is not. A wish that can be given again at every event is judged on this one only.
 
+A gift made on the list **without the event** (before the list was for it) shows with the others: the
+event's secret covers it too, on two conditions, so that nothing is lifted by surprise:
+
+- it was made before the secret was lifted. One made after is for the next time: it stays secret until
+  the list's own secret lifts;
+- the list was already for the event at that moment. Putting a list into an event already over lifts
+  nothing.
+
+Marking the wish received, or lifting the secret of the list, still works as for a list of no event.
+
 ![The list once the secret is lifted: the guests' cards, with the owner's buttons](images/app-list-gifts.png)
 
 ## The event's link
@@ -191,7 +203,7 @@ owner_cannot_contribute`), even on an event link that shows other lists too.
 ## Data
 
 - `wish_lists.event_id`: the event the list is for, `null` for none (set to `null` if the event
-  goes).
+  goes). `wish_lists.event_since`: since when; migration 0021 reads it from the history of the items.
 - `event_members`: the people of an event (`event_id`, `user_id`, `joined_at`) and, for each, when
   they lifted their secret (`revealed_at`). Migration 0018 makes every organiser the first person of
   their event, with the secret they had lifted; `events.revealed_at` is gone.

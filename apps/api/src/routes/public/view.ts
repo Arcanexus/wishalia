@@ -157,6 +157,7 @@ interface ContributionRow {
   message: string | null;
   anonymous: boolean;
   event: EventRow | null;
+  createdAt: Date;
   /** The list of the link it came through: the list it was made on (docs/move-copy.md). */
   linkListId: string | null;
 }
@@ -187,6 +188,8 @@ interface ViewData {
   contributions: Map<string, ContributionRow[]>;
   /** List id → the list, for the secret of the contributions without an event. */
   lists: Map<string, ListRow>;
+  /** Event id → the event, of those lists. */
+  listEvents: Map<string, EventRow>;
 }
 
 type ListRow = typeof schema.wishLists.$inferSelect;
@@ -294,6 +297,7 @@ async function loadView(db: Database, link: LinkRow): Promise<ViewData> {
         message: schema.contributions.message,
         anonymous: schema.contributions.anonymous,
         event: schema.events,
+        createdAt: schema.contributions.createdAt,
         linkListId: schema.shareLinks.listId,
       })
       .from(schema.contributions)
@@ -319,6 +323,19 @@ async function loadView(db: Database, link: LinkRow): Promise<ViewData> {
       }
     }
   }
+  // The events of all those lists: their secret also covers the gifts made without an event before
+  // it was lifted (docs/events.md)
+  const listEventIds = [...new Set([...lists.values()].flatMap((list) => list.eventId ?? []))];
+  const listEvents = new Map<string, EventRow>();
+  if (listEventIds.length > 0) {
+    for (const event of await db
+      .select()
+      .from(schema.events)
+      .where(inArray(schema.events.id, listEventIds))) {
+      listEvents.set(event.id, event);
+      eventIds.add(event.id);
+    }
+  }
   const reveals = await revealsOf(db, [...eventIds], ownerIds);
   return {
     title,
@@ -329,6 +346,7 @@ async function loadView(db: Database, link: LinkRow): Promise<ViewData> {
     itemEvents,
     contributions,
     lists,
+    listEvents,
   };
 }
 
@@ -350,9 +368,10 @@ function publicFunding(
     open: boolean;
     eventId?: string;
     reveals: Reveals;
+    listEvents: Map<string, EventRow>;
   },
 ) {
-  const { viewer, sessionUserId, now, open, eventId, reveals } = context;
+  const { viewer, sessionUserId, now, open, eventId, reveals, listEvents } = context;
   // The item's owner's own secrets (docs/events.md): a list that cannot be found keeps them all
   const ownerId = lists.get(wish.listId)?.ownerId ?? "";
   // Every secret that covers this item: its events, the events of its contributions, and the item
@@ -364,17 +383,20 @@ function publicFunding(
       relevant.set(contribution.event.id, revealState(contribution.event, ownerId, reveals));
   }
   // A list that cannot be found keeps the secret
-  const listSecret = (listId: string): SecretState => {
+  const listSecret = (listId: string, givenAt?: Date): SecretState => {
     const list = lists.get(listId);
-    return list ? itemSecret(wish, list) : { mode: "manual", itemReceived: false, listRevealedAt: null };
+    const gift = givenAt && { givenAt, events: listEvents, reveals };
+    return list
+      ? itemSecret(wish, list, gift)
+      : { mode: "manual", itemReceived: false, listRevealedAt: null };
   };
-  if (events.length === 0 || contributions.some((contribution) => contribution.eventId === null)) {
-    relevant.set("item", listSecret(wish.listId));
-  }
-  // A gift without an event keeps the secret of the list it was made on (docs/move-copy.md)
+  if (events.length === 0) relevant.set("item", listSecret(wish.listId));
+  // A gift without an event keeps the secret of the list it was made on (docs/move-copy.md), as of
+  // the day it was made
   for (const contribution of contributions) {
+    if (contribution.eventId !== null) continue;
     const made = giftListOf(contribution.linkListId, wish.listId);
-    if (contribution.eventId === null && made !== wish.listId) relevant.set(`list:${made}`, listSecret(made));
+    relevant.set(`gift:${contribution.id}`, listSecret(made, contribution.createdAt));
   }
   const visible = [...relevant.values()].every((state) => canSeeContributions(viewer, state, now));
   if (!visible) return null;
@@ -493,6 +515,39 @@ export const viewRoutes: FastifyPluginAsync<{
     const ownerOf = (wish: WishRow) => data.lists.get(wish.listId)?.ownerId ?? link.ownerId;
     const listEvent = data.title.kind === "list" ? data.lists.get(data.title.id)?.eventId : null;
 
+    const fundings = new Map(
+      data.items.map((wish) => [
+        wish.id,
+        publicFunding(
+          wish,
+          data.lists,
+          data.itemEvents.get(wish.id) ?? [],
+          data.contributions.get(wish.id) ?? [],
+          {
+            viewer: viewerOf(ownerOf(wish)),
+            sessionUserId: sessionUser?.id ?? null,
+            now: at,
+            open,
+            reveals: data.reveals,
+            listEvents: data.listEvents,
+            ...(eventId ? { eventId } : {}),
+          },
+        ),
+      ]),
+    );
+    // A wish hidden though the secret of its events is lifted has a gift still secret: alone among
+    // others shown, it would give that gift away. The owner then sees nothing of any of theirs
+    const givenAway = data.items.some((wish) => {
+      const ownerId = ownerOf(wish);
+      const itemEvents = data.itemEvents.get(wish.id) ?? [];
+      return (
+        viewerOf(ownerId) === "owner" &&
+        fundings.get(wish.id) === null &&
+        itemEvents.length > 0 &&
+        itemEvents.every((event) => isSecretLifted(revealState(event, ownerId, data.reveals), at))
+      );
+    });
+
     return {
       audience: link.audience,
       // The open link of a public list: the page greets everyone, and names nobody else
@@ -550,14 +605,7 @@ export const viewRoutes: FastifyPluginAsync<{
           // The viewer's own item, on an event link that shows others' too: nothing to give, nothing seen
           own: itemViewer === "owner",
           eventIds: itemEvents.map((event) => event.id),
-          funding: publicFunding(wish, data.lists, itemEvents, data.contributions.get(wish.id) ?? [], {
-            viewer: itemViewer,
-            sessionUserId: sessionUser?.id ?? null,
-            now: at,
-            open,
-            reveals: data.reveals,
-            ...(eventId ? { eventId } : {}),
-          }),
+          funding: givenAway && itemViewer === "owner" ? null : (fundings.get(wish.id) ?? null),
         };
       }),
     };
