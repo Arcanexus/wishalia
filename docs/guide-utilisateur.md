@@ -136,6 +136,8 @@ l'événement ; « Lever le secret » vous le montre alors sans attendre, dès l
 Si votre liste est pour cet événement, elle s'affiche dès lors comme vos proches la voient : l'icône
 de chaque envie (à offrir, en cours, complète), la jauge des cadeaux partagés, qui a participé, avec
 les montants et les petits mots. Vos boutons restent là : modifier, déplacer, archiver, réorganiser…
+Sur chaque cadeau offert, **« Je l'ai reçu »** valide ce qui vous est vraiment parvenu ; la flèche de
+retour l'annule.
 
 Une liste peut être **pour un événement** : dans ses réglages (la roue dentée), « Événement de la
 liste » la rattache à un événement, ou en crée un pour elle. Toutes ses envies en font alors partie,
