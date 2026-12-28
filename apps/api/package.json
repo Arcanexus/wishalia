@@ -16,21 +16,21 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@better-auth/passkey": "^1.7.31",
+    "@better-auth/passkey": "^1.7.32",
     "@fastify/helmet": "^13.2.1",
     "@wishalia/db": "workspace:*",
     "@wishalia/domain": "workspace:*",
     "@wishalia/i18n": "workspace:*",
     "@wishalia/metrics": "workspace:*",
     "@wishalia/storage": "workspace:*",
-    "better-auth": "^1.7.31",
+    "better-auth": "^1.7.32",
     "drizzle-orm": "^0.45.4",
-    "fastify": "^5.12.8",
+    "fastify": "^5.12.10",
     "nodemailer": "^11.1.0",
     "zod": "^4.6.7"
   },
   "devDependencies": {
-    "@electric-sql/pglite": "0.6.3",
+    "@electric-sql/pglite": "0.6.4",
     "@types/node": "^26.6.12",
     "@types/nodemailer": "^8.0.2",
     "@wishalia/config": "workspace:*",
