@@ -357,6 +357,10 @@
     const kept = new Set(own.filter(matches).map((item) => item.id));
     return revealed.filter((card) => kept.has(card.parentId ?? card.id));
   });
+  /** As the gauge counts them once the secret is lifted: the received ones stay among the cards. */
+  const wishCount = $derived(
+    data.given ? revealed.filter((card) => card.kind !== "series").length : working.length,
+  );
   /** What is kept folded at the bottom: received or archived, and not among the cards above. */
   const aside = $derived.by(() => {
     if (!data.given || ordering) return closed;
@@ -594,7 +598,7 @@
 <section aria-labelledby="envies-titre">
   <div class="list-head" class:ordering>
     <h2 id="envies-titre" tabindex="-1">
-      {ordering ? m.reorder.title(open.length) : m.wishes(working.length)}
+      {ordering ? m.reorder.title(open.length) : m.wishes(wishCount)}
     </h2>
     <!-- eslint-disable svelte/no-navigation-without-resolve -->
     {#if ordering}
@@ -807,16 +811,28 @@
 
 <!-- What the owner does with a wish: the same buttons on their own card and, once the secret is
      lifted, on the guests' one -->
+<!-- « Je l'ai reçu »: in words on what was given, once the secret is lifted, a heart elsewhere. Never
+     on a wish given again at every occasion: it stays on the list -->
+{#snippet receive(item: Item)}
+  <form method="POST" action="?/status" use:enhance={setStatus(item, "received")}>
+    <input type="hidden" name="itemId" value={item.id} />
+    <input type="hidden" name="status" value="received" />
+    {#if data.given?.gifts[item.id] && !ordering}
+      <button type="submit" class="secondary with-icon receive" aria-label={m.receivedLabel(item.title)}>
+        <Icon name="heart" size="1.2rem" />{m.received}
+      </button>
+    {:else}
+      <IconButton icon="heart" label={m.receivedLabel(item.title)} tip={m.received} />
+    {/if}
+  </form>
+{/snippet}
+
 {#snippet itemTools(item: Item, onGuestCard = false)}
   {@const link = webLink(item)}
   <!-- The same icons, in the same order, on every card; « reload », only for a link, comes
                first so that the others stay lined up from one card to the next -->
   <div class="tools">
-    <form method="POST" action="?/status" use:enhance={setStatus(item, "received")}>
-      <input type="hidden" name="itemId" value={item.id} />
-      <input type="hidden" name="status" value="received" />
-      <IconButton icon="heart" label={m.receivedLabel(item.title)} tip={m.received} />
-    </form>
+    {#if !item.repeatable}{@render receive(item)}{/if}
     <IconButton
       icon="pencil"
       label={m.edit.label(item.title)}
@@ -1022,7 +1038,14 @@
 {#snippet volumeTools(volume: Item)}
   {@const link = webLink(volume)}
   {@const isOpen = volume.status === "open"}
+  <!-- Given, once the secret is lifted: received in one tap, out of the menu, and said so after -->
+  {@const wasGiven = Boolean(data.given?.gifts[volume.id]) && !ordering}
   <div class="tile-tools">
+    {#if wasGiven && isOpen && !volume.repeatable}
+      {@render receive(volume)}
+    {:else if wasGiven && volume.status === "received"}
+      <span class="got with-icon"><Icon name="heart" size="1.2rem" />{m.receivedState}</span>
+    {/if}
     {#if isOpen}
       <IconButton
         icon="pencil"
@@ -1051,13 +1074,15 @@
         </a>
       {/if}
       {#if isOpen}
-        <form method="POST" action="?/status" use:enhance={setStatus(volume, "received")}>
-          <input type="hidden" name="itemId" value={volume.id} />
-          <input type="hidden" name="status" value="received" />
-          <button type="submit" class="menu-item" aria-label={m.receivedLabel(volume.title)}>
-            <Icon name="heart" />{m.received}
-          </button>
-        </form>
+        {#if !wasGiven && !volume.repeatable}
+          <form method="POST" action="?/status" use:enhance={setStatus(volume, "received")}>
+            <input type="hidden" name="itemId" value={volume.id} />
+            <input type="hidden" name="status" value="received" />
+            <button type="submit" class="menu-item" aria-label={m.receivedLabel(volume.title)}>
+              <Icon name="heart" />{m.received}
+            </button>
+          </form>
+        {/if}
         {#if link && volume.enrichment !== "pending"}
           <form method="POST" action="?/refresh" use:enhance={reread}>
             <input type="hidden" name="itemId" value={volume.id} />
@@ -1120,11 +1145,17 @@
     <div class="under">{@render itemTools(item, true)}</div>
   {:else if item}
     <div class="under">
-      <p class="muted meta state">
-        <Icon name={item.status === "received" ? "heart" : "archive"} size="1rem" />
-        {item.status === "received" ? m.receivedState : m.archivedState}
-      </p>
-      {@render closedTools(item)}
+      <div class="closed-line">
+        <span
+          class="with-icon"
+          class:got={item.status === "received"}
+          class:muted={item.status !== "received"}
+        >
+          <Icon name={item.status === "received" ? "heart" : "archive"} size="1.2rem" />
+          {item.status === "received" ? m.receivedState : m.archivedState}
+        </span>
+        {@render closedTools(item)}
+      </div>
     </div>
   {/if}
 {/snippet}
@@ -1314,8 +1345,19 @@
   .under > .tools {
     justify-content: flex-end;
   }
-  .under > .state {
-    margin: 0 0 0.5rem;
+  .closed-line {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 0.75rem;
+  }
+  .receive {
+    padding-inline: 0.7rem;
+    white-space: nowrap;
+  }
+  .got {
+    color: var(--link);
+    font-weight: 600;
   }
   .kept {
     display: flex;
@@ -1696,7 +1738,11 @@
   .side {
     display: flex;
     gap: 0.4rem;
+    align-items: center;
     justify-content: flex-end;
+  }
+  .tile-tools {
+    flex-wrap: wrap;
   }
   .side button {
     min-height: 44px;

@@ -128,7 +128,8 @@ then shows it to you without waiting, from the day after.
 
 If your list is for that event, it then looks the way your family sees it: the icon of each wish (to
 give, in progress, complete), the bar of shared gifts, who took part, with the amounts and the words
-they left. Your buttons are still there: edit, move, archive, reorder…
+they left. Your buttons are still there: edit, move, archive, reorder… Tick off what really reached
+you with **« I got it »**, on each gift; the arrow coming back undoes it.
 
 A list can be **for an event**: in its settings (the cog), « The list's event » attaches it to an
 event, or creates one for it. All its wishes are then in it, and the event's date becomes the list's

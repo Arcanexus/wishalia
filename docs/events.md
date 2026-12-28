@@ -124,6 +124,10 @@ words left for the owner, which the guests do not see. Nobody needs the public v
 and the list keeps **all of its owner's buttons**: add, edit, received, move or copy, archive,
 delete, reorder, search.
 
+What was given may not have arrived yet: each gift given, in full or in part, volumes of a series
+included, has a **« Je l'ai reçu »** button. The wish then says « Reçu » and takes no more gifts; the
+arrow coming back undoes it. A wish given « À chaque occasion » has none: it stays on the list.
+
 Only the gifts whose secret is lifted are shown and counted: a gift for another event, still sealed,
 is not. A wish that can be given again at every event is judged on this one only.
 
