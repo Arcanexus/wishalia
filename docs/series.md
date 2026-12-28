@@ -35,17 +35,17 @@ it comes back whole when the volume leaves the series.
 
 ## On the card
 
-| Icon                           | What it does                                                                                                                              |
-| ------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------- |
-| Three small rings (series)     | The series' menu: « Ranger des envies dans la série », « Défaire la série », archive and delete.                                          |
-| Pencil (on the series)         | The series' name, its notes for the family (the edition, the publisher), its list: a series moves with all its volumes.                   |
-| Lines with an arrow            | « Ranger des envies dans la série ».                                                                                                      |
-| Box                            | Archive the series: it and its volumes leave the guests' view, until it is restored.                                                      |
-| Four squares                   | « Défaire la série »: its volumes become wishes of their own again, where the series stood.                                               |
-| Bin                            | Delete the series **and every volume**, for good (see [Archive and delete](archive-delete.md)).                                           |
-| Arrows of a volume             | Move it up or down in the series. The series itself moves in the list like any card.                                                      |
-| Heart, pencil, reload (volume) | As for any wish: received (« Je l'ai reçu », on the line of a volume given, once the secret is lifted), edited in place, link read again. |
-| Arrow leaving a box (volume)   | « Sortir de la série »: the volume becomes a wish of its own, first in the list.                                                          |
+| Icon                               | What it does                                                                                                                                |
+| ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| Three small rings (series)         | The series' menu: « Ranger des envies dans la série », « Défaire la série », archive and delete.                                            |
+| Pencil (on the series)             | The series' name, its notes for the family (the edition, the publisher), its list: a series moves with all its volumes.                     |
+| Lines with an arrow                | « Ranger des envies dans la série ».                                                                                                        |
+| Box                                | Archive the series: it and its volumes leave the guests' view, until it is restored.                                                        |
+| Four squares                       | « Défaire la série »: its volumes become wishes of their own again, where the series stood.                                                 |
+| Bin                                | Delete the series **and every volume**, for good (see [Archive and delete](archive-delete.md)).                                             |
+| Arrows of a volume                 | Move it up or down in the series. The series itself moves in the list like any card.                                                        |
+| Open gift, pencil, reload (volume) | As for any wish: received (on the line of a volume given, once the secret is lifted, in its menu before), edited in place, link read again. |
+| Arrow leaving a box (volume)       | « Sortir de la série »: the volume becomes a wish of its own, first in the list.                                                            |
 
 ![A series on a phone, in dark mode](images/app-series-dark.png)
 

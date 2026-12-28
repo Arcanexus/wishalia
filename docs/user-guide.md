@@ -101,7 +101,7 @@ its price, its link, its image, and your relatives give them one by one.
 
 ### Received, archive, delete
 
-The **heart** says a wish was received. The card's **« ⋯ »** menu holds the rest: read its link
+The **gift that opens** says a wish was received. The card's **« ⋯ »** menu holds the rest: read its link
 again, archive it, delete it. The **box** archives a wish or a list: it leaves the guests'
 view and comes back whenever you want. The **bin** deletes it: an « Undo » message stays a few seconds at the
 foot of the screen, to bring it back if you slipped. After that it is for good, and the relatives who
@@ -129,7 +129,7 @@ then shows it to you without waiting, from the day after.
 If your list is for that event, it then looks the way your family sees it: the icon of each wish (to
 give, in progress, complete), the bar of shared gifts, who took part, with the amounts and the words
 they left. Your buttons are still there: edit, move, archive, reorder… Tick off what really reached
-you with **« I got it »**, on each gift; the arrow coming back undoes it.
+you with the **gift that opens** (« I got it »), on each gift; the arrow coming back undoes it.
 
 A list can be **for an event**: in its settings (the cog), « The list's event » attaches it to an
 event, or creates one for it. All its wishes are then in it, and the event's date becomes the list's

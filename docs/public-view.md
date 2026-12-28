@@ -67,7 +67,7 @@ The page greets the person the link was made for (« Bonjour Mamie ! »), then s
   (opened in a new tab, only an `http(s)` address), and where it stands. An icon next to the price
   says it at a glance, with its words on hover and for a screen reader, and its own shape so that
   colour is never alone: a gift (nobody takes care of it yet), a half disc (partly given), a check
-  (already given), a heart (received). A free item has no words: the gift icon says it. Then:
+  (already given), a gift that opens (received). A free item has no words: the gift icon says it. Then:
   - a gift: « Réservé par Paul. »;
   - a gift that has a price, shared by several: the same bar as a pool, up to its price, and « 20 €
     réunis sur 49,90 € : il manque 29,90 €, avec Paul. », then « Offert ensemble, par Paul et

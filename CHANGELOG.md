@@ -11,17 +11,19 @@ All notable changes to this project are documented here. The format follows
 - Once the secret is lifted, the owner's list and the event's page show the guests' own view: status
   icons, bars, copies, who gave, the gauge of the whole, plus the amounts and the words left. The list
   keeps all of its owner's buttons.
-- « Je l'ai reçu » in words on each gift given, volumes of a series included, to tick off what really
+- « Je l'ai reçu » in sight on each gift given, volumes of a series included, to tick off what really
   arrived, and « Reçu » after.
 
 ### Changed
 
+- A gift that opens, in place of the heart, says « received » everywhere: button, received wishes,
+  guests' view.
 - The secret of a new event lifts by itself the day after it, no longer after 3 days (migration 0020:
   a default only). The events made before keep their delay, changed in their settings.
 
 ### Fixed
 
-- The heart « Je l'ai reçu » no longer shows on a wish given at every occasion, where it was always
+- « Je l'ai reçu » no longer shows on a wish given at every occasion, where it was always
   refused.
 - The page of a list that is for an event showed nothing of what was given, even once the event's
   secret was lifted: only the event's page did. While a delay keeps the secret past the event's day,

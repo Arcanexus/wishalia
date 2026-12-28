@@ -108,7 +108,7 @@ tome a son prix, son lien, son image, et vos proches les offrent un par un.
 
 ### Reçu, archiver, supprimer
 
-Le **cœur** dit qu'une envie a été reçue. Le menu **« ⋯ »** de la carte rassemble le reste : relire
+Le **cadeau qui s'ouvre** dit qu'une envie a été reçue. Le menu **« ⋯ »** de la carte rassemble le reste : relire
 son lien, l'archiver, la supprimer. La **boîte** archive une envie ou une liste : elle quitte
 la vue des proches et revient quand vous voulez. La **poubelle** la supprime : un message
 « Annuler » reste quelques secondes en bas de l'écran, pour la faire revenir si vous vous êtes
@@ -136,7 +136,7 @@ l'événement ; « Lever le secret » vous le montre alors sans attendre, dès l
 Si votre liste est pour cet événement, elle s'affiche dès lors comme vos proches la voient : l'icône
 de chaque envie (à offrir, en cours, complète), la jauge des cadeaux partagés, qui a participé, avec
 les montants et les petits mots. Vos boutons restent là : modifier, déplacer, archiver, réorganiser…
-Sur chaque cadeau offert, **« Je l'ai reçu »** valide ce qui vous est vraiment parvenu ; la flèche de
+Sur chaque cadeau offert, le **cadeau qui s'ouvre** (« Je l'ai reçu ») valide ce qui vous est vraiment parvenu ; la flèche de
 retour l'annule.
 
 Une liste peut être **pour un événement** : dans ses réglages (la roue dentée), « Événement de la

@@ -22,7 +22,7 @@ export const ICONS = {
     "M9 8a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3z",
     "M20 15l-5-5L5 20",
   ],
-  /** Received: the heart of the items' badges (a gift that reached its owner). */
+  /** « Mes cadeaux »: what the person gives, in the guests' view. */
   heart: ["M12 20s-7.5-4.6-7.5-10.2A4.3 4.3 0 0 1 12 7.2a4.3 4.3 0 0 1 7.5 2.6C19.5 15.4 12 20 12 20z"],
   gift: [
     "M4 11h16v9H4z",
@@ -30,6 +30,14 @@ export const ICONS = {
     "M12 7v13",
     "M12 7S10.5 3.5 8 3.5a1.75 1.75 0 0 0 0 3.5",
     "M12 7s1.5-3.5 4-3.5a1.75 1.75 0 0 1 0 3.5",
+  ],
+  /** Received: the gift above, opening (a gift that reached its owner), as on the items' badges. */
+  giftOpen: [
+    "M4.5 13v8h15v-8",
+    "M12 14v7",
+    "M2.5 11.5l18-5.2",
+    "M11.5 8.9C10.5 5.5 8 4 6.3 5.2c-1.5 1.3 0 4.1 5.2 3.7",
+    "M11.5 8.9C10.5 5.5 11.8 2.5 14 2.8c2 .5 1.8 4-2.5 6.1",
   ],
   list: ["M9 6h11M9 12h11M9 18h11", "M4.5 6h.01M4.5 12h.01M4.5 18h.01"],
   chevronRight: ["M9 5l7 7-7 7"],
