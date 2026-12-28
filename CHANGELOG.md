@@ -6,6 +6,17 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- Once the secret is lifted, a check or a clock says whether a wish was given in full or in part, with
+  the amount or the copies given, on the list's and the event's pages.
+
+### Fixed
+
+- The page of a list that is for an event showed nothing of what was given, even once the event's
+  secret was lifted: only the event's page did. It now shows who gave what, and before that, once the
+  day is over, until when the secret is kept, with a link to lift it.
+
 ## [1.0.3] - 2026-12-28
 
 Maintenance release: dependency updates only. No migration, nothing to change in the settings.

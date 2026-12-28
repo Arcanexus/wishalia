@@ -192,6 +192,9 @@ export const app: AppMessages = {
     },
   },
   gifts: {
+    complete: "Given in full",
+    partial: "Given in part",
+    outOf: (given, wanted) => `${given} of ${wanted}`,
     copies: (n) => `${n} copies`,
     gave: "gave it",
     anonymous: "Someone (anonymous)",
@@ -617,6 +620,9 @@ export const app: AppMessages = {
     endsOn: (day) => `Until ${day}`,
     endedOn: (day) => `Ended on ${day}`,
     endTip: "The list's end date: the day of its event",
+    keptUntil: (day) => `What you are given stays secret until ${day} at midnight.`,
+    kept: "What you are given stays secret.",
+    seeNow: "See it now",
     errors: {
       not_found: "This event no longer exists. Reload the page.",
     },

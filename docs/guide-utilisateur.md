@@ -133,6 +133,11 @@ lève tout seul à minuit le dernier jour du délai (3 jours après l'événemen
 montre qui vous a offert quoi, pour pouvoir remercier. Pas la patience ? « Lever le secret » le fait
 dès le lendemain de l'événement.
 
+Si votre liste est pour cet événement, tout se lit aussi sur elle, sous chaque envie : une **coche**
+quand elle a été offerte en entier, une **horloge** quand elle ne l'a été qu'en partie, avec le montant
+réuni (« 20 € sur 39 € »). Avant cela, la liste vous dit jusqu'à quand le secret est gardé, et « Voir
+maintenant » mène au bouton pour le lever.
+
 Une liste peut être **pour un événement** : dans ses réglages (la roue dentée), « Événement de la
 liste » la rattache à un événement, ou en crée un pour elle. Toutes ses envies en font alors partie,
 et la date de l'événement devient la date de fin de la liste, affichée sous son nom avec un

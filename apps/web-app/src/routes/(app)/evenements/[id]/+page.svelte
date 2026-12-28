@@ -113,7 +113,7 @@
 </div>
 
 {#snippet secret()}
-  <section class="card secret" aria-labelledby="secret-titre">
+  <section class="card secret" id="secret" aria-labelledby="secret-titre">
     <h2 id="secret-titre">{m.secret}</h2>
     {#if shared && !event.left}<p class="muted small">{m.sharedSecret}</p>{/if}
     {#if event.secretLifted}
@@ -262,7 +262,7 @@
               {#if item.priceCents !== null}<p class="muted meta">
                   {i18n.fmt.money(item.priceCents)}
                 </p>{/if}
-              {#if gifts}<Gifts {gifts} none={m.noGift} />{/if}
+              {#if gifts}<Gifts {gifts} given={data.given[item.id]} none={m.noGift} />{/if}
             </div>
             {#if item.throughList}
               <!-- In it with its whole list: the list leaves the event, not one of its wishes -->

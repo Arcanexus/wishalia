@@ -204,6 +204,10 @@ export const app = {
     },
   },
   gifts: {
+    /** How much of a wish was given, once the secret is lifted. */
+    complete: "Offert en entier",
+    partial: "Offert en partie",
+    outOf: (given: string, wanted: string) => `${given} sur ${wanted}`,
     copies: (n: number) => `${n} exemplaires`,
     gave: "l'a offert",
     anonymous: "Quelqu'un (anonyme)",
@@ -649,6 +653,10 @@ export const app = {
     endsOn: (day: string) => `Jusqu'au ${day}`,
     endedOn: (day: string) => `Terminée le ${day}`,
     endTip: "Date de fin de la liste : le jour de son événement",
+    /** The event's day is over, its secret still kept: when its gifts show on the list. */
+    keptUntil: (day: string) => `Ce qu'on vous offre reste secret jusqu'au ${day} à minuit.`,
+    kept: "Ce qu'on vous offre reste secret.",
+    seeNow: "Voir maintenant",
     errors: {
       not_found: "Cet événement n'existe plus. Rechargez la page.",
     } as Record<string, string>,

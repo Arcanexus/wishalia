@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 
 import { EVENT_KINDS, today } from "../format.ts";
-import { giftsFor, readEventForm } from "./events.ts";
+import type { Gift, Item } from "../types.ts";
+import { giftsFor, givenOf, readEventForm } from "./events.ts";
 
 const form = (fields: Record<string, string>) => ({
   request: new Request("https://app.test/", { method: "POST", body: new URLSearchParams(fields) }),
@@ -64,7 +65,7 @@ describe("giftsFor", () => {
           entry("contribution_added", { contributionId: "d", eventId: "e", amountCents: 900, name: "Jo" }),
           entry("contribution_withdrawn", { contributionId: "d", eventId: "e" }),
         ],
-        "e",
+        ["e"],
       ),
     ).toEqual([
       { name: "Marie", amountCents: 2000, units: null, message: "Joyeux Noël !" },
@@ -84,11 +85,64 @@ describe("giftsFor", () => {
       entry("reserved", { contributionId: "b", units: 1, name: "Jo" }),
       entry("reserved", { contributionId: "c", eventId: "e", name: "Léo" }),
     ];
-    expect(giftsFor(history, null).map((gift) => [gift.name, gift.message])).toEqual([
+    expect(giftsFor(history, [null]).map((gift) => [gift.name, gift.message])).toEqual([
       ["Paul", "Bon appétit"],
       ["Jo", null],
     ]);
-    expect(giftsFor(history, "e").map((gift) => gift.name)).toEqual(["Léo"]);
+    expect(giftsFor(history, ["e"]).map((gift) => gift.name)).toEqual(["Léo"]);
+    // Every gift the API gave, whatever its event
+    expect(giftsFor(history).map((gift) => gift.name)).toEqual(["Paul", "Jo", "Léo"]);
+  });
+});
+
+describe("givenOf", () => {
+  const item = (fields: Partial<Item>) =>
+    ({
+      kind: "unique",
+      repeatable: false,
+      priceCents: null,
+      targetCents: null,
+      quantity: null,
+      ...fields,
+    }) as Item;
+  const gift = (fields: Partial<Gift>): Gift => ({
+    name: "Paul",
+    amountCents: null,
+    units: null,
+    message: null,
+    ...fields,
+  });
+
+  it("says nothing without a gift", () => {
+    expect(givenOf(item({}), [])).toBeNull();
+  });
+
+  it("tells a wish given in part from one given in full", () => {
+    const shared = item({ priceCents: 5000 });
+    expect(givenOf(shared, [gift({ amountCents: 2000 })])).toEqual({
+      complete: false,
+      amounts: { totalCents: 2000, targetCents: 5000 },
+      copies: null,
+    });
+    expect(givenOf(shared, [gift({ amountCents: 2000 }), gift({ amountCents: 3000 })])).toMatchObject({
+      complete: true,
+      amounts: { totalCents: 5000 },
+    });
+    // Bought whole: no amount to tell
+    expect(givenOf(shared, [gift({ units: 1 })])).toEqual({ complete: true, amounts: null, copies: null });
+    expect(givenOf(shared, [gift({})])).toMatchObject({ complete: true });
+  });
+
+  it("counts a pool towards its target, and copies out of those wanted", () => {
+    expect(givenOf(item({ kind: "pool", targetCents: 6000 }), [gift({ amountCents: 3500 })])).toMatchObject({
+      complete: false,
+      amounts: { totalCents: 3500, targetCents: 6000 },
+    });
+    expect(givenOf(item({ kind: "quantity", quantity: 4 }), [gift({ units: 2 })])).toEqual({
+      complete: false,
+      amounts: null,
+      copies: { given: 2, wanted: 4 },
+    });
   });
 });
 

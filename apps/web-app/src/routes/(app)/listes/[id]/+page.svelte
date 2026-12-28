@@ -477,6 +477,18 @@
   </div>
 </div>
 
+{#if data.list.event && data.eventSecret && !data.eventSecret.lifted}
+  <!-- The day is over and nothing shows yet: when it will, and where to see it now (docs/events.md) -->
+  {@const le = appMessages(i18n.locale).listEvent}
+  <p class="kept">
+    <Icon name="lock" size="1.2rem" />
+    <span>
+      {data.eventSecret.autoRevealOn ? le.keptUntil(i18n.fmt.date(data.eventSecret.autoRevealOn)) : le.kept}
+      <a href="{resolve('/(app)/evenements/[id]', { id: data.list.event.id })}#secret">{le.seeNow}</a>
+    </span>
+  </p>
+{/if}
+
 {#if page.url.searchParams.has("importees")}
   {@const added = Number(page.url.searchParams.get("importees")) || 0}
   {@const twice = Number(page.url.searchParams.get("doublons")) || 0}
@@ -719,7 +731,11 @@
                 </p>
                 <p class="muted help">{m.unreadableHelp}</p>
               {/if}
-              {#if data.gifts[item.id]?.length}<Gifts gifts={data.gifts[item.id] ?? []} none="" />{/if}
+              {#if data.gifts[item.id]?.length}<Gifts
+                  gifts={data.gifts[item.id] ?? []}
+                  given={data.given[item.id]}
+                  none=""
+                />{/if}
             </div>
             <!-- The same icons, in the same order, on every card; « reload », only for a link, comes
                first so that the others stay lined up from one card to the next -->
@@ -802,7 +818,11 @@
               {#if item.kind === "series"}<span>· {s.volumes(volumesBy.get(item.id)?.length ?? 0)}</span>{/if}
             </p>
             {#if data.gifts[item.id]}
-              <Gifts gifts={data.gifts[item.id] ?? []} none={m.noGiftOutside} />
+              <Gifts
+                gifts={data.gifts[item.id] ?? []}
+                given={data.given[item.id]}
+                none={data.eventSecret?.lifted ? appMessages(i18n.locale).event.noGift : m.noGiftOutside}
+              />
             {/if}
           </div>
           <div class="tools">
@@ -1025,7 +1045,11 @@
         <span class="reading failed">{m.unreadable}</span>
       </p>
     {/if}
-    {#if data.gifts[volume.id]?.length}<Gifts gifts={data.gifts[volume.id] ?? []} none="" />{/if}
+    {#if data.gifts[volume.id]?.length}<Gifts
+        gifts={data.gifts[volume.id] ?? []}
+        given={data.given[volume.id]}
+        none=""
+      />{/if}
     <div class="tile-tools">
       {#if isOpen}
         <IconButton
@@ -1194,6 +1218,15 @@
   .ends.ended {
     color: var(--text-2);
     font-weight: 400;
+  }
+  .kept {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.5rem;
+    margin: 0 0 1rem;
+  }
+  .kept a {
+    font-weight: 600;
   }
   .heading h1 {
     margin: 0;
