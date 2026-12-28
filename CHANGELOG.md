@@ -11,7 +11,7 @@ All notable changes to this project are documented here. The format follows
 - Once the secret is lifted, the owner's list and the event's page show the guests' own view: status
   icons, bars, copies, who gave, the gauge of the whole, plus the amounts and the words left. The list
   keeps all of its owner's buttons.
-- « Je l'ai reçu » in sight on each gift given, volumes of a series included, to tick off what really
+- « Je l'ai reçu » in sight on every wish, volumes of a series included, given in the app or not, to tick off what really
   arrived, and « Reçu » after.
 
 ### Changed

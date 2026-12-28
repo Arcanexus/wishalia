@@ -1032,12 +1032,11 @@
 {#snippet volumeTools(volume: Item)}
   {@const link = webLink(volume)}
   {@const isOpen = volume.status === "open"}
-  <!-- Given, once the secret is lifted: received in one tap, out of the menu, and said so after -->
-  {@const wasGiven = Boolean(data.given?.gifts[volume.id]) && !ordering}
   <div class="tile-tools">
-    {#if wasGiven && isOpen && !volume.repeatable}
+    <!-- Given in the app or not, it may have arrived: received in one tap, and said so after -->
+    {#if isOpen && !volume.repeatable}
       {@render receive(volume)}
-    {:else if wasGiven && volume.status === "received"}
+    {:else if data.given?.gifts[volume.id] && volume.status === "received"}
       <span class="got with-icon"><Icon name="giftOpen" size="1.2rem" />{m.receivedState}</span>
     {/if}
     {#if isOpen}
@@ -1068,15 +1067,6 @@
         </a>
       {/if}
       {#if isOpen}
-        {#if !wasGiven && !volume.repeatable}
-          <form method="POST" action="?/status" use:enhance={setStatus(volume, "received")}>
-            <input type="hidden" name="itemId" value={volume.id} />
-            <input type="hidden" name="status" value="received" />
-            <button type="submit" class="menu-item" aria-label={m.receivedLabel(volume.title)}>
-              <Icon name="giftOpen" />{m.received}
-            </button>
-          </form>
-        {/if}
         {#if link && volume.enrichment !== "pending"}
           <form method="POST" action="?/refresh" use:enhance={reread}>
             <input type="hidden" name="itemId" value={volume.id} />
@@ -1767,6 +1757,19 @@
     .tile > .side {
       grid-column: 3;
       grid-row: 1 / span 2;
+    }
+  }
+  /* A narrow phone, or a larger text on a phone: the three buttons under the name */
+  @media (max-width: 23rem) {
+    .tile > .tile-tools {
+      grid-column: 1 / -1;
+      grid-row: 3;
+    }
+  }
+  @media (max-width: 30rem) {
+    :global(html[data-text^="large"]) .tile > .tile-tools {
+      grid-column: 1 / -1;
+      grid-row: 3;
     }
   }
   h4 {

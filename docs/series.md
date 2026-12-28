@@ -35,24 +35,24 @@ it comes back whole when the volume leaves the series.
 
 ## On the card
 
-| Icon                               | What it does                                                                                                                                |
-| ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
-| Three small rings (series)         | The series' menu: « Ranger des envies dans la série », « Défaire la série », archive and delete.                                            |
-| Pencil (on the series)             | The series' name, its notes for the family (the edition, the publisher), its list: a series moves with all its volumes.                     |
-| Lines with an arrow                | « Ranger des envies dans la série ».                                                                                                        |
-| Box                                | Archive the series: it and its volumes leave the guests' view, until it is restored.                                                        |
-| Four squares                       | « Défaire la série »: its volumes become wishes of their own again, where the series stood.                                                 |
-| Bin                                | Delete the series **and every volume**, for good (see [Archive and delete](archive-delete.md)).                                             |
-| Arrows of a volume                 | Move it up or down in the series. The series itself moves in the list like any card.                                                        |
-| Open gift, pencil, reload (volume) | As for any wish: received (on the line of a volume given, once the secret is lifted, in its menu before), edited in place, link read again. |
-| Arrow leaving a box (volume)       | « Sortir de la série »: the volume becomes a wish of its own, first in the list.                                                            |
+| Icon                               | What it does                                                                                                                   |
+| ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| Three small rings (series)         | The series' menu: « Ranger des envies dans la série », « Défaire la série », archive and delete.                               |
+| Pencil (on the series)             | The series' name, its notes for the family (the edition, the publisher), its list: a series moves with all its volumes.        |
+| Lines with an arrow                | « Ranger des envies dans la série ».                                                                                           |
+| Box                                | Archive the series: it and its volumes leave the guests' view, until it is restored.                                           |
+| Four squares                       | « Défaire la série »: its volumes become wishes of their own again, where the series stood.                                    |
+| Bin                                | Delete the series **and every volume**, for good (see [Archive and delete](archive-delete.md)).                                |
+| Arrows of a volume                 | Move it up or down in the series. The series itself moves in the list like any card.                                           |
+| Open gift, pencil, reload (volume) | As for any wish: received (on the volume's line, whether someone gave it in the app or not), edited in place, link read again. |
+| Arrow leaving a box (volume)       | « Sortir de la série »: the volume becomes a wish of its own, first in the list.                                               |
 
 ![A series on a phone, in dark mode](images/app-series-dark.png)
 
 The volumes are a **list, one line each**: the volume's small image, its short name (« Tome 30 »,
-from the number in its title; its whole title on hover), its price, and two icons, its pencil and its
-menu « ⋯ » (its images, its site, received or reopen, read the link again, take it out of the
-series, delete it). On a phone the price goes under the name. The volume being edited opens under
+from the number in its title; its whole title on hover), its price, and three icons, the gift that
+opens (received), its pencil and its menu « ⋯ » (its images, its site, reopen, read the link again, take it out of the
+series, delete it). On a phone the price goes under the name, and on a narrow one the icons too. The volume being edited opens under
 the list. In « Réorganiser », the series' row shows its volumes one per line with « ˄ » and « ˅ » to
 move one place, shown at once and saved in the background.
 
