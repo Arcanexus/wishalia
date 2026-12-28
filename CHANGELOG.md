@@ -6,6 +6,11 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [1.0.4] - 2026-12-28
+
+Once an event is over, the owner's list shows what was given, and ticks off what arrived. Migration 0020
+runs by itself; nothing to change in the settings.
+
 ### Added
 
 - Once the secret is lifted, the owner's list and the event's page show the guests' own view: status
