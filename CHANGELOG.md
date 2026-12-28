@@ -6,6 +6,17 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [1.0.3] - 2026-12-28
+
+Maintenance release: dependency updates only. No migration, nothing to change in the settings.
+
+### Changed
+
+- `nodemailer` 10.6.7 → 11.1.0: a malformed address is now refused instead of repaired. `MAIL_FROM` has to be a
+  valid address, such as `Wishalia <wishlists@example.com>`, or the magic links are not sent.
+- Dependencies: `better-auth` and `@better-auth/passkey` 1.7.31 → 1.7.32, `fastify` 5.12.8 → 5.12.10, Svelte
+  5.63.0, SvelteKit 3.7.0, and the development tools.
+
 ## [1.0.2] - 2026-12-24
 
 Stricter checks, lighter pages: updating is advised. No migration. Before updating, read the note on
