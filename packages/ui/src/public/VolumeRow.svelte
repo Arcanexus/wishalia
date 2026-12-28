@@ -243,4 +243,15 @@
       min-width: 6.25rem;
     }
   }
+  /* The owner's three buttons (docs/series.md): under the name on a narrow phone, or with a larger text */
+  @media (max-width: 23rem) {
+    .act:has(:global(.tile-tools)) {
+      grid-column: 1 / -1;
+    }
+  }
+  @media (max-width: 30rem) {
+    :global(html[data-text^="large"]) .act:has(:global(.tile-tools)) {
+      grid-column: 1 / -1;
+    }
+  }
 </style>
