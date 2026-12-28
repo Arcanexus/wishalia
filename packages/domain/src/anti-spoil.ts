@@ -37,7 +37,7 @@ export function resolveViewer(signals: ViewerSignals): ViewerRole {
 export interface RevealState {
   /** Date of the event (a calendar day), as YYYY-MM-DD. */
   eventDate: string;
-  /** Days after the event until the secret lifts by itself, at midnight (3 by default). */
+  /** Days after the event until the secret lifts by itself, at midnight (0 by default: from the day after). */
   revealDelayDays: number;
   /** When the owner lifted the secret by hand, null while they have not. */
   revealedAt: Date | null;
@@ -50,7 +50,7 @@ export interface RevealState {
   timeZone?: string;
 }
 
-export const DEFAULT_REVEAL_DELAY_DAYS = 3;
+export const DEFAULT_REVEAL_DELAY_DAYS = 0;
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 const offsetFormats = new Map<string, Intl.DateTimeFormat>();

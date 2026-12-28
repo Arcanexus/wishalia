@@ -354,7 +354,7 @@ describe("a list page", () => {
       items: [{ id: ITEM }],
       lists: [list({ theme: "christmas" })],
       gifts: {},
-      given: {},
+      given: null,
       eventSecret: null,
       events: [{ id: "e1", name: "Noël", kind: "christmas", date: "2026-12-25" }],
       shareLinks: [{ id: "l1", scope: "list", listId: LIST, audience: "Mamie", active: true }],
@@ -393,7 +393,7 @@ describe("a list page", () => {
       value: { gifts: Record<string, unknown> };
     };
     expect(value.gifts).toEqual({
-      [RECEIVED]: [{ name: "Paul", amountCents: null, units: null, message: "Merci !" }],
+      [RECEIVED]: [{ eventId: null, name: "Paul", amountCents: null, units: null, message: "Merci !" }],
     });
     // The open item's history is never asked for: its secret holds
     const asked = (calls: typeof api.calls) => calls.filter((call) => call.path.endsWith("/histories"));
@@ -411,32 +411,29 @@ describe("a list page", () => {
     expect(asked(lifted.calls).map((call) => call.body)).toEqual([{ itemIds: [ITEM] }]);
   });
 
-  it("shows the gifts of its event once its secret is lifted, and says when it will be before", async () => {
+  it("shows the guests' view with the gifts once the event's secret is lifted, and nothing before", async () => {
     const EVENT = { id: "e1", name: "Noël", kind: "christmas", date: "2026-12-25" };
-    const wish = { kind: "unique", repeatable: false, targetCents: null, quantity: null };
     const items = [
-      { ...wish, id: ITEM, status: "open", priceCents: 5000 },
-      { ...wish, id: "archived", status: "archived", priceCents: null },
-      { ...wish, id: "again", status: "open", priceCents: null, repeatable: true },
+      { id: ITEM, kind: "unique", status: "open", priceCents: 5000, targetCents: null, quantity: null },
     ];
-    const gave = (eventId: string | null, name: string, amountCents: number | null) => ({
-      id: 1,
-      type: amountCents === null ? "reserved" : "contribution_added",
-      at: "",
-      actorId: null,
-      payload: { contributionId: name, eventId, name, amountCents, message: null },
-    });
-    const open = async (secret: object, others: object[] = []) => {
+    const open = async (secret: object, ofList: object = {}) => {
       const api = fakeApi({
         "GET /manage/lists": () =>
-          json([list({ revealMode: "received", secretLifted: false, event: EVENT })]),
+          json([list({ revealMode: "received", secretLifted: false, event: EVENT, ...ofList })]),
         [`GET /manage/lists/${LIST}/items`]: () => json(items),
         "POST /manage/items/histories": () =>
           json({
-            [ITEM]: [gave("e1", "Paul", 2000), gave("e0", "Mamie", 1000)],
-            again: [gave("e0", "Léo", null)],
+            [ITEM]: [
+              {
+                id: 1,
+                type: "contribution_added",
+                at: "",
+                actorId: null,
+                payload: { contributionId: "a", eventId: "e1", name: "Paul", amountCents: 2000 },
+              },
+            ],
           }),
-        "GET /manage/events": () => json([{ ...EVENT, autoRevealOn: "2026-12-28", ...secret }, ...others]),
+        "GET /manage/events": () => json([{ ...EVENT, autoRevealOn: "2026-12-28", ...secret }]),
         "GET /manage/share-links": () => json([]),
       });
       const { value } = (await run(listPage, fakeEvent({ params: { id: LIST } }).event)) as {
@@ -447,27 +444,30 @@ describe("a list page", () => {
 
     // To come, then over with its secret kept: nothing asked, nothing shown
     const before = await open({ canReveal: false, secretLifted: false });
-    expect(before.value).toMatchObject({ gifts: {}, given: {}, eventSecret: null });
+    expect(before.value).toMatchObject({ gifts: {}, given: null, eventSecret: null });
     const kept = await open({ canReveal: true, secretLifted: false });
     expect(kept.value).toMatchObject({
       gifts: {},
-      given: {},
+      given: null,
       eventSecret: { lifted: false, autoRevealOn: "2026-12-28" },
     });
     expect([before.asked, kept.asked]).toEqual([0, 0]);
 
-    // Lifted: the gifts of every event, but for what can be given again at each of them
     const lifted = await open({ canReveal: true, secretLifted: true });
     expect(lifted.asked).toBe(1);
     expect(lifted.value).toMatchObject({
-      gifts: { [ITEM]: [{ name: "Paul" }, { name: "Mamie" }], archived: [], again: [] },
-      given: { [ITEM]: { complete: false, amounts: { totalCents: 3000, targetCents: 5000 } } },
+      gifts: {},
+      given: {
+        items: [{ id: ITEM, funding: { state: "in_progress", totalCents: 2000 } }],
+        gifts: { [ITEM]: [{ name: "Paul", amountCents: 2000 }] },
+      },
       eventSecret: { lifted: true },
     });
 
-    // Another event of theirs is lifted, not this one: never « nobody gave it » where the secret holds
-    const other = await open({ canReveal: true, secretLifted: false }, [{ id: "e0", secretLifted: true }]);
-    expect(Object.keys(other.value.gifts as object)).toEqual([ITEM]);
+    // The list's own secret, lifted by hand: enough without an event, never for one still kept
+    const byHand = { revealMode: "manual", secretLifted: true };
+    expect((await open({}, { ...byHand, event: null })).value.given).not.toBeNull();
+    expect((await open({ canReveal: true, secretLifted: false }, byHand)).value.given).toBeNull();
   });
 
   it("answers 404 for someone else's list or a wrong address", async () => {

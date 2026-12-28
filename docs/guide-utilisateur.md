@@ -129,14 +129,13 @@ Rien ne vous dit si quelque chose a été offert : la surprise reste entière. V
 ## Les occasions
 
 « Événements » réunit vos occasions (un anniversaire, Noël…) et les envies de chacune. Le secret se
-lève tout seul à minuit le dernier jour du délai (3 jours après l'événement par défaut), et vous
-montre qui vous a offert quoi, pour pouvoir remercier. Pas la patience ? « Lever le secret » le fait
-dès le lendemain de l'événement.
+lève tout seul le lendemain de l'événement, à minuit, et vous montre qui vous a offert quoi, pour
+pouvoir remercier. L'organisateur peut le garder quelques jours de plus, dans les réglages de
+l'événement ; « Lever le secret » vous le montre alors sans attendre, dès le lendemain.
 
-Si votre liste est pour cet événement, tout se lit aussi sur elle, sous chaque envie : une **coche**
-quand elle a été offerte en entier, une **horloge** quand elle ne l'a été qu'en partie, avec le montant
-réuni (« 20 € sur 39 € »). Avant cela, la liste vous dit jusqu'à quand le secret est gardé, et « Voir
-maintenant » mène au bouton pour le lever.
+Si votre liste est pour cet événement, elle s'affiche dès lors comme vos proches la voient : l'icône
+de chaque envie (à offrir, en cours, complète), la jauge des cadeaux partagés, qui a participé, avec
+les montants et les petits mots. Vos boutons restent là : modifier, déplacer, archiver, réorganiser…
 
 Une liste peut être **pour un événement** : dans ses réglages (la roue dentée), « Événement de la
 liste » la rattache à un événement, ou en crée un pour elle. Toutes ses envies en font alors partie,

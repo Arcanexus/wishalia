@@ -192,9 +192,7 @@ export const app: AppMessages = {
     },
   },
   gifts: {
-    complete: "Given in full",
-    partial: "Given in part",
-    outOf: (given, wanted) => `${given} of ${wanted}`,
+    nothing: "No wish here for now.",
     copies: (n) => `${n} copies`,
     gave: "gave it",
     anonymous: "Someone (anonymous)",
@@ -660,7 +658,7 @@ export const app: AppMessages = {
     delayUnit: "days after the event, at midnight",
     frozen: "The secret is lifted: the date and the delay no longer change.",
     delayHelp:
-      "The time for the last gifts to arrive: the secret lifts by itself at midnight on the last day, at the latest. Each person may lift it before, from the day after the event. 3 days by default, 0 for midnight that same evening.",
+      "The time for the last gifts to arrive: the secret lifts by itself at midnight on the last day, at the latest. Each person may lift it before, from the day after the event. 0 by default: everything shows from the day after.",
   },
   event: {
     back: "← Events",
@@ -673,6 +671,7 @@ export const app: AppMessages = {
     lift: "Lift the secret",
     kept: "What you are given stays secret. You can lift the secret from ",
     autoOn: (day) => `If you do nothing, it lifts by itself on ${day} at midnight.`,
+    dayAfter: (day) => `What you are given stays secret until the day after the event, ${day}.`,
     leftKept: "It will never lift by itself: lift it yourself whenever you like.",
     leftNote: "You left this event. You only see your secret now.",
     leave: "Leave the event",
@@ -707,7 +706,6 @@ export const app: AppMessages = {
     failed: "The change didn't go through. Try again.",
     wishes: (n) => `Wishes of the event (${n})`,
     none: "No wishes yet. Choose some below, from your lists.",
-    noGift: "Nobody gave it for this event.",
     remove: "Remove",
     removeLabel: (title) => `Remove “${title}” from the event`,
     addWishes: "Add wishes",

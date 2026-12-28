@@ -1,15 +1,9 @@
 import { fail, type RequestEvent } from "@sveltejs/kit";
-import {
-  amountTarget,
-  cents,
-  progress,
-  reservedUnits,
-  totalFunded,
-  type WishFunding,
-} from "@wishalia/domain";
+
+import { DEFAULT_REVEAL_DELAY_DAYS } from "@wishalia/domain";
 
 import { apiJson } from "#lib/server/api.ts";
-import type { EventKind, Gift, Given, HistoryEntry, Item } from "#lib/types.ts";
+import type { EventKind, Gift, HistoryEntry } from "#lib/types.ts";
 
 type FormEvent = Pick<RequestEvent, "request">;
 
@@ -33,7 +27,7 @@ export async function readEventForm(event: FormEvent, key: "create" | "update" |
     name: String(form.get("name") ?? "").trim(),
     kind: String(form.get("kind") ?? "other") as EventKind,
     date: String(form.get("date") ?? ""),
-    revealDelayDays: String(form.get("revealDelayDays") ?? "3").trim(),
+    revealDelayDays: String(form.get("revealDelayDays") ?? DEFAULT_REVEAL_DELAY_DAYS).trim(),
   };
   const delay = Number(values.revealDelayDays);
   const error =
@@ -70,39 +64,12 @@ export function giftsFor(history: readonly HistoryEntry[], eventIds?: readonly (
         !withdrawn.has(entry.payload.contributionId),
     )
     .map((entry) => ({
+      eventId: typeof entry.payload.eventId === "string" ? entry.payload.eventId : null,
       name: typeof entry.payload.name === "string" ? entry.payload.name : null,
       amountCents: typeof entry.payload.amountCents === "number" ? entry.payload.amountCents : null,
       units: typeof entry.payload.units === "number" ? entry.payload.units : null,
       message: typeof entry.payload.message === "string" ? entry.payload.message : null,
     }));
-}
-
-/**
- * How much of an item these gifts cover, by the same rule as the guests' view (`progress`), or null
- * without any. It only counts the gifts it is given, those the API let through: never a sealed one.
- */
-export function givenOf(item: Item, gifts: readonly Gift[]): Given | null {
-  if (gifts.length === 0) return null;
-  const wish: WishFunding = {
-    kind: item.kind,
-    repeatable: item.repeatable,
-    targetCents: item.targetCents === null ? null : cents(item.targetCents),
-    quantity: item.quantity,
-    priceCents: item.priceCents === null ? null : cents(item.priceCents),
-  };
-  const contributions = gifts.map((gift) => ({
-    eventId: null,
-    status: "active" as const,
-    amountCents: gift.amountCents === null ? null : cents(gift.amountCents),
-    // A reservation without a number of copies is one copy
-    units: gift.amountCents === null ? (gift.units ?? 1) : null,
-  }));
-  const units = reservedUnits(contributions);
-  return {
-    complete: progress(wish, contributions) >= 1,
-    amounts: units === 0 ? { totalCents: totalFunded(contributions), targetCents: amountTarget(wish) } : null,
-    copies: item.kind === "quantity" ? { given: units, wanted: Math.max(1, item.quantity ?? 1) } : null,
-  };
 }
 
 /** The most items the API gives the history of at once. */

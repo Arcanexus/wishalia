@@ -42,7 +42,7 @@
 
 <section class="edit" {id} aria-labelledby={headingId} data-live-hold>
   <div class="top">
-    <h4 id={headingId}>{s.edit.label(series.title)}</h4>
+    <h3 id={headingId}>{s.edit.label(series.title)}</h3>
     <IconButton icon="close" label={m.close} tip={m.close} onclick={onclose} />
   </div>
   <form
@@ -118,7 +118,7 @@
     gap: 1rem;
     margin-bottom: 0.5rem;
   }
-  h4 {
+  h3 {
     margin: 0;
     font-size: 1.05rem;
     overflow-wrap: anywhere;

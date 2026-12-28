@@ -301,8 +301,8 @@ big, in the page, to go from one to the next and close with the cross, Échap or
 « Événements » (`/evenements`) lists the events the person organises or joined, upcoming first,
 then past ones, the most recent first. A past event whose secret can be lifted says so; a shared
 event shows the people icon and how many they are, and the person's lists for it. An event has a
-name, a type (birthday, Christmas, other), a date and a delay before its secret can be lifted (3
-days by default). A Christmas event is shown in the Christmas theme, unless the person chose another
+name, a type (birthday, Christmas, other), a date and a delay before its secret lifts by itself (none
+by default: the day after the event). A Christmas event is shown in the Christmas theme, unless the person chose another
 one. A list can be for an event, an event can be made from a list and shared by several people:
 see [Events](events.md).
 
@@ -313,7 +313,7 @@ An event's page shows:
 - **Its people**: their names, « vous », and who organises it. The organiser's « invite » button
   gives an invitation link to send, shown once, with a button to copy it and one to stop it
   ([Events](events.md#an-event-shared-by-several-people)).
-- **The secret**: when it lifts by itself (midnight on the last day of the delay, a clock), and from
+- **The secret**: when it lifts by itself (the day after the event, or midnight on the last day of the delay, a clock), and from
   when it can be lifted by hand (the end of the event day). From then on, a « Lever le secret »
   button, behind a checkbox that confirms the choice, which is final. On a shared event, each person
   lifts their own.
@@ -332,16 +332,17 @@ An event's page shows:
 
 ![A Christmas event: its secret, its items, and the items to add](images/app-event-christmas.png)
 
-Once the secret is lifted, each item shows who gave what for this event: the amount of each
-contribution, or the reservation, under the name the guest gave (« Quelqu'un (anonyme) » when they
-chose to stay anonymous), with the word they left for the owner, if any. A check says the item was
-given in full, a clock that it was only given in part, with how much (« 35 € sur 60 € »). Before, the
-API gives nothing of it: the page cannot show what the owner must not see.
+Once the secret is lifted, the items show on the guests' own cards: status icon, bar of a shared gift
+or a pool, copies, and the gauge of the whole event. Each one adds the amount of each contribution,
+or the reservation, under the name the guest gave (« Quelqu'un (anonyme) » when they chose to stay
+anonymous), with the word they left for the owner, if any. Before, the API gives nothing of it: the
+page cannot show what the owner must not see.
 
-The list's page shows the same under each item ([Events](events.md#the-secret-at-midnight-or-by-hand)).
-Once the event's day is over and while its secret is kept, it says until when, with a link to lift it.
-The gifts made without an event show there too, once their own secret lifts: when the item is marked
-received, or when the list's secret is lifted in « Quand je le décide » mode.
+The page of a list that is for the event shows the same cards, with every button of the owner: a wish's
+image moves into its « ⋯ » menu ([Events](events.md#the-secret-at-midnight-or-by-hand)). While the
+secret is kept past the event's day, the list says until when, with a link to lift it. For a list
+without an event, the same cards come once its secret is lifted in « Quand je le décide » mode; in the
+other mode, what was given shows under each item marked received.
 
 ![Who gave what, once the secret is lifted](images/app-event-lifted-dark.png)
 

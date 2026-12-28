@@ -24,6 +24,8 @@ export {
   ALMOST_THRESHOLD,
   amountTarget,
   fundingByEvent,
+  fundingSummary,
+  type FundingSummary,
   itemState,
   overshoot,
   progress,

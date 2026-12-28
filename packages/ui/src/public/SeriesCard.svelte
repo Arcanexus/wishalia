@@ -23,6 +23,7 @@
     scope,
     volume,
     all,
+    children,
   }: {
     series: PublicItem;
     volumes: PublicItem[];
@@ -31,6 +32,8 @@
     volume?: Snippet<[PublicItem]>;
     /** What a guest can do with the whole series (« Offrir les N tomes restants »), under the tiles. */
     all?: Snippet<[PublicItem]>;
+    /** At the bottom of the card, folded or not: the owner's buttons once their secret is lifted. */
+    children?: Snippet;
   } = $props();
 
   const i18n = useI18n();
@@ -113,6 +116,7 @@
       {@render all?.(series)}
     </details>
   {/if}
+  {@render children?.()}
 </li>
 
 <style>

@@ -204,10 +204,7 @@ export const app = {
     },
   },
   gifts: {
-    /** How much of a wish was given, once the secret is lifted. */
-    complete: "Offert en entier",
-    partial: "Offert en partie",
-    outOf: (given: string, wanted: string) => `${given} sur ${wanted}`,
+    nothing: "Aucune envie ici pour l'instant.",
     copies: (n: number) => `${n} exemplaires`,
     gave: "l'a offert",
     anonymous: "Quelqu'un (anonyme)",
@@ -694,7 +691,7 @@ export const app = {
     delayUnit: "jours après l'événement, à minuit",
     frozen: "Le secret est levé : la date et le délai ne changent plus.",
     delayHelp:
-      "Le temps que les derniers cadeaux arrivent : le secret se lève tout seul à minuit le dernier jour, au plus tard. Chacun peut le lever lui-même avant, dès le lendemain de l'événement. 3 jours par défaut, 0 pour minuit le soir même.",
+      "Le temps que les derniers cadeaux arrivent : le secret se lève tout seul à minuit le dernier jour, au plus tard. Chacun peut le lever lui-même avant, dès le lendemain de l'événement. 0 par défaut : tout se dévoile dès le lendemain.",
   },
   event: {
     back: "← Événements",
@@ -707,6 +704,8 @@ export const app = {
     lift: "Lever le secret",
     kept: "Ce qu'on vous offre reste secret. Vous pourrez lever le secret à partir du ",
     autoOn: (day: string) => `Sans rien faire, il se lèvera tout seul le ${day} à minuit.`,
+    dayAfter: (day: string) =>
+      `Ce qu'on vous offre reste secret jusqu'au lendemain de l'événement, le ${day}.`,
     leftKept: "Il ne se lèvera jamais tout seul : levez-le vous-même quand vous le voulez.",
     leftNote: "Vous avez quitté cet événement. Vous ne voyez plus que votre secret.",
     leave: "Quitter l'événement",
@@ -744,7 +743,6 @@ export const app = {
     failed: "Le changement n'a pas abouti. Réessayez.",
     wishes: (n: number) => `Envies de l'événement (${n})`,
     none: "Aucune envie pour l'instant. Choisissez-en ci-dessous, dans vos listes.",
-    noGift: "Personne ne l'a offert pour cet événement.",
     remove: "Retirer",
     removeLabel: (title: string) => `Retirer « ${title} » de l'événement`,
     addWishes: "Ajouter des envies",

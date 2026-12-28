@@ -1,0 +1,1 @@
+ALTER TABLE "events" ALTER COLUMN "reveal_delay_days" SET DEFAULT 0;

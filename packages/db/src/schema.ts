@@ -315,7 +315,7 @@ export const events = pgTable(
     name: text("name").notNull(),
     kind: eventKind("kind").notNull().default("other"),
     date: date("date", { mode: "string" }).notNull(),
-    revealDelayDays: integer("reveal_delay_days").notNull().default(3),
+    revealDelayDays: integer("reveal_delay_days").notNull().default(0),
     /**
      * SHA-256 of the invitation link's token: a signed-in person who opens it joins the event.
      * Null without one; a new link replaces the old one.

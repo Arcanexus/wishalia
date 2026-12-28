@@ -1,21 +1,12 @@
 import { type Database, schema } from "@wishalia/db";
 import {
-  amountTarget,
   cameAlong,
   canSeeContributions,
   cents,
-  fundingByEvent,
+  fundingSummary,
   giftListOf,
   giverNameShown,
   isSecretLifted,
-  itemState,
-  overshoot,
-  progress,
-  remainingToFund,
-  reservedUnits,
-  takesShares,
-  timesGiven,
-  totalFunded,
   isLive,
   stageOf,
   type SecretState,
@@ -401,22 +392,8 @@ function publicFunding(
     quantity: wish.quantity,
     priceCents: wish.priceCents === null ? null : cents(wish.priceCents),
   };
-  const total = totalFunded(funding);
-  const target = amountTarget(wishFunding);
-  const byAmounts = {
-    totalCents: total,
-    remainingCents: target === null ? null : remainingToFund(target, total),
-    overshootCents: target === null ? null : overshoot(target, total),
-    byEvent: [...fundingByEvent(funding)].map(([id, amountCents]) => ({ eventId: id, amountCents })),
-  };
   return {
-    state: itemState(wishFunding, funding, eventId),
-    progress: progress(wishFunding, funding),
-    ...(wish.kind === "pool"
-      ? byAmounts
-      : // A gift shared by amounts also says how much is gathered and what is left of its price
-        { reservedUnits: reservedUnits(funding), ...(takesShares(wishFunding) ? byAmounts : {}) }),
-    ...(wish.repeatable ? { timesGiven: timesGiven(funding) } : {}),
+    ...fundingSummary(wishFunding, funding, eventId),
     // Names only, none for an anonymous contribution, and only one's own on an open link: amounts
     // and messages stay with their author
     contributors: contributions.map((contribution) => {
