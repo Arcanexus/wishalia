@@ -4,6 +4,7 @@ import { fakeApi, fakeEvent, json, outcome } from "../test/event.ts";
 import { load as appLayout } from "./(app)/+layout.server.ts";
 import { actions as homeActions, load as home } from "./(app)/+page.server.ts";
 import { actions as listActions, load as listPage } from "./(app)/listes/[id]/+page.server.ts";
+import { actions as listSettingsActions } from "./(app)/listes/[id]/reglages/+page.server.ts";
 import { load as previewPage } from "./(app)/listes/[id]/apercu/+page.server.ts";
 import { load as rootLayout } from "./+layout.server.ts";
 import { actions as signIn, load as signInPage } from "./connexion/+page.server.ts";
@@ -381,17 +382,9 @@ describe("a list page", () => {
           list({ id: "past", frozen: true }),
         ]),
       [`GET /manage/lists/${LIST}/items`]: () => json([{ id: ITEM, status: "open" }]),
-      // The events the list may be for (docs/events.md): only what the settings need
+      // The events the list may be for (docs/events.md): only what the page needs
       "GET /manage/events": () =>
         json([{ id: "e1", name: "Noël", kind: "christmas", date: "2026-12-25", role: "organizer" }]),
-      // Its active share links, at the top of its settings: never another list's, nor a revoked one
-      "GET /manage/share-links": () =>
-        json([
-          { id: "l1", scope: "list", listId: LIST, audience: "Mamie", active: true },
-          { id: "l2", scope: "list", listId: LIST, audience: "Paul", active: false },
-          { id: "l3", scope: "list", listId: "other", audience: "Léa", active: true },
-          { id: "l4", scope: "event", listId: null, eventId: "e1", audience: "Tous", active: true },
-        ]),
     });
     const { event } = fakeEvent({ params: { id: LIST } });
     // The lists an item can move to: never an archived nor a frozen one
@@ -405,8 +398,6 @@ describe("a list page", () => {
       sent: null,
       eventSecret: null,
       events: [{ id: "e1", name: "Noël", kind: "christmas", date: "2026-12-25" }],
-      eventChoices: [{ id: "e1", name: "Noël", kind: "christmas", date: "2026-12-25" }],
-      shareLinks: [{ id: "l1", scope: "list", listId: LIST, audience: "Mamie", active: true }],
     });
     expect(event.locals.listTheme).toBe("christmas");
   });
@@ -436,7 +427,6 @@ describe("a list page", () => {
           ],
         }),
       "GET /manage/events": () => json([]),
-      "GET /manage/share-links": () => json([]),
     });
     const { value } = (await run(listPage, fakeEvent({ params: { id: LIST } }).event)) as {
       value: { gifts: Record<string, unknown> };
@@ -454,7 +444,6 @@ describe("a list page", () => {
       [`GET /manage/lists/${LIST}/items`]: () => json([{ id: ITEM, status: "open" }]),
       "POST /manage/items/histories": () => json({ [ITEM]: [] }),
       "GET /manage/events": () => json([]),
-      "GET /manage/share-links": () => json([]),
     });
     await run(listPage, fakeEvent({ params: { id: LIST } }).event);
     expect(asked(lifted.calls).map((call) => call.body)).toEqual([{ itemIds: [ITEM] }]);
@@ -483,7 +472,6 @@ describe("a list page", () => {
             ],
           }),
         "GET /manage/events": () => json([{ ...EVENT, autoRevealOn: "2026-12-28", ...secret }]),
-        "GET /manage/share-links": () => json([]),
       });
       const { value } = (await run(listPage, fakeEvent({ params: { id: LIST } }).event)) as {
         value: Record<string, unknown>;
@@ -549,6 +537,19 @@ describe("a list page", () => {
     expect(api.calls[0]?.body).toEqual({ input: "x", listId: LIST });
     await run(listActions.status, fakeEvent({ form: { itemId: ITEM, status: "received" } }).event);
     expect(api.calls[1]?.method).toBe("PATCH");
+  });
+
+  it("asks before « Je l'ai reçu » lifts a secret, the same way whether it was given or not", async () => {
+    // Nothing is read nor changed: the question can say nothing of the gifts (anti-spoil)
+    const api = fakeApi({ [`PATCH /manage/items/${ITEM}`]: () => json({ id: ITEM }) });
+    const ask = (form: Record<string, string>) => run(listActions.status, fakeEvent({ form }).event);
+    expect((await ask({ itemId: ITEM, status: "received", ask: "Vélo" })).value).toEqual({
+      status: { confirm: { id: ITEM, title: "Vélo" } },
+    });
+    expect(api.calls).toHaveLength(0);
+    // Opening it again lifts nothing
+    await ask({ itemId: ITEM, status: "open", ask: "Vélo" });
+    expect(api.calls).toHaveLength(1);
   });
 });
 
@@ -644,7 +645,7 @@ describe("archived and deleted lists and items", () => {
     );
     expect(fromHome.thrown).toMatchObject({ status: 303, location: "/?supprimee=1" });
     const page = fakeEvent({ form: { confirm: "oui" } }).event;
-    const fromPage = await run(listActions.deleteList, { ...page, params: { id: LIST } } as never);
+    const fromPage = await run(listSettingsActions.deleteList, { ...page, params: { id: LIST } } as never);
     expect(fromPage.thrown).toMatchObject({ status: 303, location: "/?supprimee=1" });
     expect(api.calls.map((call) => `${call.method} ${call.path}`)).toEqual([
       `DELETE /manage/lists/${LIST}`,

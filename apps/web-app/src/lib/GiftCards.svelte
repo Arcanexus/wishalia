@@ -23,6 +23,7 @@
     events,
     scope,
     extra,
+    limit = Infinity,
   }: {
     items: PublicItem[];
     /** What the gauge counts, when a search hides some of the cards. */
@@ -32,6 +33,8 @@
     scope: "list" | "event";
     /** What the page adds to each card, volumes included: the owner's buttons. */
     extra?: Snippet<[PublicItem]>;
+    /** How many cards are drawn, on a long list (docs/performance.md). */
+    limit?: number;
   } = $props();
 
   const i18n = useI18n();
@@ -65,7 +68,7 @@
   <p class="muted">{m.nothing}</p>
 {:else}
   <ul class="gift-cards">
-    {#each cardsOf(items) as item (item.id)}
+    {#each cardsOf(items).slice(0, limit) as item (item.id)}
       {#if item.kind === "series"}
         <SeriesCard series={item} volumes={inside.get(item.id) ?? []} events={named} {scope} {volume}>
           {@render extra?.(item)}

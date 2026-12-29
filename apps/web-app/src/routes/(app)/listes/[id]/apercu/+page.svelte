@@ -9,6 +9,8 @@
   import ListBadge from "@wishalia/ui/ListBadge.svelte";
   import { cardsOf, gauge, volumesOf } from "@wishalia/ui/public/view.ts";
 
+  import BackLink from "#lib/BackLink.svelte";
+
   import type { PageProps } from "./$types";
 
   let { data }: PageProps = $props();
@@ -23,9 +25,7 @@
   <title>{m.title(data.list.name)} · {data.appName}</title>
 </svelte:head>
 
-<p class="back">
-  <a href={resolve("/(app)/listes/[id]", { id: data.list.id })}>← {data.list.name}</a>
-</p>
+<BackLink href={resolve("/(app)/listes/[id]", { id: data.list.id })} label={data.list.name} />
 
 <div class="notice preview" role="note">
   <p><strong>{m.notice.label}</strong>{m.notice.text}</p>
@@ -59,9 +59,6 @@
 </div>
 
 <style>
-  .back {
-    margin: 0 0 0.5rem;
-  }
   .preview {
     margin-bottom: 1.5rem;
   }

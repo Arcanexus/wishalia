@@ -22,6 +22,7 @@
   import { cardsOf } from "@wishalia/ui/public/view.ts";
   import { followLive, holding } from "@wishalia/ui/live.ts";
 
+  import BackLink from "#lib/BackLink.svelte";
   import ConfirmDelete from "#lib/ConfirmDelete.svelte";
   import { deletions } from "#lib/undo.svelte.ts";
   import GiftCards from "#lib/GiftCards.svelte";
@@ -29,8 +30,9 @@
   import ItemEditor from "#lib/ItemEditor.svelte";
   import ItemThumb from "#lib/ItemThumb.svelte";
   import ListPictureLink from "#lib/ListPictureLink.svelte";
-  import ListSettings from "#lib/ListSettings.svelte";
+  import MoreCards from "#lib/MoreCards.svelte";
   import QuickAdd from "#lib/QuickAdd.svelte";
+  import RevealConfirm from "#lib/RevealConfirm.svelte";
   import SeriesEditor from "#lib/SeriesEditor.svelte";
   import StageIcon from "@wishalia/ui/StageIcon.svelte";
   import IconButton from "#lib/IconButton.svelte";
@@ -107,22 +109,44 @@
     (item: Item, status: Item["status"]): SubmitFunction =>
     ({ cancel }) => {
       cancel();
-      changes.add({
-        kind: "status",
-        key: `status:${item.id}`,
-        path,
-        action: "status",
-        fields: [
-          ["itemId", item.id],
-          ["status", status],
-        ],
-        listId: data.list.id,
-        itemId: item.id,
-        title: item.title,
-        status,
-      });
-      moved = m.statusChanged(item.title, status);
+      changeStatus(item, status);
     };
+  function changeStatus(item: Item, status: Item["status"]) {
+    changes.add({
+      kind: "status",
+      key: `status:${item.id}`,
+      path,
+      action: "status",
+      fields: [
+        ["itemId", item.id],
+        ["status", status],
+      ],
+      listId: data.list.id,
+      itemId: item.id,
+      title: item.title,
+      status,
+    });
+    moved = m.statusChanged(item.title, status);
+  }
+  // Marked received, a wish of this list tells who gave it: asked first, whether it was given or
+  // not (docs/management-app.md). With an event, its secret holds until the event is over
+  const lifts = $derived(!data.list.event && data.list.revealMode === "received" && !data.given);
+  let asked = $state<{ id: string; title: string } | null>(
+    untrack(() =>
+      form?.status && "confirm" in form.status && form.status.confirm ? form.status.confirm : null,
+    ),
+  );
+  const askFirst =
+    (item: Item): SubmitFunction =>
+    ({ cancel }) => {
+      cancel();
+      asked = { id: item.id, title: item.title };
+    };
+  /** The same change as the « Je l'ai reçu » button's, once confirmed. */
+  const received = (id: string) => {
+    const item = data.items.find((one) => one.id === id);
+    if (item) changeStatus(item, "received");
+  };
   /**
    * A volume one place up or down: in turn with the other changes, so two taps never race. The
    * series' new order goes with it, for the screen to show it at once (docs/series.md).
@@ -260,6 +284,17 @@
       (text) => text.toLocaleLowerCase(i18n.locale).includes(words),
     );
   const visible = $derived(ordering || !words ? shown : shown.filter(matches));
+  // A long list is drawn a part at a time (docs/performance.md); ?tout, without JavaScript, draws it all
+  const PART = 60;
+  let drawn = $state(
+    untrack(() => {
+      if (page.url.searchParams.has("tout")) return Infinity;
+      const at = data.items.findIndex((item) => item.id === page.url.searchParams.get("modifier"));
+      return Math.max(PART, at + 1);
+    }),
+  );
+  const more = () => (drawn += PART);
+  const cards = $derived(ordering ? visible : visible.slice(0, drawn));
   const startOrdering = async () => {
     ordering = true;
     query = "";
@@ -424,12 +459,11 @@
     stage: stage(item),
     image: item.image?.small ?? null,
   });
-  // The item being edited and the list's settings, open under the pencil and the cog. Their links
-  // (?modifier=…, ?reglages) open them before the page's JavaScript has loaded, or after a refusal
+  // The item being edited, open under its pencil. Its link (?modifier=…) opens it before the page's
+  // JavaScript has loaded, or after a refusal
   let editing = $state<string | null>(
     untrack(() => (data.list.frozen ? null : page.url.searchParams.get("modifier"))),
   );
-  let settingsOpen = $state(untrack(() => page.url.searchParams.has("reglages")));
   // The series whose « ranger des envies » panel is open (?ranger=…, also without JavaScript)
   let gathering = $state<string | null>(untrack(() => page.url.searchParams.get("ranger")));
   $effect(() => {
@@ -462,51 +496,9 @@
   <title>{data.list.name} · {data.appName}</title>
 </svelte:head>
 
-<p class="back">
-  <a href={resolve("/(app)")}><Icon name="chevronLeft" size="1.2rem" />{m.back}</a>
-</p>
 <div class="heading">
-  <!-- The list's own picture in front of its name, a pencil over it to change it -->
-  <div class="title">
-    {#if frozen}
-      <ListBadge picture={data.list} size="medium" />
-    {:else}
-      <ListPictureLink
-        picture={data.list}
-        href={resolve("/(app)/listes/[id]/icone", { id: data.list.id })}
-        label={appMessages(i18n.locale).listPicture.change.label(data.list.name)}
-        tip={appMessages(i18n.locale).listPicture.change.tip}
-      />
-    {/if}
-    <div class="named">
-      <h1>{data.list.name}</h1>
-      {#if data.list.event}
-        <!-- Its event's day is its end date (docs/events.md) -->
-        {@const le = appMessages(i18n.locale).listEvent}
-        {@const day = i18n.fmt.day(data.list.event.date)}
-        <a
-          class="ends"
-          class:ended={data.list.event.date < today()}
-          href={resolve("/(app)/evenements/[id]", { id: data.list.event.id })}
-          title={le.endTip}
-        >
-          <Icon name="calendar" size="1rem" />
-          <span>
-            {data.list.event.name} · {data.list.event.date < today() ? le.endedOn(day) : le.endsOn(day)}
-          </span>
-        </a>
-      {/if}
-    </div>
-  </div>
+  <BackLink href={resolve("/(app)")} label={m.back} />
   <div class="actions">
-    {#if linked && !frozen}
-      <form method="POST" action="?/refreshAll" use:enhance={reread}>
-        <IconButton icon="reload" label={m.refreshAll.label} tip={m.refreshAll.tip} />
-      </form>
-    {/if}
-    {#if movable.size > 0}
-      <IconButton icon="moveTo" label={t.several.label} tip={t.several.tip} href={transferPage} />
-    {/if}
     {#if !frozen}
       <IconButton
         icon="eye"
@@ -520,16 +512,61 @@
         tip={m.share.tip}
         href="{resolve('/(app)/partage')}?liste={data.list.id}"
       />
+    {:else if movable.size > 0}
+      <IconButton icon="moveTo" label={t.several.label} tip={t.several.tip} href={transferPage} />
     {/if}
     <IconButton
       icon="settings"
       label={m.settings.label}
       tip={m.settings.tip}
-      href="?reglages"
-      expanded={settingsOpen}
-      controls="reglages-liste"
-      onclick={() => (settingsOpen = !settingsOpen)}
+      href={resolve("/(app)/listes/[id]/reglages", { id: data.list.id })}
     />
+    {#if !frozen && (linked || movable.size > 0)}
+      <!-- What is done now and then, with its words -->
+      <Menu icon="more" label={m.moreList}>
+        {#if movable.size > 0}
+          <!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- resolved above -->
+          <a class="menu-item" href={transferPage}><Icon name="moveTo" />{t.several.tip}</a>
+        {/if}
+        {#if linked}
+          <form method="POST" action="?/refreshAll" use:enhance={reread}>
+            <button type="submit" class="menu-item"><Icon name="reload" />{m.refreshAll.tip}</button>
+          </form>
+        {/if}
+      </Menu>
+    {/if}
+  </div>
+</div>
+<!-- The list's own picture in front of its name, a pencil over it to change it -->
+<div class="title">
+  {#if frozen}
+    <ListBadge picture={data.list} size="medium" />
+  {:else}
+    <ListPictureLink
+      picture={data.list}
+      href={resolve("/(app)/listes/[id]/icone", { id: data.list.id })}
+      label={appMessages(i18n.locale).listPicture.change.label(data.list.name)}
+      tip={appMessages(i18n.locale).listPicture.change.tip}
+    />
+  {/if}
+  <div class="named">
+    <h1>{data.list.name}</h1>
+    {#if data.list.event}
+      <!-- Its event's day is its end date (docs/events.md) -->
+      {@const le = appMessages(i18n.locale).listEvent}
+      {@const day = i18n.fmt.day(data.list.event.date)}
+      {@const until = data.list.event.date < today() ? le.endedOn(day) : le.endsOn(day)}
+      <a
+        class="ends"
+        class:ended={data.list.event.date < today()}
+        href={resolve("/(app)/evenements/[id]", { id: data.list.event.id })}
+        title={le.endTip}
+      >
+        <Icon name="calendar" size="1rem" />
+        <!-- Often named like its list: said once -->
+        <span>{data.list.event.name === data.list.name ? until : `${data.list.event.name} · ${until}`}</span>
+      </a>
+    {/if}
   </div>
 </div>
 
@@ -567,14 +604,6 @@
   </p>
 {/if}
 
-<ListSettings
-  list={data.list}
-  events={data.eventChoices}
-  shareLinks={data.shareLinks}
-  {form}
-  bind:open={settingsOpen}
-/>
-
 {#if !frozen}
   <QuickAdd listName={data.list.name} result={form?.add && !("parentId" in form.add) ? form.add : null} />
 {/if}
@@ -587,15 +616,11 @@
     {moved}
   {:else if form?.move && "title" in form.move}
     {m.place(form.move.title, form.move.position, form.move.count)}
-  {:else if form?.reveal && "lifted" in form.reveal}
-    {m.secretLifted}
-  {:else if form?.revoke && "audience" in form.revoke}
-    {appMessages(i18n.locale).share.revoked(form.revoke.audience)}
   {:else if form?.refresh && "itemId" in form.refresh && "title" in form.refresh}
     {m.refreshAsked(form.refresh.title)}
   {:else if form?.edit && "title" in form.edit}
     {m.saved(form.edit.title, form.edit.listId !== data.list.id)}
-  {:else if form?.status && "status" in form.status}
+  {:else if form?.status && "status" in form.status && form.status.title && form.status.status}
     {m.statusChanged(form.status.title, form.status.status)}
   {:else if form?.remove && "title" in form.remove}
     {m.deleted(form.remove.title)}
@@ -654,7 +679,7 @@
             type="search"
             enterkeyhint="search"
             autocomplete="off"
-            placeholder={m.search.label}
+            placeholder={m.search.short}
             bind:value={query}
           />
         </div>
@@ -693,7 +718,9 @@
       events={data.events}
       scope="list"
       extra={ownerTools}
+      limit={drawn}
     />
+    <MoreCards left={cardsOf(words ? found : revealed).length - drawn} step={PART} onmore={more} />
   {:else if open.length === 0}
     <p class="muted">{m.empty}</p>
   {:else}
@@ -701,7 +728,7 @@
       <p class="notice error" role="alert">{m.orderChanged}</p>
     {/if}
     <ul class="items" bind:this={list}>
-      {#each visible as item, index (item.id)}
+      {#each cards as item, index (item.id)}
         {@const link = webLink(item)}
         <li
           class="card item"
@@ -813,6 +840,7 @@
         </li>
       {/each}
     </ul>
+    <MoreCards left={visible.length - cards.length} step={PART} onmore={more} />
   {/if}
 </section>
 
@@ -864,15 +892,23 @@
   </details>
 {/if}
 
+<RevealConfirm bind:asked onconfirm={received} />
+
 <!-- What the owner does with a wish: the same buttons on their own card and, once the secret is
      lifted, on the guests' one -->
 <!-- « Je l'ai reçu », a gift that opens. Never on a wish given again at every occasion: it stays on
      the list -->
 {#snippet receive(item: Item)}
-  <form method="POST" action="?/status" use:enhance={setStatus(item, "received")}>
+  <form method="POST" action="?/status" use:enhance={lifts ? askFirst(item) : setStatus(item, "received")}>
     <input type="hidden" name="itemId" value={item.id} />
     <input type="hidden" name="status" value="received" />
-    <IconButton icon="giftOpen" label={m.receivedLabel(item.title)} tip={m.received} />
+    {#if lifts}<input type="hidden" name="ask" value={item.title} />{/if}
+    <IconButton
+      icon="giftOpen"
+      label={m.receivedLabel(item.title)}
+      tip={m.received}
+      opens={lifts ? "dialog" : undefined}
+    />
   </form>
 {/snippet}
 
@@ -1433,33 +1469,23 @@
 {/snippet}
 
 <style>
-  .back {
-    margin: 0 0 0.5rem;
-  }
-  .back a {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.25rem;
-    min-height: 44px;
-    font-weight: 600;
-    text-decoration: none;
-  }
-  .back a:hover {
-    text-decoration: underline;
-  }
   .heading {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
-    gap: 0.5rem 1rem;
-    margin-bottom: 1rem;
+    gap: 0.25rem 0.5rem;
+    margin-bottom: 0.5rem;
+  }
+  .heading :global(.back) {
+    margin: 0;
   }
   .title {
     display: flex;
     align-items: center;
     gap: 0.75rem;
     min-width: 0;
+    margin-bottom: 1rem;
   }
   .named {
     display: flex;
@@ -1519,7 +1545,7 @@
   .kept a {
     font-weight: 600;
   }
-  .heading h1 {
+  h1 {
     margin: 0;
     overflow-wrap: anywhere;
   }
@@ -1581,10 +1607,9 @@
     .reorder .words {
       display: none;
     }
+    /* Beside the heading, unless the words are large */
     .search {
-      order: 3;
-      flex-basis: 100%;
-      max-width: none;
+      flex-basis: 8rem;
     }
   }
   .found {
@@ -1647,7 +1672,7 @@
     grid-template-columns: auto minmax(0, 1fr);
     grid-template-areas:
       "thumb text"
-      "tools tools"
+      "thumb tools"
       "editor editor";
     align-items: start;
     gap: 0.75rem 1rem;

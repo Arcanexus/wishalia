@@ -118,6 +118,9 @@ export const app = {
     write: "Écrire son nom",
   },
   list: {
+    moreList: "Autres actions sur la liste",
+    showMore: (count: number) =>
+      count === 1 ? "Afficher l'envie suivante" : `Afficher les ${count} envies suivantes`,
     back: "Mes listes",
     refreshAll: { label: "Recharger les liens de la liste", tip: "Recharger les liens" },
     preview: { label: "Aperçu : la liste comme vos proches la voient", tip: "Aperçu" },
@@ -198,6 +201,7 @@ export const app = {
     },
     search: {
       label: "Chercher dans mes envies",
+      short: "Chercher",
       clear: "Effacer la recherche",
       found: (n: number, total: number) =>
         n === 0 ? "Aucune envie ne correspond." : `${n} envie${n > 1 ? "s" : ""} sur ${total}.`,
@@ -288,7 +292,6 @@ export const app = {
   },
   listSettings: {
     title: "Réglages de la liste",
-    close: "Fermer les réglages",
     identity: "Nom et partage",
     shareLinks: "Liens de partage",
     shareLinksHelp:
@@ -476,6 +479,12 @@ export const app = {
     none: "Aucun événement",
     create: "Créer un nouvel événement…",
   },
+  revealConfirm: {
+    title: (title: string) => `Vous avez reçu «\u00a0${title}\u00a0»\u00a0?`,
+    help: "Marquer cette envie reçue lève son secret : si un proche l'a offerte ici, vous verrez son nom et son message. À faire une fois le cadeau ouvert.",
+    cancel: "Pas encore",
+    confirm: "Oui, je l'ai reçu",
+  },
   removal: {
     itemTitle: (title: string) => `Supprimer « ${title} » ?`,
     itemHelp:
@@ -519,7 +528,7 @@ export const app = {
   },
   image: {
     title: (item: string) => `Image de « ${item} »`,
-    back: "← Retour à la liste",
+    back: "Retour à la liste",
     done: {
       uploaded: "Votre image est enregistrée et s'affiche sur l'envie.",
       fetched: "L'image de cette adresse est enregistrée et s'affiche sur l'envie.",
@@ -600,7 +609,7 @@ export const app = {
   },
   listPicture: {
     title: (list: string) => `Image de la liste « ${list} »`,
-    back: "← Retour à la liste",
+    back: "Retour à la liste",
     heading: "Image de la liste",
     open: "Changer l'image",
     change: {
@@ -693,10 +702,7 @@ export const app = {
     help: "La liste prend fin le jour de son événement, et toutes ses envies en font partie. Un événement peut réunir les listes de plusieurs personnes.",
     choose: "Événement",
     none: "Aucun événement",
-    save: "Rattacher",
-    saved: "Événement de la liste enregistré.",
     open: { label: (name: string) => `Voir l'événement « ${name} »`, tip: "Voir l'événement" },
-    detach: { label: (name: string) => `Détacher la liste de « ${name} »`, tip: "Détacher" },
     create: "Créer un événement pour cette liste",
     createSubmit: "Créer et rattacher",
     endsOn: (day: string) => `Jusqu'au ${day}`,
@@ -748,7 +754,7 @@ export const app = {
       "Le temps que les derniers cadeaux arrivent : le secret se lève tout seul à minuit le dernier jour, au plus tard. Chacun peut le lever lui-même avant, dès le lendemain de l'événement. 0 par défaut : tout se dévoile dès le lendemain.",
   },
   event: {
-    back: "← Événements",
+    back: "Événements",
     share: "Partager cet événement",
     secret: "Le secret",
     lifted: "Le secret est levé : vous voyez ci-dessous qui vous a offert quoi.",
@@ -1078,7 +1084,7 @@ export const app = {
   },
   import: {
     title: "Importer une liste",
-    back: "← Mes listes",
+    back: "Mes listes",
     lead: "Vos envies sont ailleurs ? Reprenez-les ici en deux étapes : vous voyez d'abord ce qui sera ajouté, rien n'est ajouté avant que vous confirmiez.",
     sources: {
       wishlistr: "Wishlistr",

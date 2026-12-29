@@ -64,6 +64,11 @@ export async function setItemStatus(event: FormEvent) {
   if (!UUID.test(itemId) || !STATUSES.includes(status)) {
     return fail(400, { status: { error: "invalid_request" } });
   }
+  // Without JavaScript, « Je l'ai reçu » on a list whose secret lifts wish by wish: asked first
+  const ask = form.get("ask");
+  if (ask !== null && status === "received") {
+    return { status: { confirm: { id: itemId, title: String(ask).slice(0, MAX_TITLE_LENGTH) } } };
+  }
   try {
     const item = await apiJson<Item>(event, `/manage/items/${itemId}`, { method: "PATCH", body: { status } });
     return { status: { itemId: item.id, title: item.title, status: item.status } };

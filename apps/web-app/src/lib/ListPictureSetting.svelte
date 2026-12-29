@@ -15,7 +15,7 @@
 </script>
 
 <section class="part" aria-labelledby="liste-image-titre">
-  <h3 id="liste-image-titre">{m.heading}</h3>
+  <h2 id="liste-image-titre">{m.heading}</h2>
   <p>{m.help}</p>
   <div class="picture">
     <ListBadge picture={list} size="small" />
@@ -29,7 +29,7 @@
     margin-top: 1.25rem;
     padding-top: 0.5rem;
   }
-  h3 {
+  h2 {
     font-size: 1.1rem;
     margin: 0.5rem 0;
   }

@@ -10,6 +10,7 @@
   import { ICONS } from "@wishalia/ui/icons.ts";
   import { followLive, holding } from "@wishalia/ui/live.ts";
 
+  import BackLink from "#lib/BackLink.svelte";
   import Cropper from "#lib/Cropper.svelte";
   import IconButton from "#lib/IconButton.svelte";
   import ImageProgress from "#lib/ImageProgress.svelte";
@@ -184,7 +185,7 @@
   <title>{m.title(item.title)} · {data.appName}</title>
 </svelte:head>
 
-<p class="back"><a href={resolve("/(app)/listes/[id]", { id: item.listId })}>{m.back}</a></p>
+<BackLink href={resolve("/(app)/listes/[id]", { id: item.listId })} label={m.back} />
 <h1>{m.title(item.title)}</h1>
 
 <div role="status" class="visually-hidden">{message ?? ""}</div>
@@ -393,9 +394,6 @@
 {/if}
 
 <style>
-  .back {
-    margin: 0 0 0.5rem;
-  }
   h1 {
     overflow-wrap: anywhere;
   }
