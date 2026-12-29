@@ -129,7 +129,7 @@ spec:
   source:
     repoURL: ghcr.io/arcanexus/charts
     chart: wishalia
-    targetRevision: 1.0.5
+    targetRevision: 1.1.0
     helm:
       valuesObject:
         hosts:
