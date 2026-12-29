@@ -35,7 +35,8 @@ The home page's « Ouvrir mon lien » also takes it, whole (`wish.example.com/no
 (`noel-de-lea`). What a guest gives through the address is kept on their device at that address, as
 for the long link ([Public view](public-view.md#withdrawing)).
 
-The long link keeps working: the address is a second way in, never a replacement.
+The long link keeps working: the address is a second way in, never a replacement. A link that gets a
+new long address (« Lien perdu ? ») keeps its easy-to-type one.
 
 ## Changing it, removing it
 

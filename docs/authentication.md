@@ -13,7 +13,36 @@ offers three ways in:
 
 Only the owners can create their account by themselves: the emails of `auth.ownerEmails`
 (`OWNER_EMAILS`). Everyone else joins through an invitation, which creates their account. A magic
-link asked for an unknown address signs nobody up.
+link asked for an unknown address signs nobody up: the sign-in page then says that this address has
+no account, and that a share link needs none.
+
+![An address without an account, on the sign-in page](images/app-no-account.png)
+
+### Inviting a relative
+
+An owner invites from « Réglages », under **« Inviter un proche »** (also in the account menu): a
+first name and an email address. It needs the emails (`MAIL_FROM`, `SMTP_URL`); without them, the
+section does not show, and nobody else than an owner sees it.
+
+![Inviting a relative, in an owner's settings](images/app-invite.png)
+
+1. The relative gets **one email**, « Alex vous invite sur Wishalia », whose button opens
+   `/invitation/<token>`. The inviter never sees this link: only the mailbox's holder has it.
+2. The page says who invites and asks for the name their family will see. Opening it changes nothing,
+   so a mail scanner that follows links uses nothing up.
+3. « Commencer » creates the account and signs them in, without a second email.
+
+![The invitation, on the relative's phone](images/app-invitation.png)
+
+An invitation is good for **14 days** and works once. Those still waiting are listed under the form,
+to send again (a new link, the former one stops) or to cancel. Sending is limited to 5 a minute per
+owner. Someone invited who signs in with an ordinary magic link, or with the OIDC provider under the
+same address, gets their account too, and the invitation goes.
+
+An invitation never signs in to an account that exists already, nor over a session open on the
+device: the page then asks to sign out first. Only the SHA-256 of its token is stored, with the
+address and the name; the row is deleted when the account is made, and an invitation ended for 30
+days is forgotten when the next one is sent.
 
 ## Sessions
 
@@ -49,7 +78,7 @@ Create a client in your provider:
 | Grant        | Authorization code, with PKCE            |
 
 Then set `auth.oidc.issuer` and `auth.oidc.clientId`, and put `OIDC_CLIENT_SECRET` in the Secret.
-The email the provider returns must be in `auth.ownerEmails` for the first sign-in.
+The email the provider returns must be in `auth.ownerEmails`, or invited, for the first sign-in.
 
 ### With Authentik
 

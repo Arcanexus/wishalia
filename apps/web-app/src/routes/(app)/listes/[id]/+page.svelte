@@ -284,7 +284,7 @@
       (text) => text.toLocaleLowerCase(i18n.locale).includes(words),
     );
   const visible = $derived(ordering || !words ? shown : shown.filter(matches));
-  // A long list is drawn a part at a time (docs/performance.md); ?tout, without JavaScript, draws it all
+  // A long list is drawn a part at a time (docs/management-app.md); ?tout, without JavaScript, draws it all
   const PART = 60;
   let drawn = $state(
     untrack(() => {

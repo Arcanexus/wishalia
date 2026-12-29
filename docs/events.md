@@ -24,11 +24,11 @@ A list is for at most one event at a time. Then:
   the list of the next occasion, with what was given ([Moving and copying](move-copy.md)).
 
 In the list's settings (the cog), « Événement de la liste » attaches it to one of the person's
-events, takes it out (broken link icon), or **creates a new event for this list** (name, type, date,
+events, takes it out (« Aucun événement »), or **creates a new event for this list** (name, type, date,
 delay): the list is then for it at once, and the person organises it. A new list can also be made
 with its event in one go, on « Mes listes » or while transferring wishes.
 
-![The list's settings: its event, unlink, attach another or create one](images/app-list-event-settings.png)
+![The list's settings: its event, another one or none, or a new one](images/app-list-event-settings.png)
 
 ![A list for an event: its end date under its name](images/app-list-event.png)
 

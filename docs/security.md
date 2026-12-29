@@ -82,6 +82,9 @@ to the API and the worker only ([Configuration](configuration.md#in-the-secret))
 - Sign-in: no password anywhere; OIDC, passkeys and single-use magic links (stored hashed), on
   invitation only. Origin and CSRF checks always on, rate limit on `/auth/*`. See
   [Authentication](authentication.md).
+- Invitations to have an account: made by the owners only, a few a minute, their link sent to the
+  invited mailbox and never shown to the inviter, stored hashed, used once, ended after 14 days. They
+  open no account that exists already, and opening their page changes nothing.
 - A way back (`retour`, after signing in or a display choice) is a path of the same site only, read
   as a browser reads it (`safeReturnPath`).
 - Reading a page or an image (the worker, the API) has one time limit for the whole read and a size

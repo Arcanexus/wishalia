@@ -31,8 +31,23 @@ JSON only: `{ "error": "<code>" }`, with `issues` (`path`, `message`) for a `400
 
 | Route              | Body                                         | Answer                                                                                                                                                         |
 | ------------------ | -------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `GET /manage/me`   |                                              | `id`, `displayName`, `email`, the display settings `theme` and `mode`, the `locale` (`auto`, `fr` or `en`), and `features.images`.                             |
+| `GET /manage/me`   |                                              | `id`, `displayName`, `email`, the display settings `theme` and `mode`, the `locale` (`auto`, `fr` or `en`), and `features` (`images`, `invitations`).          |
 | `PATCH /manage/me` | `displayName`?, `theme`?, `mode`?, `locale`? | The person. `theme`: `auto`, `neutral`, `christmas`; `mode`: `device`, `light`, `dark`; `locale`: `auto` (the browser's), `fr` or `en` ([Languages](i18n.md)). |
+
+### Invitations
+
+The relatives an owner (`OWNER_EMAILS`) invites to have an account
+([Inviting a relative](authentication.md#inviting-a-relative)); `403 owner_only` for anyone else,
+`409 email_off` without emails. Not in the REST API v1.
+
+| Route                                 | Body            | Answer                                                                                                                                                             |
+| ------------------------------------- | --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `GET /manage/invitations`             |                 | Those still waiting: `id`, `email`, `name`, `createdAt`, `expiresAt`, `expired`. Never their link.                                                                 |
+| `POST /manage/invitations`            | `email`, `name` | `201`, the invitation, its email sent. A former one for that address is replaced. `409 has_account`, `429 rate_limited`, `502 email_failed` (kept, to send again). |
+| `POST /manage/invitations/:id/resend` |                 | The invitation, sent again with a new link.                                                                                                                        |
+| `DELETE /manage/invitations/:id`      |                 | `204`: its link stops.                                                                                                                                             |
+| `POST /auth/invitation`               | `token`         | Without a session: `email`, `name`, `inviter`; `404 invitation_not_found`. Changes nothing.                                                                        |
+| `POST /auth/invitation/accept`        | `token`, `name` | `204`, the account made and its session cookie.                                                                                                                    |
 
 ## My participations
 
@@ -151,7 +166,7 @@ Every route answers `404` to someone who is not one of the event's people.
 | `POST /manage/events/:id/reveal`          |                                                                         | Lifts the person's own secret: the event, or `409 too_early` with `availableAt`.                                                                                                                                                                                                 |
 | `POST /manage/events/:id/invitation`      |                                                                         | `201`, `{ token }` of a new invitation link, given once; it replaces the former one. Organiser only.                                                                                                                                                                             |
 | `DELETE /manage/events/:id/invitation`    |                                                                         | `204`: nobody else may join. Organiser only.                                                                                                                                                                                                                                     |
-| `POST /manage/events/invitation`          | `token`                                                                 | What the invitation is for: `id`, `name`, `kind`, `date`, `organizer.displayName`, `joined`; `404 invitation_not_found`.                                                                                                                                                         |
+| `POST /manage/events/invitation`          | `token`                                                                 | What the invitation is for: `id`, `name`, `kind`, `date`, `organizer.displayName`, `joined`, `over`; `404 invitation_not_found`.                                                                                                                                                 |
 | `POST /manage/events/join`                | `token`                                                                 | Joins it: the event. Joining twice changes nothing.                                                                                                                                                                                                                              |
 
 An event says where the person's own secret stands: `revealAvailableAt` (from when they may lift it
@@ -173,14 +188,15 @@ is final, and lifts it for that person only. It also gives the person's `role` (
 
 ## Share links
 
-| Route                                    | Body                                                                         | Answer                                                                                                                        |
-| ---------------------------------------- | ---------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
-| `GET /manage/share-links`                |                                                                              | The links, newest first, with `active`. Never their token.                                                                    |
-| `POST /manage/share-links`               | `scope` (`list` or `event`), `listId` or `eventId`, `audience`, `expiresAt`? | `201`, the link with its `token` and `url`, given once. A past `expiresAt` is a `400`. Any of an event's people may share it. |
-| `POST /manage/share-links/:id/revoke`    |                                                                              | The link, revoked for good. Revoking twice changes nothing.                                                                   |
-| `PUT /manage/share-links/:id/address`    | `address`                                                                    | The link with its easy-to-type `address` and `addressUrl`. See below.                                                         |
-| `DELETE /manage/share-links/:id/address` |                                                                              | The link without one: its long address keeps working.                                                                         |
-| `POST /manage/device-marker`             |                                                                              | `204`. For the "copy the link" button.                                                                                        |
+| Route                                    | Body                                                                         | Answer                                                                                                                         |
+| ---------------------------------------- | ---------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| `GET /manage/share-links`                |                                                                              | The links, newest first, with `active`. Never their token.                                                                     |
+| `POST /manage/share-links`               | `scope` (`list` or `event`), `listId` or `eventId`, `audience`, `expiresAt`? | `201`, the link with its `token` and `url`, given once. A past `expiresAt` is a `400`. Any of an event's people may share it.  |
+| `POST /manage/share-links/:id/renew`     |                                                                              | The same link with a new `token` and `url`, given once; the former ones stop. `409` once its list is frozen or its event over. |
+| `POST /manage/share-links/:id/revoke`    |                                                                              | The link, revoked for good. Revoking twice changes nothing.                                                                    |
+| `PUT /manage/share-links/:id/address`    | `address`                                                                    | The link with its easy-to-type `address` and `addressUrl`. See below.                                                          |
+| `DELETE /manage/share-links/:id/address` |                                                                              | The link without one: its long address keeps working.                                                                          |
+| `POST /manage/device-marker`             |                                                                              | `204`. For the "copy the link" button.                                                                                         |
 
 A link is made for one guest or one group (`audience`, such as « Mamie »), for one list or one
 event. Creating a link, and `POST /manage/device-marker`, set the **device marker**: a cookie

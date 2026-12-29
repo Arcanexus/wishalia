@@ -33,7 +33,7 @@
     scope: "list" | "event";
     /** What the page adds to each card, volumes included: the owner's buttons. */
     extra?: Snippet<[PublicItem]>;
-    /** How many cards are drawn, on a long list (docs/performance.md). */
+    /** How many cards are drawn, on a long list (docs/management-app.md). */
     limit?: number;
   } = $props();
 
