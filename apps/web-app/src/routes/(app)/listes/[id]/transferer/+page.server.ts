@@ -4,7 +4,7 @@ import { appMessages } from "@wishalia/i18n/messages/app";
 import { ApiError, apiJson } from "#lib/server/api.ts";
 import { historiesOf } from "#lib/server/events.ts";
 import { eventsToCome } from "#lib/server/new-list.ts";
-import { transferable, transferItems } from "#lib/server/transfer.ts";
+import { settled, transferable, transferItems } from "#lib/server/transfer.ts";
 import type { Item, List, WishEvent } from "#lib/types.ts";
 
 import type { Actions, PageServerLoad } from "./$types";
@@ -36,15 +36,17 @@ export const load: PageServerLoad = async (event) => {
 
   // What was given only tells the wishes apart once the secret is lifted (anti-spoil)
   const listEvent = events.find((candidate) => candidate.id === list.event?.id);
-  const known = list.frozen && listEvent?.secretLifted === true;
+  const known = listEvent ? listEvent.secretLifted : list.secretLifted;
   const histories = known
     ? await historiesOf(
         event,
         items.map((item) => item.id),
       )
     : null;
-  const wishes = transferable(list, items, histories, listEvent?.id ?? null);
-  const open = items.filter((item) => item.status === "open" && !item.parentId);
+  const states = settled(items, histories, listEvent?.id ?? null);
+  // What is still missing first, what already went on elsewhere last
+  const rank = (item: Item) => (item.continuedIn ? 2 : states.has(item.id) ? 1 : 0);
+  const wishes = transferable(items).sort((a, b) => rank(a) - rank(b));
   return {
     list,
     wishes: wishes.map((item) => ({
@@ -57,9 +59,8 @@ export const load: PageServerLoad = async (event) => {
         (item.image ?? items.find((volume) => volume.parentId === item.id && volume.image)?.image)?.small ??
         null,
       continuedIn: item.continuedIn?.listName ?? null,
+      state: states.get(item.id) ?? null,
     })),
-    // Some are already given whole: the page says why they are not there
-    someComplete: wishes.length < open.length,
     lists: lists
       .filter((candidate) => !candidate.frozen)
       .map(({ id, name, icon, image }) => ({ id, name, icon, image })),

@@ -169,7 +169,8 @@ const schemas: Record<string, Schema> = {
           },
           continuedIn: {
             oneOf: [ref("ItemLink"), { type: "null" }],
-            description: "The item it goes on with in another list, out of this one, frozen.",
+            description:
+              "The item it goes on with in another list. This one no longer changes (409 goes_on_elsewhere).",
           },
         },
       },
@@ -508,7 +509,7 @@ export function openApiDocument(config: Config) {
         parameters: [uuidParam("itemId")],
         post: {
           summary:
-            "Copy an item to a list (the same one or another): its words, link, images and volumes, nothing given to it. To move it with everything, PATCH its listId",
+            "Copy an item to a list (the same one or another): its words, link, images and volumes, nothing given to it. To transfer it with everything, PATCH its listId",
           requestBody: body(copyInput),
           responses: { 201: json(ref("Item"), "The copy"), 404: json(ref("Error"), "No such item or list") },
         },
@@ -516,7 +517,7 @@ export function openApiDocument(config: Config) {
       "/items/transfer": {
         post: {
           summary:
-            "Send items to a list, one of the owner's or a new one, all of them or none. move: with everything given to them; from a list whose event is over, the items stay there and go on in the other list. copy: the same items again, nothing given",
+            "Send items to a list, one of the owner's or a new one, all of them or none. move: they go on there with everything given to them, and the originals stay on their list, frozen. copy: the same items again, nothing given",
           requestBody: body(transferInput),
           responses: {
             201: json(
@@ -529,7 +530,7 @@ export function openApiDocument(config: Config) {
             404: json(ref("Error"), "An item, a list or an event is missing"),
             409: json(
               ref("Error"),
-              "list_frozen or event_over (the target), not_open or nothing_to_transfer (an item of a frozen list), changed_meanwhile",
+              "list_frozen or event_over (the target), not_open (an archived item), nothing_to_transfer (a series that already went on elsewhere), changed_meanwhile",
             ),
           },
         },
@@ -546,7 +547,7 @@ export function openApiDocument(config: Config) {
         get: { summary: "An item", responses: { 200: json(ref("Item")) } },
         patch: {
           summary:
-            "Edit an item; status archived hides it from the guests, open restores it; listId moves it with everything given to it",
+            "Edit an item; status archived hides it from the guests, open restores it; another listId transfers it with everything given to it: the answer is the item that goes on there, with its own id",
           requestBody: body(itemPatch),
           responses: { 200: json(ref("Item")) },
         },

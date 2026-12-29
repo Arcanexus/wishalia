@@ -163,7 +163,15 @@
       wanted.map((volume) => volume.id),
     ).flatMap((id) => byVolume.get(id) ?? []);
   };
-  const own = $derived(items.filter((item) => !item.parentId));
+  // Its event is over: nothing of the list changes any more, but what was received is still ticked
+  // and what is missing goes on in another list (docs/frozen-lists.md)
+  const frozen = $derived(data.list.frozen);
+  /**
+   * Transferred out of a list that still changes (docs/move-copy.md): kept for the record, folded
+   * at the bottom, out of all that is still wished for. A frozen list shows everything it held.
+   */
+  const gone = $derived(frozen ? [] : items.filter((item) => !item.parentId && item.continuedIn));
+  const own = $derived(items.filter((item) => !item.parentId && (frozen || !item.continuedIn)));
   const open = $derived(own.filter((item) => item.status === "open"));
   /** Series id → its volumes, in their order. */
   const volumesBy = $derived(
@@ -177,15 +185,14 @@
     ...open.filter((item) => item.kind !== "series"),
     ...open.flatMap((item) =>
       item.kind === "series"
-        ? (volumesBy.get(item.id) ?? []).filter((volume) => volume.status === "open")
+        ? (volumesBy.get(item.id) ?? []).filter(
+            (volume) => volume.status === "open" && (frozen || !volume.continuedIn),
+          )
         : [],
     ),
   ]);
   /** The wishes of their own that can go into a series: never a series itself. */
   const candidates = $derived(open.filter((item) => item.kind !== "series"));
-  // Its event is over: nothing of the list changes any more, but what was received is still ticked
-  // and what is missing goes on in another list (docs/frozen-lists.md)
-  const frozen = $derived(data.list.frozen);
   const images = $derived(!frozen && (data.me.features?.images ?? false));
   /** Its wishes that can go to another list (docs/move-copy.md). */
   const movable = $derived(new Set(data.transferable.filter((id) => byItem.has(id))));
@@ -353,10 +360,11 @@
   // Once the secret is lifted, the wishes show as the guests see them, with who gave what
   // (docs/events.md). The changes on their way show there too, before the server has them
   const byItem = $derived(new Map(items.map((item) => [item.id, item])));
+  const away = $derived(new Set(gone.map((item) => item.id)));
   const revealed = $derived(
     (data.given?.items ?? []).flatMap((card): PublicItem[] => {
       const item = byItem.get(card.id);
-      if (!item) return [];
+      if (!item || away.has(item.parentId ?? item.id)) return [];
       if (data.given?.gifts[card.id] || card.kind === "series") return [card];
       return item.status === "archived" ? [] : [{ ...card, status: item.status }];
     }),
@@ -834,6 +842,28 @@
   </details>
 {/if}
 
+{#if gone.length > 0}
+  <details class="closed">
+    <summary>{t.gone(gone.length)}</summary>
+    <ul class="items">
+      {#each gone as item (item.id)}
+        <li class="card item">
+          <ItemThumb {item} listId={data.list.id} images={false} small />
+          <div class="text">
+            <h3>{item.title}</h3>
+            {#if data.gifts[item.id]?.length}<Gifts gifts={data.gifts[item.id] ?? []} none="" />{/if}
+            {@render links(item)}
+          </div>
+          <div class="tools">
+            {@render transferIcon(item)}
+            {@render removeIcon(item)}
+          </div>
+        </li>
+      {/each}
+    </ul>
+  </details>
+{/if}
+
 <!-- What the owner does with a wish: the same buttons on their own card and, once the secret is
      lifted, on the guests' one -->
 <!-- « Je l'ai reçu », a gift that opens. Never on a wish given again at every occasion: it stays on
@@ -872,15 +902,19 @@
   {#if (item.kind !== "series" && receivable(item)) || movable.has(item.id)}
     <div class="tools">
       {#if item.kind !== "series" && receivable(item)}{@render receive(item)}{/if}
-      {#if movable.has(item.id)}
-        <IconButton
-          icon="moveTo"
-          label={t.openLabel(item.title)}
-          tip={t.open}
-          href="{transferPage}?envie={item.id}"
-        />
-      {/if}
+      {@render transferIcon(item)}
     </div>
+  {/if}
+{/snippet}
+
+{#snippet transferIcon(item: Item)}
+  {#if movable.has(item.id)}
+    <IconButton
+      icon="moveTo"
+      label={t.openLabel(item.title)}
+      tip={t.open}
+      href="{transferPage}?envie={item.id}"
+    />
   {/if}
 {/snippet}
 
@@ -971,25 +1005,35 @@
 {#snippet closedTools(item: Item)}
   <!-- On a frozen list, only « received » is taken back: what was archived stays so -->
   {#if !frozen}{@render liveClosedTools(item)}
-  {:else if item.status === "received" && receivable(item)}
-    <div class="tools">{@render reopen(item)}</div>
+  {:else if item.status === "received"}
+    <div class="tools">
+      {#if receivable(item)}{@render reopen(item)}{/if}
+      {@render transferIcon(item)}
+    </div>
   {/if}
 {/snippet}
 
 {#snippet liveClosedTools(item: Item)}
   <div class="tools">
     {@render reopen(item)}
-    <ConfirmDelete
-      label={m.deleteLabel(item.title)}
-      tip={m.deleteTip}
-      title={removal.itemTitle(item.title)}
-      help={[item.kind === "series" ? removal.seriesHelp : removal.itemHelp, removal.guests]}
-      action="?/deleteItem"
-      fields={{ itemId: item.id, title: item.title }}
-      undoable
-      onconfirm={() => remove(item)}
-    />
+    {@render transferIcon(item)}
+    {@render removeIcon(item)}
   </div>
+{/snippet}
+
+{#snippet removeIcon(item: Item)}
+  <ConfirmDelete
+    label={m.deleteLabel(item.title)}
+    tip={m.deleteTip}
+    title={removal.itemTitle(item.title)}
+    help={item.continuedIn
+      ? [t.goneHelp(item.continuedIn.listName)]
+      : [item.kind === "series" ? removal.seriesHelp : removal.itemHelp, removal.guests]}
+    action="?/deleteItem"
+    fields={{ itemId: item.id, title: item.title }}
+    undoable
+    onconfirm={() => remove(item)}
+  />
 {/snippet}
 
 {#snippet seriesTools(series: Item)}
@@ -1120,7 +1164,7 @@
 {/snippet}
 
 {#snippet volumeTools(volume: Item)}
-  {#if !frozen}
+  {#if !frozen && !volume.continuedIn}
     {@render liveVolumeTools(volume)}
   {:else if volume.continuedIn || (volume.status !== "archived" && receivable(volume))}
     <div class="tile-tools">

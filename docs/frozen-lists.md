@@ -8,18 +8,18 @@ with what is missing in another list. A list for no event never freezes.
 
 ## What still can be done
 
-| On a frozen list                        |     |                                                                         |
-| --------------------------------------- | --- | ----------------------------------------------------------------------- |
-| See who gave what                       | Yes | Once the secret is lifted: by itself or by hand, as before              |
-| Tick a wish received, or undo it        | Yes | Volumes of a series included; not a wish that goes on in another list   |
-| Transfer or copy wishes to another list | Yes | One or several, as often as needed ([Moving and copying](move-copy.md)) |
-| Archive, restore, delete the list       | Yes | In its settings ([Archiving and deleting](archive-delete.md))           |
-| Revoke one of its share links           | Yes | In its settings: it only cuts an access                                 |
-| Add, edit, reorder, archive a wish      | No  |                                                                         |
-| Change a wish's image, or read its link | No  |                                                                         |
-| Change its name, picture, theme, secret | No  | Nor whether it is private or public                                     |
-| Make a new share link or address        | No  | The links it has still open, to look                                    |
-| Take it out of its event                | No  | Nor put another list, or a wish, into an event already over             |
+| On a frozen list                        |     |                                                                       |
+| --------------------------------------- | --- | --------------------------------------------------------------------- |
+| See who gave what                       | Yes | Once the secret is lifted: by itself or by hand, as before            |
+| Tick a wish received, or undo it        | Yes | Volumes of a series included; not a wish that goes on in another list |
+| Transfer or copy wishes to another list | Yes | Any of them, as often as needed ([Moving and copying](move-copy.md))  |
+| Archive, restore, delete the list       | Yes | In its settings ([Archiving and deleting](archive-delete.md))         |
+| Revoke one of its share links           | Yes | In its settings: it only cuts an access                               |
+| Add, edit, reorder, archive a wish      | No  |                                                                       |
+| Change a wish's image, or read its link | No  |                                                                       |
+| Change its name, picture, theme, secret | No  | Nor whether it is private or public                                   |
+| Make a new share link or address        | No  | The links it has still open, to look                                  |
+| Take it out of its event                | No  | Nor put another list, or a wish, into an event already over           |
 
 The rule looks at the event's **day**, not at the secret: with a delay that keeps the secret a few
 days longer, the list is frozen all the same, and nothing more can be given to it. Otherwise a gift

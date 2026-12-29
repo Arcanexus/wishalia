@@ -121,7 +121,9 @@ liste ; la même icône, en haut de la liste, en envoie plusieurs à la fois. Co
 choisissez une de vos listes ou **une nouvelle liste** (avec son événement, si vous voulez), puis :
 
 - **« Transférer »** les y envoie avec tout : ce qui a déjà été offert ou réservé compte toujours, et
-  leur historique les suit. Une cagnotte pas atteinte à Noël continue pour l'anniversaire ;
+  leur historique les suit. Une cagnotte pas atteinte à Noël continue pour l'anniversaire. Toute envie
+  se transfère, même complète ou reçue, et reste modifiable dans sa nouvelle liste (son prix a pu
+  changer). L'ancienne liste en garde une trace figée, sous « Transférées » ;
 - **« Dupliquer »** y met des copies, avec les mêmes informations et images mais rien d'offert ;
   les originaux restent.
 
@@ -137,7 +139,7 @@ souhaité et offert, et ne change plus. Vous pouvez encore :
 
 - voir qui vous a offert quoi, une fois le secret levé ;
 - cocher ce que vous avez reçu, avec le **cadeau qui s'ouvre** ;
-- transférer ou dupliquer les envies qui restent vers une autre liste, autant de fois que nécessaire.
+- transférer ou dupliquer des envies vers une autre liste, autant de fois que nécessaire.
   La liste figée les garde et dit où elles continuent ;
 - archiver, restaurer ou supprimer la liste, depuis ses réglages.
 

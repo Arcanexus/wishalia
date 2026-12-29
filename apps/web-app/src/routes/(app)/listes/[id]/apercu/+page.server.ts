@@ -30,5 +30,8 @@ export const load: PageServerLoad = async (event) => {
   const list = lists.find((candidate) => candidate.id === id);
   if (!list) error(404, appMessages(event.locals.locale).missing.list);
   event.locals.listTheme = list.theme;
-  return { list, items: sortForGuests(samplePreview(items, event.locals.locale)) };
+  // Those transferred since are given where they went: the guests do not see them here
+  const gone = new Set(items.filter((item) => item.continuedIn).map((item) => item.id));
+  const shown = items.filter((item) => !gone.has(item.id) && !gone.has(item.parentId ?? ""));
+  return { list, items: sortForGuests(samplePreview(shown, event.locals.locale)) };
 };

@@ -11,12 +11,12 @@ import type { Images } from "./images.js";
 type WishRow = typeof schema.wishes.$inferSelect;
 type ImageRow = typeof schema.wishImages.$inferSelect;
 
-/** A wish to make again on another list: a copy, or the one that goes on out of a frozen list. */
+/** A wish to make again on a list: a copy, or the one that goes on there (docs/move-copy.md). */
 export interface ToCopy {
   wish: WishRow;
   /** The volumes that come along, for a series. */
   volumes: WishRow[];
-  /** What was given counts for the new one (docs/frozen-lists.md), instead of starting at nothing. */
+  /** What was given counts for the new one, instead of starting at nothing. */
   carries: boolean;
 }
 
@@ -80,8 +80,9 @@ export async function insertCopies(
       ...copiedWish(source),
       id: idOf(source.id),
       listId,
-      // A volume keeps where it stands in its series (received: already on the shelf)
-      status: source === wish ? ("open" as const) : source.status,
+      // What goes on is wished again, received or not. In a copy, a volume keeps where it stands in
+      // its series (received: already on the shelf)
+      status: source === wish || carries ? ("open" as const) : source.status,
       parentId: source === wish ? null : idOf(wish.id),
       position: source === wish ? positionOf(wish.id) : source.position,
       originId: source.id,

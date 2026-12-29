@@ -31,9 +31,16 @@
     }),
   );
   const tick = (id: string, on: boolean) => (on ? ticked.add(id) : ticked.delete(id));
-  const everyone = $derived(data.wishes.length > 0 && data.wishes.every((wish) => ticked.has(wish.id)));
+  // All at once: never those that already went on elsewhere, each is asked for on its own
+  const staying = $derived(data.wishes.filter((wish) => !wish.continuedIn));
+  const everyone = $derived(staying.length > 0 && staying.every((wish) => ticked.has(wish.id)));
   const tickAll = (on: boolean) => {
-    for (const wish of data.wishes) tick(wish.id, on);
+    for (const wish of on ? staying : data.wishes) tick(wish.id, on);
+  };
+  const missing = $derived(staying.filter((wish) => !wish.state));
+  const tickMissing = () => {
+    ticked.clear();
+    for (const wish of missing) ticked.add(wish.id);
   };
   let busy = $state(false);
   let hydrated = $state(false);
@@ -72,7 +79,7 @@
       <div class="top">
         <h2 id="envies-choisies">{t.wishes}</h2>
         {#if hydrated}
-          {#if data.wishes.length > 1}
+          {#if staying.length > 1}
             <label class="pick all">
               <input
                 type="checkbox"
@@ -86,7 +93,12 @@
           <p class="muted count" role="status">{t.selected(ticked.size)}</p>
         {/if}
       </div>
-      {#if data.someComplete}<p class="muted help">{t.incomplete}</p>{/if}
+      {#if hydrated && missing.length > 0 && missing.length < staying.length}
+        <!-- After an event, what was not given: the reason most people come here -->
+        <button type="button" class="secondary missing" onclick={tickMissing}>
+          {t.missing(missing.length)}
+        </button>
+      {/if}
       <ul class="wishes">
         {#each data.wishes as wish (wish.id)}
           <li>
@@ -109,6 +121,11 @@
                 <span class="name">{wish.title}</span>
                 {#if wish.continuedIn}
                   <span class="muted small">{t.continuedIn(wish.continuedIn)}</span>
+                {:else if wish.state}
+                  <span class="muted small state">
+                    <Icon name={wish.state === "received" ? "giftOpen" : "check"} size="1rem" />
+                    {wish.state === "received" ? all.list.receivedState : t.complete}
+                  </span>
                 {/if}
               </span>
               {#if wish.priceCents !== null}
@@ -166,7 +183,7 @@
           <Icon name="moveTo" />{t.move}
         </button>
         <p id="transferer-aide" class="muted">
-          {target === data.list.id ? t.errors.same_list : data.list.frozen ? t.moveFrozenHelp : t.moveHelp}
+          {target === data.list.id ? t.errors.same_list : t.moveHelp}
         </p>
       </div>
       <div class="way">
@@ -288,6 +305,14 @@
   }
   .name {
     font-weight: 600;
+  }
+  .state {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+  }
+  .missing {
+    margin: 0.5rem 0;
   }
   .price {
     font-weight: 700;

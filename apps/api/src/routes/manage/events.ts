@@ -27,6 +27,7 @@ import { recordHistory, type Tx } from "../../history.js";
 import { first, HttpError, notFound, parse, userId } from "../../http.js";
 import { imagesOf } from "../../images.js";
 import { createEvent, eventFields, newEventFields } from "../../new-list.js";
+import { continuationsOf, refuseTransferred } from "../../origins.js";
 import { createRateLimiter } from "../../rate-limit.js";
 import { eventSecret, timeZone } from "../../secrets.js";
 import { hashToken, isWellFormedToken, newToken } from "../../tokens.js";
@@ -248,12 +249,22 @@ export const eventRoutes: FastifyPluginAsync<ListDeps> = async (app, { db, now, 
     const { eventId } = parse(eventParams, request.params);
     const me = userId(request);
     await membershipOf(db, me, eventId);
-    const rows = await db
-      .select({ wish: schema.wishes, listEventId: schema.wishLists.eventId })
+    const found = await db
+      .select({ wish: schema.wishes, listEventId: schema.wishLists.eventId, date: schema.events.date })
       .from(schema.wishes)
       .innerJoin(schema.wishLists, eq(schema.wishLists.id, schema.wishes.listId))
+      .leftJoin(schema.events, eq(schema.events.id, schema.wishLists.eventId))
       .where(and(eq(schema.wishLists.ownerId, me), inEvent(eventId), isNull(schema.wishes.parentId)))
       .orderBy(asc(schema.wishLists.position), asc(schema.wishes.position), asc(schema.wishes.createdAt));
+    // Those transferred out of a list that still changes are where they went (docs/move-copy.md)
+    const at = now();
+    const goesOn = await continuationsOf(
+      db,
+      found.map((row) => row.wish.id),
+    );
+    const rows = found.filter(
+      ({ wish, date }) => !goesOn.has(wish.id) || frozenBy(date === null ? null : { date }, at),
+    );
     const pictures = await imagesOf(
       db,
       images,
@@ -294,6 +305,7 @@ export const eventRoutes: FastifyPluginAsync<ListDeps> = async (app, { db, now, 
       // Already in it with its list
       if (item.listEventId === eventId) return;
       await refuseFrozen(tx, item.listId, now());
+      await refuseTransferred(tx, [item.id]);
       const added = await tx
         .insert(schema.eventWishes)
         .values({ eventId, wishId: itemId })

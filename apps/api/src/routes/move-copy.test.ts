@@ -79,8 +79,8 @@ const viewItem = async (token: string, itemId: string) =>
     (item) => item.id === itemId,
   );
 
-describe("moving a wish to another list", () => {
-  it("takes everything along: what was given, first in its new list", async () => {
+describe("transferring a wish to another list", () => {
+  it("goes on with what was given, first in its new list, and stays frozen where it was", async () => {
     const christmas = await newList("Noël");
     const birthday = await newList("Anniversaire");
     await newItem("Livre", birthday);
@@ -99,17 +99,47 @@ describe("moving a wish to another list", () => {
     expect(moved.body).toMatchObject({ listId: birthday, status: "open" });
     // Nothing about the gift in the answer (anti-spoil)
     expect(JSON.stringify(moved.body)).not.toContain("15000");
+    const next = moved.body.id as string;
+    expect(next).not.toBe(bike);
     const items = (await manage(owner, "GET", `/lists/${birthday}/items`)).body as { id: string }[];
-    expect(items[0]?.id).toBe(bike);
-    expect(await typesOf(bike)).toContain("moved");
+    expect(items[0]?.id).toBe(next);
+    expect(await typesOf(bike)).toContain("transferred");
+    const [old] = (await manage(owner, "GET", `/lists/${christmas}/items`)).body;
+    expect(old).toMatchObject({ id: bike, continuedIn: { itemId: next, listName: "Anniversaire" } });
+
+    // The one kept for the record no longer changes, the one that goes on does
+    const book = await newItem("Livre de recettes", christmas);
+    const event = (await manage(owner, "POST", "/events", { name: "Fête", date: "2027-03-01" })).body;
+    for (const [method, url, payload] of [
+      ["PATCH", `/items/${bike}`, { targetCents: 1 }],
+      ["PATCH", `/items/${bike}`, { status: "received" }],
+      ["POST", `/items/${bike}/refresh`, undefined],
+      ["POST", `/lists/${christmas}/series`, { itemIds: [bike, book] }],
+      ["PUT", `/events/${event.id}/items/${bike}`, undefined],
+    ] as const) {
+      expect((await manage(owner, method, url, payload)).body).toEqual({ error: "goes_on_elsewhere" });
+    }
+    const dearer = await manage(owner, "PATCH", `/items/${next}`, { targetCents: 45_000 });
+    expect(dearer.body.targetCents).toBe(45_000);
+    // Not counted among the wishes of the list any more
+    const lists = (await manage(owner, "GET", "/lists")).body as { id: string; itemCount: number }[];
+    expect(lists.find((list) => list.id === christmas)?.itemCount).toBe(1);
+    // Archived and restored, as anything kept for the record
+    for (const status of ["archived", "open"]) {
+      expect((await manage(owner, "PATCH", `/items/${bike}`, { status })).body.status).toBe(status);
+    }
 
     // The guests of the new list see the pool where it stands, without the name of who gave
     const cousins = await linkTo(birthday, "Cousins");
-    expect(await viewItem(cousins, bike)).toMatchObject({
-      funding: { totalCents: 15_000, remainingCents: 25_000, contributors: [{ name: null, mine: false }] },
+    expect(await viewItem(cousins, next)).toMatchObject({
+      funding: { totalCents: 15_000, remainingCents: 30_000, contributors: [{ name: null, mine: false }] },
     });
     // Mamie is told on her link that it went on, and may still take her gift back from there
     expect(await viewItem(mamie, bike)).toBeUndefined();
+    const late = await guest(mamie, "POST", `/items/${bike}/contributions`, {
+      payload: { guestName: "Mamie", amountCents: 1000 },
+    });
+    expect(late).toEqual({ status: 409, body: { error: "item_closed" } });
     const gift = { id: given.body.contribution.id as string, key: given.body.withdrawKey as string };
     const gone = await guest(mamie, "POST", "/gifts/gone", { payload: { gifts: [gift] } });
     expect(gone.body).toEqual([expect.objectContaining({ id: gift.id, itemId: bike, state: "moved" })]);
@@ -119,7 +149,7 @@ describe("moving a wish to another list", () => {
       headers: { "x-withdraw-key": gift.key },
     });
     expect(withdrawn.status).toBe(204);
-    expect(await viewItem(cousins, bike)).toMatchObject({ funding: { totalCents: 0 } });
+    expect(await viewItem(cousins, next)).toMatchObject({ funding: { totalCents: 0 } });
     expect((await guest(mamie, "POST", "/gifts/gone", { payload: { gifts: [gift] } })).body).toEqual([]);
   });
 
@@ -137,20 +167,44 @@ describe("moving a wish to another list", () => {
     ).toBe(201);
 
     // Moved to a list whose secret is lifted: the gift stays secret all the same
-    expect((await manage(owner, "PATCH", `/items/${lamp}`, { listId: lifted })).status).toBe(200);
-    expect(await typesOf(lamp)).not.toContain("reserved");
+    const sent = await manage(owner, "PATCH", `/items/${lamp}`, { listId: lifted });
+    expect(sent.status).toBe(200);
+    const next = sent.body.id as string;
+    expect(await typesOf(next)).not.toContain("reserved");
     const asOwner = await send({
       method: "GET",
       url: "/public/view",
       headers: { "x-share-token": await linkTo(lifted), cookie: owner },
     });
-    expect(asOwner.body.items.find((item: { id: string }) => item.id === lamp)).toMatchObject({
+    expect(asOwner.body.items.find((item: { id: string }) => item.id === next)).toMatchObject({
       funding: null,
     });
 
     // Lifted on the list it was made on, it shows
     expect((await manage(owner, "POST", `/lists/${before}/reveal`)).status).toBe(200);
-    expect(await typesOf(lamp)).toContain("reserved");
+    expect(await typesOf(next)).toContain("reserved");
+  });
+
+  it("goes on in the events it was chosen for", async () => {
+    const from = await newList("Envies");
+    const to = await newList("Autres envies");
+    const pen = await newItem("Stylo", from);
+    const event = (await manage(owner, "POST", "/events", { name: "Fête", date: "2027-02-01" })).body;
+    expect((await manage(owner, "PUT", `/events/${event.id}/items/${pen}`)).status).toBe(204);
+    const next = (await manage(owner, "PATCH", `/items/${pen}`, { listId: to })).body.id as string;
+    const held = (await manage(owner, "GET", `/events/${event.id}/items`)).body as { id: string }[];
+    expect(held.map((item) => item.id)).toEqual([next]);
+  });
+
+  it("refuses an archived wish, before anything changes", async () => {
+    const from = await newList("Ici");
+    const to = await newList("Là");
+    const pen = await newItem("Stylo", from);
+    const both = await manage(owner, "PATCH", `/items/${pen}`, { listId: to, status: "archived" });
+    expect(both.body).toEqual({ error: "not_open", itemId: pen });
+    await manage(owner, "PATCH", `/items/${pen}`, { status: "archived" });
+    const sent = await manage(owner, "POST", "/items/transfer", { itemIds: [pen], how: "move", listId: to });
+    expect(sent).toMatchObject({ status: 409, body: { error: "not_open", itemId: pen } });
   });
 
   it("takes a series' volumes along", async () => {
@@ -159,12 +213,13 @@ describe("moving a wish to another list", () => {
     const volumes = [await newItem("One Piece T1", from), await newItem("One Piece T2", from)];
     const series = await manage(owner, "POST", `/lists/${from}/series`, { itemIds: volumes });
     expect(series.status).toBe(201);
-    expect((await manage(owner, "PATCH", `/items/${series.body.id}`, { listId: to })).status).toBe(200);
+    const sent = await manage(owner, "PATCH", `/items/${series.body.id}`, { listId: to });
+    expect(sent.status).toBe(200);
     const items = (await manage(owner, "GET", `/lists/${to}/items`)).body as {
       id: string;
       parentId: string;
     }[];
-    expect(items.filter((item) => item.parentId === series.body.id)).toHaveLength(2);
+    expect(items.filter((item) => item.parentId === sent.body.id)).toHaveLength(2);
   });
 });
 

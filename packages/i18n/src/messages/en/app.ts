@@ -388,16 +388,15 @@ export const app: AppMessages = {
     wishes: "The wishes",
     all: "Select all",
     selected: (n) => (n === 0 ? "No wish chosen" : n === 1 ? "1 wish chosen" : `${n} wishes chosen`),
-    incomplete: "Wishes whose gift is already complete are not offered.",
+    missing: (n) => (n === 1 ? "Tick the one still missing" : `Tick the ${n} still missing`),
+    complete: "Complete",
     none: "No wish to transfer on this list.",
     legend: "To the list",
     here: (name) => `${name} (this list)`,
     newList: "A new list",
     move: "Transfer",
     moveHelp:
-      "The wishes take everything along: what was already given or reserved, their history, their images and their volumes.",
-    moveFrozenHelp:
-      "The wishes go on in the other list with what was already given and their history. This list keeps them as they are, for the record.",
+      "The wishes go on in the other list, with what was already given and their history, and you can change them there. Here they stay frozen, for the record.",
     copy: "Copy",
     copyHelp: "Copies with the same details and images, with nothing given yet. The originals stay here.",
     done: (how, n, list) =>
@@ -412,14 +411,16 @@ export const app: AppMessages = {
     continuedIn: (list) => `Goes on in “${list}”`,
     continues: (list) => `Continued from “${list}”`,
     copiedFrom: (list) => `Copied from “${list}”`,
+    gone: (n) => `Transferred (${n})`,
+    goneHelp: (list) => `Only this record goes: the wish goes on in “${list}”, with what was already given.`,
     errors: {
       no_item: "Choose at least one wish.",
       no_list: "Choose the list to send them to.",
       same_list: "These wishes are already on this list: choose another one to transfer them.",
       list_frozen: "This list's event is over: it takes no more wishes. Choose another one.",
       event_over: "This event is already over: choose one to come.",
-      not_open: "One of these wishes is already received or archived: only the others can be transferred.",
-      nothing_to_transfer: "All the volumes of this series are already received or transferred.",
+      not_open: "One of these wishes is archived: put it back on the list to transfer it.",
+      nothing_to_transfer: "All the volumes of this series are already transferred.",
       changed_meanwhile: "One of these wishes has just changed. Check your choice, then try again.",
       not_found: "One of these wishes, the list or the event no longer exists. Reload the page.",
     },
@@ -428,7 +429,7 @@ export const app: AppMessages = {
   frozen: {
     state: "Frozen list: its event is over",
     notice:
-      "Its event is over: this list is frozen and no longer changes. You can still tick what you received, and transfer the rest to another list.",
+      "Its event is over: this list is frozen and no longer changes. You can still tick what you received, and transfer wishes to another list.",
     settings:
       "Its name, picture, theme and sharing no longer change. You can still archive, restore or delete it.",
     event: "This event is over: its lists are frozen, with their wishes.",

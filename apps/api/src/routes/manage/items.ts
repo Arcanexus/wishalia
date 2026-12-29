@@ -20,14 +20,14 @@ import { z } from "zod";
 import { frozenBy, isFrozen, refuseFrozen } from "../../frozen.js";
 import { type HistoryEntry, recordHistory, type Tx } from "../../history.js";
 import { first, HttpError, notFound, parse, userId } from "../../http.js";
-import { continuationsOf } from "../../origins.js";
+import { isTransferred, refuseTransferred } from "../../origins.js";
 import { historiesOf } from "./histories.js";
 import type { ManageDeps } from "./index.js";
 import { imageOf, removeInBackground } from "../../images.js";
 import { deleteItems } from "../../removal.js";
 import { itemImageRoutes } from "./item-images.js";
 import { ownerItem } from "./serialize.js";
-import { transferRoutes } from "./transfer.js";
+import { createTransfers, transferRoutes } from "./transfer.js";
 
 const cents = z.number().int().min(0).max(100_000_000);
 
@@ -128,6 +128,7 @@ async function groupInto(tx: Tx, ownerId: string, series: WishRow, itemIds: stri
         )
     : [];
   if (rows.length !== ids.length) throw notFound();
+  await refuseTransferred(tx, ids);
   for (const { wish } of rows) {
     const refusal = refuseVolume(wish, series);
     if (refusal) throw new HttpError(409, refusal);
@@ -174,10 +175,14 @@ export async function ownedItem(tx: Tx, ownerId: string, itemId: string) {
   return row.wish;
 }
 
-/** An item of the owner whose list still changes: 409 on a frozen one (docs/frozen-lists.md). */
+/**
+ * An item of the owner that still changes: 409 on a frozen list (docs/frozen-lists.md), and once it
+ * was transferred to another one (docs/move-copy.md).
+ */
 export async function editableItem(tx: Tx, ownerId: string, itemId: string, at: Date) {
   const wish = await ownedItem(tx, ownerId, itemId);
   await refuseFrozen(tx, wish.listId, at);
+  await refuseTransferred(tx, [wish.id]);
   return wish;
 }
 
@@ -225,28 +230,31 @@ export async function targetList(
 }
 
 /**
- * What still changes on a frozen list (docs/frozen-lists.md): whether a wish was received, and
- * nothing else; not even that once the wish goes on in another list, where it is now received.
+ * What still changes of a wish kept for the record. On a frozen list (docs/frozen-lists.md):
+ * whether it was received, not even that once it goes on in another list, where it is now
+ * received. Transferred out of a list that still changes (docs/move-copy.md): it is only archived
+ * and restored.
  */
 async function refuseFrozenPatch(
   tx: Tx,
   wish: WishRow,
-  patch: z.output<typeof itemPatch>,
+  patch: Omit<z.output<typeof itemPatch>, "listId">,
   at: Date,
 ): Promise<void> {
   const changed = Object.entries(patch).filter(([, value]) => value !== undefined);
-  if (changed.length === 0 || !(await isFrozen(tx, wish.listId, at))) return;
-  const ticked =
-    changed.every(([field]) => field === "status") &&
-    patch.status !== "archived" &&
-    wish.status !== "archived";
-  if (!ticked) throw new HttpError(409, "list_frozen");
-  if ((await continuationsOf(tx, [wish.id])).size > 0) throw new HttpError(409, "goes_on_elsewhere");
+  if (changed.length === 0) return;
+  const only = changed.every(([field]) => field === "status");
+  const archives = patch.status === "archived" || wish.status === "archived";
+  if (await isFrozen(tx, wish.listId, at)) {
+    if (!only || archives) throw new HttpError(409, "list_frozen");
+  } else if (only && archives) return;
+  await refuseTransferred(tx, [wish.id]);
 }
 
 export const itemRoutes: FastifyPluginAsync<ManageDeps> = async (app, { db, now, images }) => {
   await app.register(itemImageRoutes, { db, now, images });
   await app.register(transferRoutes, { db, now, images });
+  const transfers = createTransfers({ db, now, images });
 
   /**
    * Adds an item at once, with what the input gives (spec §5.2: optimistic add). The worker
@@ -301,6 +309,7 @@ export const itemRoutes: FastifyPluginAsync<ManageDeps> = async (app, { db, now,
                 eq(schema.wishes.url, parsed.url),
                 eq(schema.wishes.status, "open"),
                 ne(schema.wishes.id, item.id),
+                sql`NOT ${isTransferred}`,
               ),
             )
         : [];
@@ -318,16 +327,29 @@ export const itemRoutes: FastifyPluginAsync<ManageDeps> = async (app, { db, now,
 
   /**
    * Edits an item in place (spec §6). Every change writes its history entry in the same
-   * transaction: "updated" with the diff, "price_changed", "moved", "received", "archived".
+   * transaction: "updated" with the diff, "price_changed", "received", "archived". With another
+   * list (listId), it is then transferred there (docs/move-copy.md): the answer is the wish that
+   * goes on, with an id of its own.
    */
   app.patch("/items/:itemId", async (request) => {
     const { itemId } = parse(itemParams, request.params);
-    const patch = parse(itemPatch, request.body);
+    const { listId, ...patch } = parse(itemPatch, request.body);
     const ownerId = userId(request);
+    // A series says which list its volumes are on
+    const leaves =
+      listId !== undefined && !patch.parentId && (await ownedItem(db, ownerId, itemId)).listId !== listId;
+    if (leaves) {
+      // Refused before anything changes
+      await editableItem(db, ownerId, itemId, now());
+      await targetList(db, ownerId, listId, request.locale, now());
+      if (patch.status === "archived") throw new HttpError(409, "not_open", { itemId });
+      delete patch.parentId;
+      delete patch.position;
+    }
 
     const updated = await db.transaction(async (tx) => {
       const before = await ownedItem(tx, ownerId, itemId);
-      const { status, listId, position, url, parentId, ...fields } = patch;
+      const { status, position, url, parentId, ...fields } = patch;
       await refuseFrozenPatch(tx, before, patch, now());
       // A series has a name and notes; prices, links and kinds belong to its volumes
       if (before.kind === "series") {
@@ -389,10 +411,10 @@ export const itemRoutes: FastifyPluginAsync<ManageDeps> = async (app, { db, now,
       }
       // Into a series: in its list, after its last volume. Out of it: first in the list
       let parent: { parentId?: string | null; position?: ReturnType<typeof sql> } = {};
-      let targetListId = listId;
+      let targetListId: string | undefined;
       if (parentId !== undefined && parentId !== before.parentId) {
         if (parentId === null) {
-          parent = { parentId: null, position: beforeFirst(listId ?? before.listId) };
+          parent = { parentId: null, position: beforeFirst(before.listId) };
           entries.push({
             wishId: itemId,
             type: "ungrouped",
@@ -414,24 +436,9 @@ export const itemRoutes: FastifyPluginAsync<ManageDeps> = async (app, { db, now,
             visibility: "owner",
           });
         }
-      } else if (listId !== undefined && listId !== before.listId && before.parentId) {
-        // Gone to another list: out of its series, first in the new list
-        parent = { parentId: null, position: beforeFirst(listId) };
-        entries.push({
-          wishId: itemId,
-          type: "ungrouped",
-          actorId: ownerId,
-          payload: { seriesId: before.parentId },
-          visibility: "owner",
-        });
       }
-      const movedVolumes: string[] = [];
       if (targetListId !== undefined && targetListId !== before.listId) {
-        await targetList(tx, ownerId, targetListId, request.locale, now());
-        // Moved with everything it has (docs/move-copy.md), first in its new list
-        if (parent.position === undefined && position === undefined) {
-          parent = { ...parent, position: beforeFirst(targetListId) };
-        }
+        // Into a series of another list: it goes there with it
         entries.push({
           wishId: itemId,
           type: "moved",
@@ -439,19 +446,6 @@ export const itemRoutes: FastifyPluginAsync<ManageDeps> = async (app, { db, now,
           payload: { from: before.listId, to: targetListId },
           visibility: "owner",
         });
-        // A series takes its volumes along
-        if (before.kind === "series") {
-          for (const volume of await volumesOf(tx, [itemId])) {
-            movedVolumes.push(volume.id);
-            entries.push({
-              wishId: volume.id,
-              type: "moved",
-              actorId: ownerId,
-              payload: { from: before.listId, to: targetListId },
-              visibility: "owner",
-            });
-          }
-        }
       }
       if (status !== undefined && status !== before.status) {
         if (status === "received" && before.repeatable) {
@@ -475,20 +469,18 @@ export const itemRoutes: FastifyPluginAsync<ManageDeps> = async (app, { db, now,
           ...(targetListId !== undefined ? { listId: targetListId } : {}),
           ...(position !== undefined ? { position } : {}),
           ...parent,
-          ...(entries.length > 0 || position !== undefined ? { updatedAt: now() } : {}),
+          updatedAt: entries.length > 0 || position !== undefined ? now() : before.updatedAt,
         })
         .where(eq(schema.wishes.id, itemId))
         .returning();
-      if (movedVolumes.length > 0 && targetListId) {
-        await tx
-          .update(schema.wishes)
-          .set({ listId: targetListId, updatedAt: now() })
-          .where(inArray(schema.wishes.id, movedVolumes));
-      }
       await recordHistory(tx, entries);
       return first(row ? [row] : []);
     });
 
+    if (leaves) {
+      const { items } = await transfers.move(request, ownerId, [itemId], { listId });
+      return first(items);
+    }
     return ownerItem(updated, await imageOf(db, images, updated));
   });
 
@@ -518,7 +510,8 @@ export const itemRoutes: FastifyPluginAsync<ManageDeps> = async (app, { db, now,
     const { itemId } = parse(itemParams, request.params);
     const ownerId = userId(request);
     const files = await db.transaction(async (tx) => {
-      const item = await editableItem(tx, ownerId, itemId, now());
+      const item = await ownedItem(tx, ownerId, itemId);
+      await refuseFrozen(tx, item.listId, now());
       // A series goes with every one of its volumes
       const volumes = item.kind === "series" ? await volumesOf(tx, [itemId]) : [];
       return deleteItems(tx, [itemId, ...volumes.map((volume) => volume.id)], ownerId, now());

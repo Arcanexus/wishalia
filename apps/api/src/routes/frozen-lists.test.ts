@@ -355,27 +355,24 @@ describe("transferring out of a frozen list", () => {
     const first = await newList("Un");
     const second = await newList("Deux");
     const one = (await transfer([bike], { listId: first })).body.items[0].id as string;
-    // Again from the frozen list: the wish leaves the first list for the second
-    const again = await transfer([bike], { listId: second });
-    expect(again.body.items[0].id).toBe(one);
-    expect(await itemsOf(first)).toEqual([]);
-    expect((await itemsOf(listId))[0]?.continuedIn).toMatchObject({ itemId: one, listId: second });
+    // Again from the frozen list: it is the one that goes on that goes further, to the second list
+    const two = (await transfer([bike], { listId: second })).body.items[0].id as string;
+    expect(two).not.toBe(one);
+    expect((await itemsOf(first))[0]?.continuedIn).toMatchObject({ itemId: two, listId: second });
+    expect((await itemsOf(listId))[0]?.continuedIn).toMatchObject({ itemId: two, listId: second });
     // Asked for the list it is on already: nothing changes
-    expect((await transfer([bike], { listId: second })).body.items[0].id).toBe(one);
+    expect((await transfer([bike], { listId: second })).body.items[0].id).toBe(two);
 
-    // The second list's event passes in its turn: a chain of three, and the gift still counts
+    // The second list's event passes in its turn: a longer chain, and the gift still counts
     await manage("POST", "/events", { name: "Fête", date: "2027-01-10", listId: second });
     const third = await newList("Trois");
     const link = await linkTo(third);
     clock = new Date("2027-01-11T10:00:00Z");
     const last = (await transfer([bike], { listId: third })).body.items[0].id as string;
-    expect(last).not.toBe(one);
+    expect(last).not.toBe(two);
     expect(await viewed(link, last)).toMatchObject({ funding: { totalCents: 15_000 } });
     expect((await itemsOf(listId))[0]?.continuedIn).toMatchObject({ itemId: last, listId: third });
     expect((await itemsOf(second))[0]?.continuedIn).toMatchObject({ itemId: last });
-    // Once more, from the oldest archive: the wish that goes on moves, no second one is made
-    const fourth = await newList("Quatre");
-    expect((await transfer([bike], { listId: fourth })).body.items[0].id).toBe(last);
     // It is now received where it goes on, not in the archive
     expect((await manage("PATCH", `/items/${bike}`, { status: "received" })).body).toEqual({
       error: "goes_on_elsewhere",
@@ -442,7 +439,7 @@ describe("transferring out of a frozen list", () => {
     expect(await viewed(link, next)).toMatchObject({ funding: { state: "free" } });
   });
 
-  it("takes along only the volumes of a series still to be received", async () => {
+  it("takes along the volumes of a series still to be received, or all of them", async () => {
     const { listId, token } = await christmas();
     const volumes: string[] = [];
     for (const n of [1, 2, 3, 4]) volumes.push(await item(listId, `Manga T${n}`));
@@ -456,35 +453,75 @@ describe("transferring out of a frozen list", () => {
     const sent = await transfer([series, volumes[2] ?? ""], { listId: target });
     expect(sent.body.items).toHaveLength(1);
     const after = await itemsOf(target);
-    expect(after.filter((one) => one.parentId).map((one) => one.title)).toEqual(["Manga T3", "Manga T4"]);
+    expect(after.filter((one) => one.parentId).map((one) => one.title)).toEqual([
+      "Manga T1",
+      "Manga T3",
+      "Manga T4",
+    ]);
     expect(
       (await itemsOf(listId))
         .filter((one) => one.continuedIn)
         .map((one) => one.title)
         .sort(),
-    ).toEqual(["Manga", "Manga T3", "Manga T4"]);
+    ).toEqual(["Manga", "Manga T1", "Manga T3", "Manga T4"]);
 
-    // All of it given: there is nothing to take
-    const full = await christmasBefore(async ({ listId: id, token: link }) => {
+    // All of it received: it goes whole, wished again
+    const full = await christmasBefore(async ({ listId: id }) => {
       const only = await item(id, "Tome 1");
       const whole = await made(manage("POST", `/lists/${id}/series`, { itemIds: [only], title: "BD" }));
-      await give(link, only);
-      return whole;
+      await manage("PATCH", `/items/${only}`, { status: "received" });
+      return { whole, only };
     });
-    expect((await transfer([full], { listId: target })).body).toMatchObject({ error: "nothing_to_transfer" });
+    const again = (await transfer([full.whole], { listId: target })).body.items[0].id as string;
+    expect((await itemsOf(target)).find((one) => one.parentId === again)).toMatchObject({
+      title: "Tome 1",
+      status: "open",
+    });
+    // Each volume already sent on its own: there is nothing left to take
+    const alone = await christmasBefore(async ({ listId: id }) => {
+      const only = await item(id, "Tome 1");
+      const whole = await made(manage("POST", `/lists/${id}/series`, { itemIds: [only], title: "BD" }));
+      return { whole, only };
+    });
+    await transfer([alone.only], { listId: target });
+    expect((await transfer([alone.whole], { listId: target })).body).toMatchObject({
+      error: "nothing_to_transfer",
+    });
   });
 
-  it("refuses a wish already received, and one of someone else, taking none of the others", async () => {
+  it("takes a wish given in full or received, which may then change", async () => {
+    const { listId, token } = await christmas();
+    const book = await item(listId, "Livre");
+    const lamp = await item(listId, "Lampe");
+    await manage("PATCH", `/items/${book}`, { priceCents: 2000 });
+    await give(token, book, { amountCents: 2000 });
+    clock = AFTER;
+    await manage("PATCH", `/items/${lamp}`, { status: "received" });
+    const target = await newList("Suite");
+    const link = await linkTo(target);
+    const sent = await transfer([book, lamp], { listId: target });
+    expect(sent.status).toBe(201);
+    const [next, light] = sent.body.items as { id: string; status: string }[];
+    expect(light?.status).toBe("open");
+    expect(await viewed(link, next?.id ?? "")).toMatchObject({ funding: { state: "complete" } });
+    // It costs more now: what is missing can be given
+    expect((await manage("PATCH", `/items/${next?.id}`, { priceCents: 2600 })).status).toBe(200);
+    expect(await viewed(link, next?.id ?? "")).toMatchObject({
+      funding: { state: "in_progress", totalCents: 2000, remainingCents: 600 },
+    });
+    // The frozen list keeps both as they were
+    const kept = await itemsOf(listId);
+    expect(kept.find((one) => one.id === lamp)?.status).toBe("received");
+    expect(kept.find((one) => one.id === book)).toMatchObject({ priceCents: 2000 });
+  });
+
+  it("refuses the wish of someone else, and copies as often as wanted", async () => {
     const { listId } = await christmas();
     const book = await item(listId, "Livre");
     const lamp = await item(listId, "Lampe");
     clock = AFTER;
     await manage("PATCH", `/items/${lamp}`, { status: "received" });
     const target = await newList("Suite");
-    expect(await transfer([book, lamp], { listId: target })).toEqual({
-      status: 409,
-      body: { error: "not_open", itemId: lamp },
-    });
     expect((await transfer([book], { listId: target }, "move", other)).status).toBe(404);
     expect(await itemsOf(target)).toEqual([]);
     // A copy starts anew, received or not, as often as wanted
@@ -519,9 +556,11 @@ describe("sending wishes to a new list", () => {
     const lists = (await manage("GET", "/lists")).body as { id: string }[];
     const made = lists.find((list) => list.id === withEvent.body.listId);
     expect(made).toMatchObject({ name: "Fête", endDate: "2027-05-02", event: { name: "Fête de Léa" } });
-    expect((await itemsOf(withEvent.body.listId)).map((one) => one.id)).toEqual([a, b]);
-    // From a list that still changes, the wishes leave it
-    expect((await itemsOf(source)).map((one) => one.id)).toEqual([c]);
+    expect((await itemsOf(withEvent.body.listId)).map((one) => one.title)).toEqual(["Un", "Deux"]);
+    // They stay for the record on a list that still changes too
+    expect((await itemsOf(source)).filter((one) => one.continuedIn === null).map((one) => one.id)).toEqual([
+      c,
+    ]);
 
     const events = (await manage("GET", "/events")).body as { id: string; name: string }[];
     const eventId = events.find((one) => one.name === "Fête de Léa")?.id;
@@ -552,10 +591,13 @@ describe("sending wishes to a new list", () => {
     const [a, b, c] = [await item(source, "T1"), await item(source, "T2"), await item(source, "T3")];
     const series = await made(manage("POST", `/lists/${source}/series`, { itemIds: [a, b, c], title: "BD" }));
     await transfer([a], { listId: target });
-    expect((await itemsOf(target))[0]).toMatchObject({ id: a, parentId: null });
-    expect(await typesOf(a)).toEqual(expect.arrayContaining(["ungrouped", "moved"]));
-    await transfer([series], { listId: target });
-    expect((await itemsOf(target)).filter((one) => one.parentId === series)).toHaveLength(2);
-    expect(await itemsOf(source)).toEqual([]);
+    expect((await itemsOf(target))[0]).toMatchObject({ title: "T1", parentId: null });
+    // The series goes with the volumes still there
+    const sent = (await transfer([series], { listId: target })).body.items[0].id as string;
+    expect((await itemsOf(target)).filter((one) => one.parentId === sent).map((one) => one.title)).toEqual([
+      "T2",
+      "T3",
+    ]);
+    expect((await itemsOf(source)).every((one) => one.continuedIn !== null)).toBe(true);
   });
 });

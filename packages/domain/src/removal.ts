@@ -26,8 +26,8 @@ export interface GoneSignals {
    */
   movedAway?: boolean;
   /**
-   * The item was transferred out of a frozen list (docs/frozen-lists.md): it goes on in another
-   * list, with the gift, even once archived or deleted where it was given.
+   * The item was transferred (docs/move-copy.md): it goes on in another list, with the gift, even
+   * once archived or deleted where it was given.
    */
   continued?: boolean;
 }

@@ -69,7 +69,7 @@ export const load: PageServerLoad = async (event) => {
   // secret of the list's event is lifted, or the list's own when it is for none, every wish shows as
   // the guests see it, with its gifts (docs/events.md). Otherwise, the gifts made outside any event
   // show under the wishes whose secret is lifted: each received one (the default), or all of them.
-  // A wish that goes on from a frozen list shows what came with it, for as much as is no longer
+  // A wish transferred here shows what came with it, for as much as is no longer
   // secret (docs/move-copy.md).
   const listEvent = events.find((candidate) => candidate.id === list.event?.id);
   const revealed = listEvent ? listEvent.secretLifted : list.secretLifted;
@@ -97,9 +97,7 @@ export const load: PageServerLoad = async (event) => {
     gifts,
     given: revealed ? giftsView(items, histories, listEvent?.id ?? null) : null,
     // The wishes that can go to another list, and what was sent just now (docs/move-copy.md)
-    transferable: transferable(list, items, revealed ? histories : null, listEvent?.id ?? null).map(
-      (item) => item.id,
-    ),
+    transferable: transferable(items).map((item) => item.id),
     sent: sentTo(event.url.searchParams, others),
     // Where the owner's own secret of the list's event stands, once its day is over
     eventSecret: listEvent?.canReveal

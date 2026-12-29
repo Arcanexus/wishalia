@@ -56,7 +56,7 @@ export const load: PageServerLoad = async (event) => {
       list: { id: list.id, name: list.name },
       // A volume comes with its series, never alone (docs/series.md)
       items: (list.frozen ? [] : (byList[index] ?? [])).filter(
-        (item) => item.status === "open" && !item.parentId && !chosen.has(item.id),
+        (item) => item.status === "open" && !item.parentId && !item.continuedIn && !chosen.has(item.id),
       ),
     }))
     .filter((group) => group.items.length > 0);

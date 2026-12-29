@@ -20,7 +20,7 @@ A list is for at most one event at a time. Then:
 - a gift made without the event, before the list was for it, stays as it was made, but shows with the
   event's gifts once its secret is lifted ([below](#the-secret-at-midnight-or-by-hand));
 - once the event's day is over, the list is **frozen** ([Frozen lists](frozen-lists.md)): it stays with
-  its event, for the record. A wish that was not given in full (a pool still open) is transferred to
+  its event, for the record. Its wishes (a pool still open, for one) are transferred to
   the list of the next occasion, with what was given ([Moving and copying](move-copy.md)).
 
 In the list's settings (the cog), « Événement de la liste » attaches it to one of the person's

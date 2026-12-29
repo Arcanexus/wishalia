@@ -5,6 +5,7 @@ import type { FastifyPluginAsync } from "fastify";
 import { z } from "zod";
 
 import { refuseFrozen } from "../../frozen.js";
+import { isTransferred } from "../../origins.js";
 import { recordHistory } from "../../history.js";
 import { first, HttpError, notFound, parse, userId } from "../../http.js";
 import { imageOf } from "../../images.js";
@@ -84,6 +85,7 @@ export const refreshRoutes: FastifyPluginAsync<ManageDeps> = async (app, { db, n
             eq(schema.wishes.listId, listId),
             eq(schema.wishes.status, "open"),
             isNotNull(schema.wishes.url),
+            sql`NOT ${isTransferred}`,
             or(
               sql`${schema.wishes.enrichment} IS NULL`,
               inArray(schema.wishes.enrichment, ["done", "failed"]),

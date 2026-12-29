@@ -114,7 +114,9 @@ top of the list, sends several at once. Tick the wishes, choose one of your list
 (with its event, if you like), then:
 
 - **« Transfer »** sends them there with everything: what was already given or reserved still
-  counts, and their history follows. A pool not reached at Christmas goes on for the birthday;
+  counts, and their history follows. A pool not reached at Christmas goes on for the birthday. Any wish
+  can go, even one given in full or received, and you can change it on its new list (its price may
+  have moved). The old list keeps a frozen record of it, under « Transferred »;
 - **« Copy »** puts copies there, with the same details and images but nothing given; the
   originals stay.
 
@@ -130,7 +132,7 @@ for and given, and no longer changes. You can still:
 
 - see who gave you what, once the secret is lifted;
 - tick what you received, with the **gift that opens**;
-- transfer or copy the wishes that remain to another list, as often as needed. The frozen list keeps
+- transfer or copy wishes to another list, as often as needed. The frozen list keeps
   them and says where they go on;
 - archive, restore or delete the list, from its settings.
 

@@ -1,17 +1,18 @@
 import { schema } from "@wishalia/db";
-import { and, eq, inArray, isNull } from "drizzle-orm";
+import { and, eq, inArray, isNull, sql } from "drizzle-orm";
 
 import type { Tx } from "./history.js";
+import { HttpError } from "./http.js";
 
 /**
- * Where wishes come from and go on (docs/frozen-lists.md). A wish transferred out of a frozen list
- * stays there; the new one points at it and carries its gifts, and may itself be transferred once
- * its own list is frozen. A chain only grows forwards, so walking it always ends.
+ * Where wishes come from and go on (docs/move-copy.md). A wish transferred stays on its list,
+ * frozen; the new one points at it and carries its gifts, and may itself be transferred. A chain
+ * only grows forwards, so walking it always ends.
  */
 
 type WishRow = typeof schema.wishes.$inferSelect;
 
-/** A wish whose gifts count for another one: the wish of a frozen list, with the list it is on. */
+/** A wish whose gifts count for another one: the one it was transferred from, with its list. */
 export interface Origin {
   id: string;
   listId: string;
@@ -82,6 +83,17 @@ export async function continuationsOf(tx: Tx, wishIds: readonly string[]): Promi
     next = further;
   }
   return found;
+}
+
+/**
+ * In a query on wishes: those transferred, which only stay on their list for the record. One step
+ * down the chain: enough to count and to select, continuationsOf says where they are now.
+ */
+export const isTransferred = sql`EXISTS (SELECT 1 FROM "wishes" AS "next" WHERE "next"."origin_id" = ${schema.wishes.id} AND "next"."carries_gifts" AND "next"."deleted_at" IS NULL)`;
+
+/** Refuses (409) to change a wish that goes on in another list: it is changed there. */
+export async function refuseTransferred(tx: Tx, wishIds: readonly string[]): Promise<void> {
+  if ((await continuationsOf(tx, wishIds)).size > 0) throw new HttpError(409, "goes_on_elsewhere");
 }
 
 /** Another wish of the same owner, by its list, for a link to it. */
