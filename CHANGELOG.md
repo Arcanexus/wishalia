@@ -6,6 +6,8 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-29
+
 Once an event is over, its lists are frozen for the record, and what is missing goes on in another
 list, as any wish can. An owner invites a relative from the app, a lost share link gets a new one, and
 the wishes come first on a list's page. A list has up to five easy-to-type addresses.
