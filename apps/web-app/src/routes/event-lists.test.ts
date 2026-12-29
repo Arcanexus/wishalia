@@ -10,7 +10,7 @@ import {
   actions as joinActions,
   load as joinPage,
 } from "./(app)/evenements/rejoindre/[token]/+page.server.ts";
-import { actions as listActions } from "./(app)/listes/[id]/+page.server.ts";
+import { actions as listActions } from "./(app)/listes/[id]/reglages/+page.server.ts";
 
 // Events of lists, and events shared by several people (docs/events.md)
 const EVENT = "7a1f3f2e-1c2d-4e5f-8a9b-0c1d2e3f4a5b";

@@ -35,7 +35,7 @@
   const m = $derived(appMessages(i18n.locale).quickAdd);
 </script>
 
-<section class="quick-add card" aria-labelledby="ajout-titre">
+<section class="quick-add card" class:compact={listName} aria-labelledby="ajout-titre">
   <h2 id="ajout-titre">{m.title}</h2>
   <form
     method="POST"
@@ -153,8 +153,33 @@
     margin: 0;
   }
   @media (max-width: 30rem) {
+    .quick-add {
+      margin-bottom: 1.5rem;
+    }
     .row {
-      flex-direction: column;
+      flex-wrap: wrap;
+    }
+    .row input {
+      flex: 1 1 9rem;
+    }
+    /* On a list's page the wishes come first: the title and the field say enough, the rest stays
+       for screen readers */
+    .compact {
+      padding: 0.75rem 1rem 1rem;
+    }
+    .compact h2 {
+      font-size: 1.15rem;
+      margin-bottom: 0.4rem;
+    }
+    .compact label,
+    .compact .help {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      margin: -1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
     }
   }
 </style>

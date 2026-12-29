@@ -1,7 +1,8 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { fakeApi, fakeEvent, json, outcome } from "../test/event.ts";
-import { actions } from "./(app)/listes/[id]/+page.server.ts";
+import { load as listPage } from "./(app)/listes/[id]/+page.server.ts";
+import { actions, load } from "./(app)/listes/[id]/reglages/+page.server.ts";
 
 /**
  * A list's settings (docs/management-app.md, « List settings »): its name and its sharing at the top, the addresses of its
@@ -15,6 +16,57 @@ afterEach(() => vi.unstubAllGlobals());
 
 const run = (handler: unknown, event: unknown) =>
   outcome(() => (handler as (event: unknown) => unknown)(event));
+
+describe("the page of a list's settings", () => {
+  const links = [
+    { id: "l1", scope: "list", listId: LIST, audience: "Mamie", active: true },
+    // Never another list's, nor a revoked one
+    { id: "l2", scope: "list", listId: LIST, audience: "Paul", active: false },
+    { id: "l3", scope: "list", listId: "other", audience: "Léa", active: true },
+    { id: "l4", scope: "event", listId: null, eventId: "e1", audience: "Tous", active: true },
+  ];
+  const event = { id: "e1", name: "Noël", kind: "christmas", date: "2026-12-25" };
+  const settingsApi = () =>
+    fakeApi({
+      "GET /manage/lists": () => json([{ id: LIST, name: "Noël", theme: "christmas" }]),
+      "GET /manage/events": () =>
+        json([
+          { ...event, role: "organizer", over: false, left: false },
+          { ...event, id: "past", over: true, left: false },
+          { ...event, id: "gone", over: false, left: true },
+        ]),
+      "GET /manage/share-links": () => json(links),
+    });
+
+  it("gives the list, the events it may be for and its active links, in its theme", async () => {
+    settingsApi();
+    const { event: page } = fakeEvent({ params: { id: LIST } });
+    expect((await run(load, page)).value).toEqual({
+      list: { id: LIST, name: "Noël", theme: "christmas" },
+      eventChoices: [event],
+      shareLinks: [links[0]],
+    });
+    expect(page.locals.listTheme).toBe("christmas");
+  });
+
+  it("answers a missing list like someone else's", async () => {
+    settingsApi();
+    expect((await run(load, fakeEvent({ params: { id: LINK } }).event)).thrown).toMatchObject({
+      status: 404,
+    });
+  });
+
+  it("is where a link kept to the former settings leads", async () => {
+    const { event: page } = fakeEvent({
+      url: `https://app.test/listes/${LIST}?reglages`,
+      params: { id: LIST },
+    });
+    expect((await run(listPage, page)).thrown).toMatchObject({
+      status: 303,
+      location: `/listes/${LIST}/reglages`,
+    });
+  });
+});
 
 describe("the addresses set from a list's settings", () => {
   it("goes to the list's open link without an id, to the share link named otherwise", async () => {

@@ -111,6 +111,8 @@ export const app: AppMessages = {
     write: "Write its name",
   },
   list: {
+    moreList: "Other actions on the list",
+    showMore: (count: number) => (count === 1 ? "Show the next wish" : `Show the next ${count} wishes`),
     back: "My lists",
     refreshAll: { label: "Reload the list's links", tip: "Reload the links" },
     preview: { label: "Preview: the list as your family sees it", tip: "Preview" },
@@ -187,6 +189,7 @@ export const app: AppMessages = {
     },
     search: {
       label: "Search my wishes",
+      short: "Search",
       clear: "Clear the search",
       found: (n, total) => (n === 0 ? "No wish matches." : `${n} wish${n > 1 ? "es" : ""} of ${total}.`),
     },
@@ -272,7 +275,6 @@ export const app: AppMessages = {
   },
   listSettings: {
     title: "List settings",
-    close: "Close the settings",
     identity: "Name and sharing",
     shareLinks: "Share links",
     shareLinksHelp: "A link per relative or per group, each with its easy-to-type address if you like.",
@@ -440,6 +442,12 @@ export const app: AppMessages = {
     none: "No event",
     create: "Create a new event…",
   },
+  revealConfirm: {
+    title: (title: string) => `Did you receive “${title}”?`,
+    help: "Marking this wish received lifts its secret: if a relative gave it here, you will see their name and their message. To do once the gift is open.",
+    cancel: "Not yet",
+    confirm: "Yes, I received it",
+  },
   removal: {
     itemTitle: (title) => `Delete “${title}”?`,
     itemHelp:
@@ -483,7 +491,7 @@ export const app: AppMessages = {
   },
   image: {
     title: (item) => `Image of “${item}”`,
-    back: "← Back to the list",
+    back: "Back to the list",
     done: {
       uploaded: "Your image is saved and shows on the wish.",
       fetched: "The image at this address is saved and shows on the wish.",
@@ -561,7 +569,7 @@ export const app: AppMessages = {
   },
   listPicture: {
     title: (list: string) => `Picture of the list “${list}”`,
-    back: "← Back to the list",
+    back: "Back to the list",
     heading: "List picture",
     open: "Change the picture",
     change: {
@@ -651,10 +659,7 @@ export const app: AppMessages = {
     help: "The list ends on the day of its event, and all its wishes are in it. An event may bring together the lists of several people.",
     choose: "Event",
     none: "No event",
-    save: "Attach",
-    saved: "The list's event is saved.",
     open: { label: (name) => `See the event “${name}”`, tip: "See the event" },
-    detach: { label: (name) => `Take the list out of “${name}”`, tip: "Take out" },
     create: "Create an event for this list",
     createSubmit: "Create and attach",
     endsOn: (day) => `Until ${day}`,
@@ -705,7 +710,7 @@ export const app: AppMessages = {
       "The time for the last gifts to arrive: the secret lifts by itself at midnight on the last day, at the latest. Each person may lift it before, from the day after the event. 0 by default: everything shows from the day after.",
   },
   event: {
-    back: "← Events",
+    back: "Events",
     share: "Share this event",
     secret: "The secret",
     lifted: "The secret is lifted: you can see below who gave you what.",
@@ -1021,7 +1026,7 @@ export const app: AppMessages = {
   },
   import: {
     title: "Import a list",
-    back: "← My lists",
+    back: "My lists",
     lead: "Are your wishes elsewhere? Bring them here in two steps: you first see what will be added, nothing is added before you confirm.",
     sources: {
       wishlistr: "Wishlistr",

@@ -8,6 +8,7 @@
   import ListBadge from "@wishalia/ui/ListBadge.svelte";
   import { useI18n } from "@wishalia/ui/i18n.ts";
 
+  import BackLink from "#lib/BackLink.svelte";
   import ImageProgress from "#lib/ImageProgress.svelte";
   import { postAction, type Progress } from "#lib/image-input.ts";
   import { shrinkPhoto } from "#lib/photo.ts";
@@ -69,7 +70,7 @@
   <title>{m.title(list.name)} · {data.appName}</title>
 </svelte:head>
 
-<p class="back"><a href={resolve("/(app)/listes/[id]", { id: list.id })}>{m.back}</a></p>
+<BackLink href={resolve("/(app)/listes/[id]", { id: list.id })} label={m.back} />
 <h1>{m.title(list.name)}</h1>
 <p class="muted lead">{m.help}</p>
 
@@ -174,9 +175,6 @@
 {/if}
 
 <style>
-  .back {
-    margin: 0 0 0.5rem;
-  }
   h1 {
     overflow-wrap: anywhere;
   }

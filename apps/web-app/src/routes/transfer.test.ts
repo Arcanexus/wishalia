@@ -308,7 +308,6 @@ describe("a frozen list", () => {
       // The API leaves out what is still secret (docs/frozen-lists.md)
       "POST /manage/items/histories": () => json({ [id(2)]: gift(2000) }),
       "GET /manage/events": () => json([over]),
-      "GET /manage/share-links": () => json([]),
     });
     const { value } = await run(listPage, fakeEvent({ params: { id: NEXT } }).event);
     expect(value).toMatchObject({ given: null, gifts: { [id(2)]: [{ name: "Paul", amountCents: 2000 }] } });

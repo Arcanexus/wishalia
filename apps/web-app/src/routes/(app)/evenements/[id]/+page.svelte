@@ -1,5 +1,6 @@
 <script lang="ts">
   import { untrack } from "svelte";
+  import BackLink from "#lib/BackLink.svelte";
   import GiftCards from "#lib/GiftCards.svelte";
   import { enhance } from "$app/forms";
   import { invalidateAll } from "$app/navigation";
@@ -101,7 +102,7 @@
   <title>{event.name} · {data.appName}</title>
 </svelte:head>
 
-<p class="back"><a href={resolve("/(app)/evenements")}>{m.back}</a></p>
+<BackLink href={resolve("/(app)/evenements")} label={m.back} />
 <div class="heading">
   <div>
     <h1>{event.name}</h1>
@@ -435,9 +436,6 @@
 {/if}
 
 <style>
-  .back {
-    margin: 0 0 0.5rem;
-  }
   .heading {
     display: flex;
     flex-wrap: wrap;

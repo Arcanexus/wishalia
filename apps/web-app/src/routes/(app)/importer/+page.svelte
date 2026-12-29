@@ -6,6 +6,8 @@
   import { appMessages } from "@wishalia/i18n/messages/app";
   import { useI18n } from "@wishalia/ui/i18n.ts";
 
+  import BackLink from "#lib/BackLink.svelte";
+
   import type { PageProps } from "./$types";
 
   let { data, form }: PageProps = $props();
@@ -52,7 +54,7 @@
   <title>{m.title} · {data.appName}</title>
 </svelte:head>
 
-<p class="back"><a href={resolve("/(app)")}>{m.back}</a></p>
+<BackLink href={resolve("/(app)")} label={m.back} />
 <h1>{m.title}</h1>
 <p class="muted lead">{m.lead}</p>
 

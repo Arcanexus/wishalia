@@ -8,6 +8,7 @@
   import ListBadge from "@wishalia/ui/ListBadge.svelte";
   import { useI18n } from "@wishalia/ui/i18n.ts";
 
+  import BackLink from "#lib/BackLink.svelte";
   import NewListFields from "#lib/NewListFields.svelte";
 
   import type { PageProps } from "./$types";
@@ -52,10 +53,7 @@
   <title>{t.title} · {data.appName}</title>
 </svelte:head>
 
-<p class="back">
-  <!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- resolved above -->
-  <a href={back}><Icon name="chevronLeft" size="1.2rem" />{t.back(data.list.name)}</a>
-</p>
+<BackLink href={back} label={t.back(data.list.name)} />
 <h1>{t.title}</h1>
 
 {#if failed && failed.about === "transfer"}
@@ -204,20 +202,6 @@
 {/if}
 
 <style>
-  .back {
-    margin: 0 0 0.5rem;
-  }
-  .back a {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.25rem;
-    min-height: 44px;
-    font-weight: 600;
-    text-decoration: none;
-  }
-  .back a:hover {
-    text-decoration: underline;
-  }
   h1 {
     margin: 0 0 1rem;
   }
