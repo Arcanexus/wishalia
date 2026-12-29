@@ -107,17 +107,36 @@ view and comes back whenever you want. The **bin** deletes it: an « Undo » mes
 foot of the screen, to bring it back if you slipped. After that it is for good, and the relatives who
 had planned to give it are told.
 
-### Moving or copying a wish to another list
+### Transferring or copying wishes to another list
 
-In the card's **« ⋯ »** menu, **« Vers une autre liste »** asks which list, then:
+In a card's **« ⋯ »** menu, **« Transfer or copy »** sends a wish to another list; the same icon, at the
+top of the list, sends several at once. Tick the wishes, choose one of your lists or **a new list**
+(with its event, if you like), then:
 
-- **« Déplacer »** sends the wish there with everything: what was already given or reserved still
-  counts. A pool not reached at Christmas goes on for the birthday;
-- **« Dupliquer »** puts a copy there, with the same details and images but nothing given; the
-  original stays.
+- **« Transfer »** sends them there with everything: what was already given or reserved still
+  counts, and their history follows. A pool not reached at Christmas goes on for the birthday;
+- **« Copy »** puts copies there, with the same details and images but nothing given; the
+  originals stay.
 
-You are never told whether something was given: the surprise stays whole. See
-[Moving and copying](move-copy.md).
+While the secret is kept, you are never told whether something was given: the surprise stays whole.
+See [Moving and copying](move-copy.md).
+
+![Transferring several wishes to another list](images/app-transfer.png)
+
+### After the event: a frozen list
+
+The day after its event, a list is **frozen** (the snowflake): it keeps the record of what was wished
+for and given, and no longer changes. You can still:
+
+- see who gave you what, once the secret is lifted;
+- tick what you received, with the **gift that opens**;
+- transfer or copy the wishes that remain to another list, as often as needed. The frozen list keeps
+  them and says where they go on;
+- archive, restore or delete the list, from its settings.
+
+A list for no event is never frozen. See [Frozen lists](frozen-lists.md).
+
+![A frozen list](images/app-list-frozen.png)
 
 ## Occasions
 
@@ -128,14 +147,14 @@ then shows it to you without waiting, from the day after.
 
 If your list is for that event, it then looks the way your family sees it: the icon of each wish (to
 give, in progress, complete), the bar of shared gifts, who took part, with the amounts and the words
-they left. Your buttons are still there: edit, move, archive, reorder… Tick off what really reached
+they left. Tick off what really reached
 you with the **gift that opens** (« I got it »), on each wish, even one nobody marked in the
 app; the arrow coming back undoes it.
 
 A list can be **for an event**: in its settings (the cog), « The list's event » attaches it to an
 event, or creates one for it. All its wishes are then in it, and the event's date becomes the list's
-end date, shown under its name with a calendar. Once the event is over, the list stays: attach it to
-the next one, and a pool not yet filled goes on.
+end date, shown under its name with a calendar. Once the event is over, the list is frozen: transfer
+what is missing to the list of the next occasion, where a pool not yet filled goes on.
 
 An event can be **shared** by the whole family: on its page, the « invite » button gives a link to
 send to your relatives who have an account. Opening it, they join the event and attach their list.

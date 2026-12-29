@@ -44,6 +44,7 @@ PAGES: list[tuple[str, list[tuple[str, str]]]] = [
         ("import.md", "Import"),
         ("series.md", "Series"),
         ("events.md", "Events"),
+        ("frozen-lists.md", "Frozen-lists"),
         ("archive-delete.md", "Archive-and-delete"),
         ("move-copy.md", "Move-and-copy"),
         ("participations.md", "My-participations"),

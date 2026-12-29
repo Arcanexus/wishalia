@@ -246,6 +246,9 @@ the most used first and the dangerous last:
    - « Supprimer la liste »: the bin deletes the list and its items for good, after a dialog
      ([Archiving and deleting](archive-delete.md)).
 
+Once the list's event is over, the list is frozen and only the danger zone is left
+([Frozen lists](frozen-lists.md)).
+
 ![A list's settings, on a phone: name and sharing at the top](images/app-list-settings.png)
 
 ![The danger zone, at the bottom of a list's settings](images/app-list-danger.png)
@@ -273,9 +276,10 @@ add, and anything that is not an `http(s)` address is refused. When something is
 keeps what was typed and the line under the form says what to fix. Moving an item to another list takes it off
 the page, and the page says so. The API writes the history: `updated`, `price_changed`, `moved`.
 
-The card's « ⋯ » menu also has **« Vers une autre liste »**: a dialog to **move** the wish with
-everything given to it (a pool goes on where it stands), or to **duplicate** it with nothing given.
-See [Moving and copying a wish](move-copy.md).
+The card's « ⋯ » menu also has **« Transférer ou dupliquer »**, and the same icon at the top of the
+list sends several wishes at once: to a list there is or to a new one, with everything given to them
+(a pool goes on where it stands), or copied with nothing given. See
+[Moving and copying wishes](move-copy.md).
 
 ![Editing an item into a pool, on a phone](images/app-edit-item.png)
 
@@ -330,7 +334,10 @@ An event's page shows:
   one, which can be removed, and below them the open items of the other lists, to add in one tap. An
   item stays in its list: the event only selects it.
 - **Its settings**, for the organiser, folded away and saved as they change. Once anyone lifted
-  their secret, the date and the delay no longer change.
+  their secret, or once its day is over, the date and the delay no longer change.
+
+Once its day is over, its lists are frozen: nothing can be attached, added or taken out any more
+([Frozen lists](frozen-lists.md)).
 
 ![A Christmas event: its secret, its items, and the items to add](images/app-event-christmas.png)
 
@@ -340,10 +347,11 @@ or the reservation, under the name the guest gave (« Quelqu'un (anonyme) » whe
 anonymous), with the word they left for the owner, if any. Before, the API gives nothing of it: the
 page cannot show what the owner must not see.
 
-The page of a list that is for the event shows the same cards, with every button of the owner: a wish's
-image moves into its « ⋯ » menu ([Events](events.md#the-secret-at-midnight-or-by-hand)). While the
+The page of a list that is for the event shows the same cards, with what its owner can still do on a
+frozen list: received, and on to another list ([Frozen lists](frozen-lists.md), [Events](events.md#the-secret-at-midnight-or-by-hand)). While the
 secret is kept past the event's day, the list says until when, with a link to lift it. For a list
-without an event, the same cards come once its secret is lifted in « Quand je le décide » mode; in the
+without an event, the same cards come once its secret is lifted in « Quand je le décide » mode, with every button of the
+owner (a wish's image moves into its « ⋯ » menu); in the
 other mode, what was given shows under each item marked received.
 
 ![Who gave what, once the secret is lifted](images/app-event-lifted-dark.png)

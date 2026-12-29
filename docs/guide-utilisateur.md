@@ -114,17 +114,36 @@ la vue des proches et revient quand vous voulez. La **poubelle** la supprime : u
 « Annuler » reste quelques secondes en bas de l'écran, pour la faire revenir si vous vous êtes
 trompé. Ensuite, c'est pour de bon, et vos proches qui avaient prévu de l'offrir sont prévenus.
 
-### Déplacer ou dupliquer une envie
+### Transférer ou dupliquer des envies
 
-Dans le menu **« ⋯ »** de la carte, **« Vers une autre liste »** demande vers quelle liste, puis :
+Dans le menu **« ⋯ »** d'une carte, **« Transférer ou dupliquer »** envoie une envie vers une autre
+liste ; la même icône, en haut de la liste, en envoie plusieurs à la fois. Cochez les envies,
+choisissez une de vos listes ou **une nouvelle liste** (avec son événement, si vous voulez), puis :
 
-- **« Déplacer »** l'y envoie avec tout : ce qui a déjà été offert ou réservé compte toujours. Une
-  cagnotte pas atteinte à Noël continue pour l'anniversaire ;
-- **« Dupliquer »** y met une copie, avec les mêmes informations et images mais rien d'offert ;
-  l'original reste.
+- **« Transférer »** les y envoie avec tout : ce qui a déjà été offert ou réservé compte toujours, et
+  leur historique les suit. Une cagnotte pas atteinte à Noël continue pour l'anniversaire ;
+- **« Dupliquer »** y met des copies, avec les mêmes informations et images mais rien d'offert ;
+  les originaux restent.
 
-Rien ne vous dit si quelque chose a été offert : la surprise reste entière. Voir
-[Déplacer et dupliquer](move-copy.md).
+Tant que le secret est gardé, rien ne vous dit si quelque chose a été offert : la surprise reste
+entière. Voir [Transférer et dupliquer](move-copy.md).
+
+![Transférer plusieurs envies vers une autre liste](images/app-transfer.png)
+
+### Après l'événement : une liste figée
+
+Le lendemain de son événement, une liste est **figée** (le flocon) : elle garde la trace de ce qui a été
+souhaité et offert, et ne change plus. Vous pouvez encore :
+
+- voir qui vous a offert quoi, une fois le secret levé ;
+- cocher ce que vous avez reçu, avec le **cadeau qui s'ouvre** ;
+- transférer ou dupliquer les envies qui restent vers une autre liste, autant de fois que nécessaire.
+  La liste figée les garde et dit où elles continuent ;
+- archiver, restaurer ou supprimer la liste, depuis ses réglages.
+
+Une liste sans événement n'est jamais figée. Voir [Listes figées](frozen-lists.md).
+
+![Une liste figée](images/app-list-frozen.png)
 
 ## Les occasions
 
@@ -135,7 +154,7 @@ l'événement ; « Lever le secret » vous le montre alors sans attendre, dès l
 
 Si votre liste est pour cet événement, elle s'affiche dès lors comme vos proches la voient : l'icône
 de chaque envie (à offrir, en cours, complète), la jauge des cadeaux partagés, qui a participé, avec
-les montants et les petits mots. Vos boutons restent là : modifier, déplacer, archiver, réorganiser…
+les montants et les petits mots.
 Sur chaque envie, le **cadeau qui s'ouvre** (« Je l'ai reçu ») valide ce qui vous est vraiment parvenu, même si
 personne ne l'avait indiqué dans l'application ; la flèche de
 retour l'annule.
@@ -143,8 +162,8 @@ retour l'annule.
 Une liste peut être **pour un événement** : dans ses réglages (la roue dentée), « Événement de la
 liste » la rattache à un événement, ou en crée un pour elle. Toutes ses envies en font alors partie,
 et la date de l'événement devient la date de fin de la liste, affichée sous son nom avec un
-calendrier. L'événement passé, la liste reste : rattachez-la au suivant, une cagnotte pas encore
-remplie continue.
+calendrier. L'événement passé, la liste est figée : transférez ce qui manque vers la liste de la
+prochaine occasion, une cagnotte pas encore remplie y continue.
 
 Un événement peut être **commun** à toute la famille : sur sa page, le bouton « inviter » donne un
 lien à envoyer à vos proches qui ont un compte. En l'ouvrant, ils rejoignent l'événement et y

@@ -126,7 +126,10 @@ A contribution:
   link's event;
 - the owner of an item never gives to it (`403 owner_cannot_contribute`), even on an event link
   that shows other people's lists too: the viewer is recognised item by item, by the owner of each;
-- a contribution with an event is taken and withdrawn until the secret of its event is lifted
+- nothing is given for an event whose day is over, nor on a list for it (`event_closed`,
+  [Frozen lists](frozen-lists.md)): the view says it with `open: false` on the event and `closed: true`
+  on the item;
+- a contribution with an event is withdrawn until the secret of its event is lifted
   (`event_closed`); one without an event while the item is open (`item_closed`) and the secret of
   the list is kept, and that of the list's event if the gift was made before it lifted (`list_closed`);
 - the item row is locked during the check, so the last copy is never reserved twice;
