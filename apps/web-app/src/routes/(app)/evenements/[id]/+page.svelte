@@ -213,7 +213,12 @@
     {:else if form?.invite && "stopped" in form.invite}
       <p class="muted" role="status">{m.inviteStopped}</p>
     {:else if organizing && !event.over}
-      <p class="muted small">{m.inviteHelp}</p>
+      <p class="muted small">
+        {m.inviteHelp}
+        {#if page.data.me?.features?.invitations}
+          <a href="{resolve('/(app)/reglages')}#inviter">{m.inviteAccount}</a>
+        {/if}
+      </p>
     {:else if organizing}
       <p class="muted small with-icon"><Icon name="frozen" />{m.overNobody}</p>
     {/if}

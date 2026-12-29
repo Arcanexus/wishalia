@@ -21,35 +21,37 @@ export const mePatch = z
 
 type UserRow = typeof schema.users.$inferSelect;
 
-const me = (row: UserRow, imagesOn: boolean, publicOrigin: string) => ({
+const me = (row: UserRow, features: { images: boolean; invitations: boolean }, publicOrigin: string) => ({
   id: row.id,
   displayName: row.displayName,
   email: row.email,
   theme: row.theme,
   mode: row.mode,
   locale: parseLocale(row.locale) ?? "auto",
-  /** What this server offers: images need the S3 bucket and imgproxy (docs/images.md). */
-  features: { images: imagesOn },
+  /**
+   * What this server offers them: images need the S3 bucket and imgproxy (docs/images.md), and only
+   * an owner invites (docs/authentication.md).
+   */
+  features,
   /** The guests' host, before a readable address (docs/addresses.md): « https://wish.example.com ». */
   publicOrigin,
 });
 
-export const meRoutes: FastifyPluginAsync<ManageDeps & { publicOrigin: string }> = async (
-  app,
-  { db, images, publicOrigin },
-) => {
+export const meRoutes: FastifyPluginAsync<
+  ManageDeps & { publicOrigin: string; invites: (email: string | null) => boolean }
+> = async (app, { db, images, publicOrigin, invites }) => {
   const origin = new URL(publicOrigin).origin;
+  const answer = (row: UserRow) =>
+    me(row, { images: images !== null, invitations: invites(row.email) }, origin);
   /** The signed-in person and their display settings: what the app shows in its header. */
   app.get("/me", async (request) => {
-    return me(
+    return answer(
       first(
         await db
           .select()
           .from(schema.users)
           .where(eq(schema.users.id, userId(request))),
       ),
-      images !== null,
-      origin,
     );
   });
 
@@ -61,6 +63,6 @@ export const meRoutes: FastifyPluginAsync<ManageDeps & { publicOrigin: string }>
       .set(locale === undefined ? patch : { ...patch, locale: locale === "auto" ? null : locale })
       .where(eq(schema.users.id, userId(request)))
       .returning();
-    return me(first(rows), images !== null, origin);
+    return answer(first(rows));
   });
 };

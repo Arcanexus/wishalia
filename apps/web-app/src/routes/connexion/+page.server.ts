@@ -16,6 +16,8 @@ export const load: PageServerLoad = async (event) => {
   return {
     oidc: Boolean(process.env.OIDC_ISSUER),
     oidcName: process.env.OIDC_NAME ?? "SSO",
+    // The address has no account, and nobody invited it: said plainly, not as a broken link
+    notInvited: event.url.searchParams.get("error") === "INVITATION_ONLY",
     failed: event.url.searchParams.has("erreur"),
     // Where a passkey sign-in goes, in the browser: only a path of this app
     returnPath: returnPath(event.url),

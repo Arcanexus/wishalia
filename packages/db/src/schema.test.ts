@@ -46,6 +46,7 @@ describe("migrations", () => {
       "SELECT table_name FROM information_schema.tables WHERE table_schema = 'public' ORDER BY table_name",
     );
     expect(result.rows.map((row) => row.table_name)).toEqual([
+      "account_invitations",
       "api_tokens",
       "auth_accounts",
       "auth_passkeys",

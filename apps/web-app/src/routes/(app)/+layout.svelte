@@ -86,6 +86,11 @@
         >
           <Icon name="settings" />{account.settings}
         </a>
+        {#if data.me.features?.invitations}
+          <a class="menu-item" href="{resolve('/(app)/reglages')}#inviter">
+            <Icon name="invite" />{m.inviteRelative.title}
+          </a>
+        {/if}
         <form method="POST" action="/deconnexion">
           <button type="submit" class="menu-item"><Icon name="signOut" />{account.signOut}</button>
         </form>

@@ -10,10 +10,20 @@ export interface Me {
   mode: "device" | "light" | "dark";
   /** The language chosen with the account; « auto » follows the browser (docs/i18n.md). */
   locale: LocaleChoice;
-  /** What this server offers: images need its S3 bucket and imgproxy. */
-  features?: { images: boolean };
+  /** What this server offers them: images need its S3 bucket and imgproxy, only an owner invites. */
+  features?: { images: boolean; invitations?: boolean };
   /** The guests' host, shown before an easy-to-type address (docs/addresses.md). */
   publicOrigin?: string;
+}
+
+/** A relative invited to have an account, not there yet (docs/authentication.md). */
+export interface AccountInvitation {
+  id: string;
+  email: string;
+  name: string;
+  createdAt: string;
+  expiresAt: string;
+  expired: boolean;
 }
 
 export interface List {

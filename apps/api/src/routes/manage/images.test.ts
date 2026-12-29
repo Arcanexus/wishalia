@@ -105,10 +105,10 @@ const upload = (itemId: string, body: Buffer, type = "image/png", cookie = owner
 
 describe("the images of an item", () => {
   it("says whether images are on", async () => {
-    expect((await as(owner, "GET", "/manage/me")).body.features).toEqual({ images: true });
+    expect((await as(owner, "GET", "/manage/me")).body.features).toMatchObject({ images: true });
     const offOwner = await signIn(off, OWNER_EMAIL);
     const me = await off.app.inject({ method: "GET", url: "/manage/me", headers: { cookie: offOwner } });
-    expect(me.json().features).toEqual({ images: false });
+    expect(me.json().features).toMatchObject({ images: false });
     const id = (
       await off.app.inject({
         method: "POST",
