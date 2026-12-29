@@ -88,16 +88,16 @@ export async function continuationsOf(tx: Tx, wishIds: readonly string[]): Promi
 /**
  * In a query on wishes: those transferred, which only stay on their list for the record. The whole
  * chain, as continuationsOf walks it: a wish deleted in the middle does not bring back the first.
+ * Walked backwards from the live ones, once for the query and not once for each wish.
  */
-export const isTransferred = sql`EXISTS (
-  WITH RECURSIVE "chain" AS (
-    SELECT "next"."id", "next"."deleted_at" FROM "wishes" AS "next"
-      WHERE "next"."origin_id" = ${schema.wishes.id} AND "next"."carries_gifts"
-    UNION ALL
-    SELECT "next"."id", "next"."deleted_at" FROM "wishes" AS "next"
-      JOIN "chain" ON "next"."origin_id" = "chain"."id" WHERE "next"."carries_gifts"
+export const isTransferred = sql`${schema.wishes.id} IN (
+  WITH RECURSIVE "gone_on" AS (
+    SELECT "origin_id" FROM "wishes" WHERE "carries_gifts" AND "deleted_at" IS NULL
+    UNION
+    SELECT "previous"."origin_id" FROM "wishes" AS "previous"
+      JOIN "gone_on" ON "previous"."id" = "gone_on"."origin_id" WHERE "previous"."carries_gifts"
   )
-  SELECT 1 FROM "chain" WHERE "deleted_at" IS NULL)`;
+  SELECT "origin_id" FROM "gone_on")`;
 
 /** Refuses (409) to change a wish that goes on in another list: it is changed there. */
 export async function refuseTransferred(tx: Tx, wishIds: readonly string[]): Promise<void> {
