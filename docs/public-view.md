@@ -164,7 +164,8 @@ form, in the page, that asks only what the gift needs, and sends it with « Vali
   most;
 - « Rester discret »: nobody sees their name, not even the owner.
 
-On a list link, when the item is picked for more than one open event, the form asks which one the
+Once the event's day is over, on its link or on the link of a list for it, the page says so and no
+longer offers to give ([Frozen lists](frozen-lists.md)). On a list link, when the item is picked for more than one open event, the form asks which one the
 gift is for; with one open event it goes to that event without asking. An event link gives to its
 event. The page then thanks the person (« Merci, c'est noté ! Léa n'en saura rien avant
 l'occasion. ») and shows their gift on the item: « Vous l'avez réservé. », « Vous en réservez 2. »,

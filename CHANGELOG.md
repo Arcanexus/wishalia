@@ -6,6 +6,28 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+Once an event is over, its lists are frozen for the record, and what is missing goes on in another
+list. Migration 0022 runs by itself; nothing to change in the settings.
+
+### Added
+
+- A list whose event's day is over is frozen: its wishes, its name, picture, theme and sharing no longer
+  change. Its owner still sees who gave what, ticks what was received, transfers or copies wishes to another
+  list, and archives, restores or deletes the list. A list for no event never freezes.
+- Transfer or copy several wishes at once, from a page of its own, to a list there is or to a new one,
+  as often as needed. From a frozen list, the wishes stay there and go on in the other one, with what
+  was already given and their history; each list says where they come from and where they go on.
+- A new list can be made with its event, there is or new, on « Mes listes » too.
+- API: `POST /items/transfer`, `eventId` and `event` when making a list, `frozen` on lists, `over` on
+  events, `origin` and `continuedIn` on the items of a list (management API and REST API v1).
+
+### Changed
+
+- Gifts close at the end of the event's day, for everyone, even when a delay keeps the secret longer.
+- An event already over takes no list and no wish any more, its lists stay with it, and nobody leaves
+  it: attach the next list to the next event (migration 0022: the link between a wish and the one it
+  goes on with).
+
 ## [1.0.5] - 2026-12-28
 
 Lifting the secret of an event also shows the gifts made on its list before it was for the event.

@@ -16,16 +16,17 @@ A list is for at most one event at a time. Then:
   (calendar icon: « Noël en famille · Jusqu'au 25 décembre 2026 », « Terminée le … » once the day
   is past), and so does the card of the list on « Mes listes »;
 - a gift made through the list's link counts for that event by default, so that the event's secret
-  keeps it. Once the owner lifted the secret of that event, a new gift counts for no event (the
-  list's own secret then keeps it, as for a list of no event);
+  keeps it;
 - a gift made without the event, before the list was for it, stays as it was made, but shows with the
   event's gifts once its secret is lifted ([below](#the-secret-at-midnight-or-by-hand));
-- the list itself stays: once the event is over, it can be attached to the next one, and a wish
-  that was not given in full (a pool still open) simply goes on, for the next event.
+- once the event's day is over, the list is **frozen** ([Frozen lists](frozen-lists.md)): it stays with
+  its event, for the record. A wish that was not given in full (a pool still open) is transferred to
+  the list of the next occasion, with what was given ([Moving and copying](move-copy.md)).
 
 In the list's settings (the cog), « Événement de la liste » attaches it to one of the person's
 events, takes it out (broken link icon), or **creates a new event for this list** (name, type, date,
-delay): the list is then for it at once, and the person organises it.
+delay): the list is then for it at once, and the person organises it. A new list can also be made
+with its event in one go, on « Mes listes » or while transferring wishes.
 
 ![The list's settings: its event, unlink, attach another or create one](images/app-list-event-settings.png)
 
@@ -61,7 +62,7 @@ The family's Christmas is one event for everyone: Alex's list, Léa's list, Tom'
   Once anyone's secret is lifted (by hand or by itself), the date and the delay no longer change
   (`409 secret_already_lifted`). Until then the organiser may move the event, but never so that the
   change itself lifts everyone's secret: not to a day already over, nor to a delay already spent
-  (`409 would_lift_secret`). Gifts close, person by person, when that person's secret lifts.
+  (`409 would_lift_secret`). Gifts close for everyone at the end of the event's day, whatever the delay.
 
 ![An event shared by three people: its people, the invitation link, the person's lists](images/app-event-shared.png)
 
@@ -87,7 +88,7 @@ In the event's settings, the organiser chooses who may join it (padlock or globe
 
 ## Leaving an event
 
-Anyone but its organiser may leave an event, public or private (« Quitter l'événement », the door
+Anyone but its organiser may leave an event, public or private, until its day is over (« Quitter l'événement », the door
 icon, once confirmed):
 
 - their lists and the wishes they chose leave with them (history: `removed_from_event`), and the
@@ -123,8 +124,8 @@ Once the secret is lifted, **the list and the event's page show what the guests 
 cards, with their status icons, the bar of a shared gift or a pool, the copies, who gave, and the
 gauge of what is complete, in progress or still to give. Under each wish come the amounts and the
 words left for the owner, which the guests do not see. Nobody needs the public view to read their own list,
-and the list keeps **all of its owner's buttons**: add, edit, received, move or copy, archive,
-delete, reorder, search.
+and the list keeps its owner's buttons: received, transfer or copy, search. It is frozen by then: the
+rest no longer changes ([Frozen lists](frozen-lists.md)).
 
 What was given may not have arrived yet, and what arrived may never have been marked in the app: every
 wish, given in full, in part or not at all, volumes of a series included, has a **« Je l'ai reçu »** button in sight, a gift that opens. The wish then says « Reçu » and takes no more gifts; the
@@ -136,10 +137,10 @@ is not. A wish that can be given again at every event is judged on this one only
 A gift made on the list **without the event** (before the list was for it) shows with the others: the
 event's secret covers it too, on two conditions, so that nothing is lifted by surprise:
 
-- it was made before the secret was lifted. One made after is for the next time: it stays secret until
-  the list's own secret lifts;
-- the list was already for the event at that moment. Putting a list into an event already over lifts
-  nothing.
+- it was made before the secret was lifted. One made after, on a list from before lists froze, stays
+  secret until the list's own secret lifts;
+- the list was already for the event at that moment. A list can no longer be put into an event
+  already over.
 
 Marking the wish received, or lifting the secret of the list, still works as for a list of no event.
 
@@ -186,7 +187,7 @@ de Léa »), in the order the people joined, each list in its owner's order:
 
 An event (`GET /manage/events`, those the person left included) also says the person's `role`
 (`organizer` or `member`), `left`, `visibility`, `openUrl`, `openAddress` and `openAddressUrl`,
-`dateFrozen`, its `people` (`displayName`, `organizer`, `me`; never who left) and the person's own
+`dateFrozen`, `over` (its day is over), its `people` (`displayName`, `organizer`, `me`; never who left) and the person's own
 `lists` for it; `secretLifted`, `canReveal`, `revealAvailableAt` (by hand, from the end of the
 event's day) and `autoRevealOn` (the day at whose midnight it lifts by itself, `null` for who left)
 are the person's own. The token travels in the body, never in a URL
@@ -216,7 +217,7 @@ owner_cannot_contribute`), even on an event link that shows other lists too.
 
 The rules are pure functions of `@wishalia/domain`: `canEditEvent`, `canJoinEvent`,
 `canLeaveEvent`, `canMoveEventDate`, `memberRevealState`, `giftEvent` (which event a gift counts
-for) and `isListEnded` (`events.ts`); `revealAvailableAt`, `autoRevealAt`, `autoRevealDay` and
+for), `isListEnded`, `isEventOver` and `isListFrozen` (`events.ts`); `revealAvailableAt`, `autoRevealAt`, `autoRevealDay` and
 `endOfDay` (`anti-spoil.ts`, midnight in a time zone, across changes of time). The anti-spoil rule
 itself (`canSeeContributions`) is unchanged: it receives each person's own secret, which
 `isSecretLifted` reads as lifted by hand, or by itself at the end of the delay for the people still in

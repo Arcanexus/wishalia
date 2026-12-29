@@ -40,7 +40,7 @@ server, not hidden in the page.
 > API v1 (personal access tokens, OpenAPI) are in place and tested. The management app has its
 > screens (signing in, passkeys, lists with their icon or image, quick add, editing, reordering, series of volumes
 > (one card for a manga or book series, each volume given on its own), archiving and deleting lists
-> and items, moving a wish to another list with what was given or copying it, a list's preview, events (a list for an event ends on its day, an event made from a list,
+> and items, transferring one or several wishes to another list, or a new one, with what was given, or copying them, lists frozen for the record once their event is over, a list's preview, events (a list for an event ends on its day, an event made from a list,
 > one event shared by the whole family through an invitation link, or public for anyone to join and leave, each person keeping their own secret; once it lifts, the day after, the owner's list shows the guests' view, with who gave what, and keeps its buttons), sharing, settings (a list's name and sharing at the top, a danger zone at the bottom), all saved as they change, with icons and
 > header menus, a help menu, a text size, a « ⋯ » menu on the cards, a reorder mode, a search, a
 > barcode scan, a QR code and an easy-to-type address such as `wish.example.com/noel-lea` for each link), and the family sees a shared list or event in the public view, where
@@ -54,7 +54,7 @@ server, not hidden in the page.
 > Everything speaks French and English, with dates and amounts in the reader's format.
 
 <p align="center">
-  <img src="docs/images/app-lists.png" alt="The management app: a greeting, the quick add field and two lists" width="640">
+  <img src="docs/images/app-lists.png" alt="The management app: a greeting, the quick add field and three lists, one frozen since its event" width="640">
 </p>
 
 |                          |                                                                              |
@@ -67,7 +67,7 @@ server, not hidden in the page.
 | 📚 **Series**            | The volumes of a series on one card, each reserved on its own.               |
 | 🎄 **A face per list**   | Sixteen icons in the theme's colours, or your own image.                     |
 | 🗃️ **Tidy up**           | Archive a list or a wish and restore it, or delete it for good, at once.     |
-| 🔀 **Carry on**          | Move a wish to the next occasion's list with what was given, or copy it.     |
+| 🔀 **Carry on**          | Past lists stay as they were; send what is missing on to the next one.       |
 | 🧾 **My participations** | The lists you gave to, with what you gave, a tap away from your own.         |
 | 👵 **For every age**     | Large touch targets, bigger text on demand, help on every page, no password. |
 | 💾 **Nothing to save**   | Every setting is saved as it changes: no « Save » button to forget.          |
