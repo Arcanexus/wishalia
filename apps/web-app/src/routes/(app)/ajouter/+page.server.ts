@@ -14,7 +14,8 @@ import type { Actions, PageServerLoad } from "./$types";
 export const load: PageServerLoad = async (event) => {
   const query = event.url.searchParams;
   return {
-    lists: await apiJson<List[]>(event, "/manage/lists"),
+    // A frozen list takes no new wish (docs/frozen-lists.md)
+    lists: (await apiJson<List[]>(event, "/manage/lists")).filter((list) => !list.frozen),
     input: sharedInput({ title: query.get("title"), text: query.get("text"), url: query.get("url") }),
   };
 };

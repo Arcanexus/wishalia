@@ -7,7 +7,9 @@ import {
   canLeaveEvent,
   canMoveEventDate,
   giftEvent,
+  isEventOver,
   isListEnded,
+  isListFrozen,
   liftsSecretAtOnce,
   memberRevealState,
 } from "./events.js";
@@ -173,5 +175,21 @@ describe("giftEvent", () => {
       },
     );
     expect(giftEvent({ pinned: null, itemEvents: [], listEvent: null })).toEqual({ eventId: null });
+  });
+});
+
+describe("isListFrozen", () => {
+  const PARIS = "Europe/Paris";
+  it("freezes the list at the midnight that ends its event's day, in the instance's time zone", () => {
+    const last = new Date("2026-12-25T22:59:59Z");
+    const after = new Date("2026-12-25T23:00:00Z");
+    expect(isEventOver("2026-12-25", last, PARIS)).toBe(false);
+    expect(isListFrozen("2026-12-25", last, PARIS)).toBe(false);
+    expect(isListFrozen("2026-12-25", after, PARIS)).toBe(true);
+    expect(isListFrozen("2026-12-25", after)).toBe(false);
+  });
+
+  it("never freezes a list for no event", () => {
+    expect(isListFrozen(null, new Date("2100-01-01T00:00:00Z"), PARIS)).toBe(false);
   });
 });

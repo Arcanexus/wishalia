@@ -38,6 +38,8 @@ export interface List {
   /** The event the list is for (docs/events.md): its day is the list's end date. */
   event: { id: string; name: string; kind: EventKind; date: string } | null;
   endDate: string | null;
+  /** Its event is over: nothing of it changes any more (docs/frozen-lists.md). */
+  frozen: boolean;
   createdAt: string;
   archivedAt: string | null;
 }
@@ -65,6 +67,13 @@ export interface Participation {
     amountCents: number | null;
     units: number | null;
   }[];
+}
+
+/** Another wish this one is linked to, with the list it is on (docs/move-copy.md). */
+export interface ItemLink {
+  itemId: string;
+  listId: string;
+  listName: string;
 }
 
 export type ItemStatus = "open" | "received" | "archived";
@@ -97,6 +106,10 @@ export interface Item {
   enrichment?: "pending" | "done" | "failed" | null;
   /** While pending: "images" once the title and price are written and the images are on their way. */
   enrichmentStep?: "images" | null;
+  /** On its list: the wish it was copied from, or whose gifts and history it goes on with. */
+  origin?: (ItemLink & { how: "copy" | "continues" }) | null;
+  /** On a frozen list: where it goes on, once transferred. */
+  continuedIn?: ItemLink | null;
   createdAt: string;
 }
 
@@ -168,6 +181,8 @@ export interface WishEvent {
   left: boolean;
   /** Someone lifted their secret: the date and the delay stay as they are. */
   dateFrozen: boolean;
+  /** Its day is over: its lists are frozen (docs/frozen-lists.md). */
+  over: boolean;
   people: { displayName: string; organizer: boolean; me: boolean }[];
   /** This person's lists for it, never the others'. */
   lists: { id: string; name: string }[];
@@ -190,6 +205,8 @@ export interface HistoryEntry {
   at: string;
   actorId: string | null;
   payload: Record<string, unknown>;
+  /** The wish it goes on with, when the entry comes from there (docs/move-copy.md). */
+  from?: { itemId: string; listId: string };
 }
 
 /** Who gave what to an item of an event, once its secret is lifted. */
@@ -255,4 +272,12 @@ export interface EditValues {
   target: string;
   repeatable: boolean;
   listId: string;
+}
+
+/** What the fields of a new list send back, to fill them in again when something is wrong. */
+export interface NewListValues {
+  name: string;
+  /** « » for no event, an event's id, or « new » for one made with the list. */
+  eventId: string;
+  event: { name: string; kind: string; date: string; revealDelayDays: string };
 }

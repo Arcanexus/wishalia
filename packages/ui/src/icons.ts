@@ -136,6 +136,12 @@ export const ICONS = {
   invite: ["M10 4a4 4 0 1 0 0 8 4 4 0 0 0 0-8z", "M3 20.5a7 7 0 0 1 12.5-4.3", "M19 14v6M16 17h6"],
   /** When something happens by itself: a clock. */
   clock: ["M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z", "M12 7v5l3 2"],
+  /** A list whose event is over: a snowflake, it no longer changes (docs/frozen-lists.md). */
+  frozen: [
+    "M12 2.5v19M3.8 7.2l16.4 9.6M20.2 7.2L3.8 16.8",
+    "M9.5 4.5L12 7l2.5-2.5M9.5 19.5L12 17l2.5 2.5",
+    "M4 11l3.4-.9-.9-3.4M20 13l-3.4.9.9 3.4M20 11l-3.4-.9.9-3.4M4 13l3.4.9-.9 3.4",
+  ],
   /** Private: a padlock. */
   lock: [
     "M6 11h12a1 1 0 0 1 1 1v8a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1v-8a1 1 0 0 1 1-1z",

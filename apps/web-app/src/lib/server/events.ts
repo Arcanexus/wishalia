@@ -18,16 +18,17 @@ export interface EventForm {
 }
 
 /**
- * The fields of the event form, checked enough to say what is wrong in plain words; the API
- * checks them again. Returns the fields, or a failure that keeps what was typed.
+ * The fields of an event in a form (#lib/EventFields.svelte, whose names start with `prefix`),
+ * checked enough to say what is wrong in plain words; the API checks them again. Returns the
+ * fields, or what is wrong, always with what was typed.
  */
-export async function readEventForm(event: FormEvent, key: "create" | "update" | "newEvent") {
-  const form = await event.request.formData();
+export function eventIn(form: FormData, prefix = "") {
+  const read = (field: string) => form.get(`${prefix}${field}`);
   const values = {
-    name: String(form.get("name") ?? "").trim(),
-    kind: String(form.get("kind") ?? "other") as EventKind,
-    date: String(form.get("date") ?? ""),
-    revealDelayDays: String(form.get("revealDelayDays") ?? DEFAULT_REVEAL_DELAY_DAYS).trim(),
+    name: String(read("name") ?? "").trim(),
+    kind: String(read("kind") ?? "other") as EventKind,
+    date: String(read("date") ?? ""),
+    revealDelayDays: String(read("revealDelayDays") ?? DEFAULT_REVEAL_DELAY_DAYS).trim(),
   };
   const delay = Number(values.revealDelayDays);
   const error =
@@ -40,8 +41,16 @@ export async function readEventForm(event: FormEvent, key: "create" | "update" |
           : !KINDS.includes(values.kind)
             ? "invalid_request"
             : null;
-  if (error) return { failure: fail(400, { [key]: { error, ...values } }) };
-  return { fields: { ...values, revealDelayDays: delay } satisfies EventForm, form };
+  if (error) return { values, error };
+  return { values, fields: { ...values, revealDelayDays: delay } satisfies EventForm };
+}
+
+/** The event form of a page: its fields, or a failure that keeps what was typed. */
+export async function readEventForm(event: FormEvent, key: "create" | "update" | "newEvent") {
+  const form = await event.request.formData();
+  const { values, fields, error } = eventIn(form);
+  if (!fields) return { failure: fail(400, { [key]: { error, ...values } }) };
+  return { fields, form };
 }
 
 /**

@@ -156,7 +156,8 @@ async function knownComplete(
             units: typeof entry.payload.units === "number" ? entry.payload.units : null,
           })),
         );
-        return summary.state === "complete";
+        // Given again at every occasion: never done with
+        return !volume.repeatable && summary.state === "complete";
       })
       .map((volume) => volume.id),
   );

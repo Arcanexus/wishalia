@@ -139,230 +139,12 @@
       <IconButton icon="close" label={m.close} tip={m.close} onclick={() => (open = false)} />
     </div>
 
-    <!-- What the list is called and how it reaches the relatives (docs/management-app.md, « List settings ») -->
-    <section class="part first" aria-labelledby="liste-partage">
-      <h3 id="liste-partage"><Icon name="share" />{m.identity}</h3>
-      <form
-        method="POST"
-        action="?/settings"
-        use:autosave={{
-          onState: (state) => (saveState = state),
-          onResult: async (result) => {
-            if (result.type === "success") {
-              error = null;
-              await invalidate("wishalia:list");
-              return true;
-            }
-            error = settingsError(result);
-            return false;
-          },
-        }}
-      >
-        <label for="liste-nom">{m.name}</label>
-        <input
-          id="liste-nom"
-          name="name"
-          required
-          maxlength="100"
-          value={name}
-          aria-invalid={error === "invalid_name" ? "true" : undefined}
-        />
-
-        <fieldset>
-          <legend>
-            {m.visibility}<HelpTip
-              about={m.visibilityTip.about}
-              text={m.visibilityTip.text}
-              {help}
-              topic="share"
-            />
-          </legend>
-          <label class="choice">
-            <input type="radio" name="visibility" value="private" checked={list.visibility === "private"} />
-            <span>
-              <strong>{m.private.name}</strong>
-              <span class="muted">{m.private.help}</span>
-            </span>
-          </label>
-          <label class="choice">
-            <input type="radio" name="visibility" value="public" checked={list.visibility === "public"} />
-            <span>
-              <strong>{m.public.name}</strong>
-              <span class="muted">{m.public.help}</span>
-            </span>
-          </label>
-        </fieldset>
-
-        <SaveStatus state={saveState} error={error ? message(error) : null} />
-      </form>
-
-      {#if list.visibility === "public" && list.openUrl}
-        <!-- The public list's own address, and its easy-to-type one (docs/addresses.md) -->
-        <div class="sub">
-          <h4>{m.address}</h4>
-          <label for="liste-adresse" class="visually-hidden">{m.address}</label>
-          <input id="liste-adresse" class="address" readonly value={list.openUrl} />
-          <p class="muted help">{m.addressHelp}</p>
-          {#key `${list.openAddress}`}
-            <AddressEditor
-              uid="liste-{list.id}"
-              current={list.openAddress}
-              currentUrl={list.openAddressUrl}
-              {suggestion}
-              origin={me?.publicOrigin ?? ""}
-              failure={failureFor(list.id)}
-              saved={savedFor(list.id)}
-              removed={removedFor(list.id)}
-            />
-          {/key}
-        </div>
-      {/if}
-
-      <!-- Its share links, one per relative or group, each with its readable address -->
-      <div class="sub">
-        <h4>{m.shareLinks}</h4>
-        <p class="muted help">{m.shareLinksHelp}</p>
-        {#if shareLinks.length === 0}
-          <p class="muted">{m.noShareLinks}</p>
-        {:else}
-          <ul class="links">
-            {#each shareLinks as link (link.id)}
-              <li>
-                <p class="who"><Icon name="user" /><strong>{link.audience}</strong></p>
-                {#if link.expiresAt}
-                  <p class="muted until"><Icon name="clock" />{sh.expires(i18n.fmt.date(link.expiresAt))}</p>
-                {/if}
-                {#key `${link.id}:${link.address}`}
-                  <AddressEditor
-                    uid="lien-{link.id}"
-                    linkId={link.id}
-                    current={link.address}
-                    currentUrl={link.addressUrl}
-                    {suggestion}
-                    origin={me?.publicOrigin ?? ""}
-                    failure={failureFor(link.id)}
-                    saved={savedFor(link.id)}
-                    removed={removedFor(link.id)}
-                  />
-                {/key}
-              </li>
-            {/each}
-          </ul>
-        {/if}
-        <a class="button secondary new-link" href="{resolve('/(app)/partage')}?liste={list.id}">
-          <Icon name="plus" />{m.newShareLink}
-        </a>
-      </div>
-    </section>
-
-    <!-- Its picture, then how it looks and when the surprise lifts -->
-    <ListPictureSetting {list} />
-
-    <section class="part" aria-labelledby="liste-affichage">
-      <h3 id="liste-affichage">{m.otherSettings}</h3>
-      <form
-        method="POST"
-        action="?/settings"
-        use:autosave={{
-          onState: (state) => (displayState = state),
-          onResult: async (result) => {
-            if (result.type === "success") {
-              displayError = null;
-              // The theme lives on <html>, drawn by the server: a new one needs a fresh page
-              if (document.querySelector<HTMLInputElement>("input[name=theme]:checked")?.value !== theme) {
-                window.location.reload();
-                return true;
-              }
-              await invalidate("wishalia:list");
-              return true;
-            }
-            displayError = settingsError(result);
-            return false;
-          },
-        }}
-      >
-        <fieldset>
-          <legend>{m.theme}</legend>
-          <p class="muted help">{m.themeHelp}</p>
-          {#each ["none", "neutral", "christmas"] as const as value (value)}
-            <label class="choice">
-              <input type="radio" name="theme" {value} checked={theme === value} />
-              <span>
-                <strong>{m.themes[value].name}</strong><span class="muted">{m.themes[value].help}</span>
-              </span>
-            </label>
-          {/each}
-        </fieldset>
-
-        <fieldset disabled={list.secretLifted}>
-          <legend>
-            {m.reveal}<HelpTip about={m.revealTip.about} text={m.revealTip.text} {help} topic="surprise" />
-          </legend>
-          <p class="muted help">{m.revealHelp}</p>
-          <label class="choice">
-            <input type="radio" name="revealMode" value="received" checked={list.revealMode === "received"} />
-            <span>
-              <strong>{m.revealReceived.name}</strong>
-              <span class="muted">{m.revealReceived.help}</span>
-            </span>
-          </label>
-          <label class="choice">
-            <input type="radio" name="revealMode" value="manual" checked={list.revealMode === "manual"} />
-            <span>
-              <strong>{m.revealManual.name}</strong>
-              <span class="muted">{m.revealManual.help}</span>
-            </span>
-          </label>
-        </fieldset>
-
-        <SaveStatus state={displayState} error={displayError ? message(displayError) : null} />
-      </form>
-    </section>
-
-    <!-- The event the list is for (docs/events.md): its day is the list's end date -->
-    <section class="part" aria-labelledby="liste-evenement">
-      <h3 id="liste-evenement">{le.title}</h3>
-      <p class="muted help">{le.help}</p>
-      {#if list.event}
-        <div class="current">
-          <a class="event-link" href={resolve("/(app)/evenements/[id]", { id: list.event.id })}>
-            <Icon name="calendar" />
-            <span>
-              <strong>{list.event.name}</strong>
-              <span class="muted">{kinds[list.event.kind]} · {i18n.fmt.day(list.event.date)}</span>
-            </span>
-          </a>
-          <form method="POST" action="?/listEvent" use:enhance>
-            <input type="hidden" name="eventId" value="" />
-            <IconButton icon="unlink" label={le.detach.label(list.event.name)} tip={le.detach.tip} />
-          </form>
-        </div>
-      {/if}
-      {#if events.some((one) => one.id !== list.event?.id)}
-        <form method="POST" action="?/listEvent" class="choose" use:enhance>
-          <label for="liste-evenement-choix">{le.choose}</label>
-          <div class="line">
-            <select id="liste-evenement-choix" name="eventId">
-              {#if !list.event}<option value="">{le.none}</option>{/if}
-              {#each events.filter((one) => one.id !== list.event?.id) as one (one.id)}
-                <option value={one.id}>{one.name} · {i18n.fmt.day(one.date)}</option>
-              {/each}
-            </select>
-            <button type="submit" class="secondary">{le.save}</button>
-          </div>
-        </form>
-      {/if}
-      {#if form?.listEvent?.error}
-        <p class="notice error" role="alert">{le.errors[form.listEvent.error] ?? m.failed}</p>
-      {/if}
-      <details class="new-event" open={Boolean(form?.newEvent?.error)}>
-        <summary><Icon name="plus" />{le.create}</summary>
-        <form method="POST" action="?/newEvent" use:enhance>
-          <EventFields values={newEventValues} error={form?.newEvent?.error ?? null} />
-          <button type="submit">{le.createSubmit}</button>
-        </form>
-      </details>
-    </section>
+    {#if list.frozen}
+      <!-- Its event is over: only the danger zone is left (docs/frozen-lists.md) -->
+      <p class="frozen"><Icon name="frozen" />{appMessages(i18n.locale).frozen.settings}</p>
+    {:else}
+      {@render changing()}
+    {/if}
 
     <!-- The danger zone: what cuts the relatives' access or never comes back, each asked first -->
     <section class="part danger" aria-labelledby="liste-danger" aria-describedby="liste-danger-aide">
@@ -440,7 +222,239 @@
   </section>
 {/if}
 
+{#snippet changing()}
+  <!-- What the list is called and how it reaches the relatives (docs/management-app.md, « List settings ») -->
+  <section class="part first" aria-labelledby="liste-partage">
+    <h3 id="liste-partage"><Icon name="share" />{m.identity}</h3>
+    <form
+      method="POST"
+      action="?/settings"
+      use:autosave={{
+        onState: (state) => (saveState = state),
+        onResult: async (result) => {
+          if (result.type === "success") {
+            error = null;
+            await invalidate("wishalia:list");
+            return true;
+          }
+          error = settingsError(result);
+          return false;
+        },
+      }}
+    >
+      <label for="liste-nom">{m.name}</label>
+      <input
+        id="liste-nom"
+        name="name"
+        required
+        maxlength="100"
+        value={name}
+        aria-invalid={error === "invalid_name" ? "true" : undefined}
+      />
+
+      <fieldset>
+        <legend>
+          {m.visibility}<HelpTip
+            about={m.visibilityTip.about}
+            text={m.visibilityTip.text}
+            {help}
+            topic="share"
+          />
+        </legend>
+        <label class="choice">
+          <input type="radio" name="visibility" value="private" checked={list.visibility === "private"} />
+          <span>
+            <strong>{m.private.name}</strong>
+            <span class="muted">{m.private.help}</span>
+          </span>
+        </label>
+        <label class="choice">
+          <input type="radio" name="visibility" value="public" checked={list.visibility === "public"} />
+          <span>
+            <strong>{m.public.name}</strong>
+            <span class="muted">{m.public.help}</span>
+          </span>
+        </label>
+      </fieldset>
+
+      <SaveStatus state={saveState} error={error ? message(error) : null} />
+    </form>
+
+    {#if list.visibility === "public" && list.openUrl}
+      <!-- The public list's own address, and its easy-to-type one (docs/addresses.md) -->
+      <div class="sub">
+        <h4>{m.address}</h4>
+        <label for="liste-adresse" class="visually-hidden">{m.address}</label>
+        <input id="liste-adresse" class="address" readonly value={list.openUrl} />
+        <p class="muted help">{m.addressHelp}</p>
+        {#key `${list.openAddress}`}
+          <AddressEditor
+            uid="liste-{list.id}"
+            current={list.openAddress}
+            currentUrl={list.openAddressUrl}
+            {suggestion}
+            origin={me?.publicOrigin ?? ""}
+            failure={failureFor(list.id)}
+            saved={savedFor(list.id)}
+            removed={removedFor(list.id)}
+          />
+        {/key}
+      </div>
+    {/if}
+
+    <!-- Its share links, one per relative or group, each with its readable address -->
+    <div class="sub">
+      <h4>{m.shareLinks}</h4>
+      <p class="muted help">{m.shareLinksHelp}</p>
+      {#if shareLinks.length === 0}
+        <p class="muted">{m.noShareLinks}</p>
+      {:else}
+        <ul class="links">
+          {#each shareLinks as link (link.id)}
+            <li>
+              <p class="who"><Icon name="user" /><strong>{link.audience}</strong></p>
+              {#if link.expiresAt}
+                <p class="muted until"><Icon name="clock" />{sh.expires(i18n.fmt.date(link.expiresAt))}</p>
+              {/if}
+              {#key `${link.id}:${link.address}`}
+                <AddressEditor
+                  uid="lien-{link.id}"
+                  linkId={link.id}
+                  current={link.address}
+                  currentUrl={link.addressUrl}
+                  {suggestion}
+                  origin={me?.publicOrigin ?? ""}
+                  failure={failureFor(link.id)}
+                  saved={savedFor(link.id)}
+                  removed={removedFor(link.id)}
+                />
+              {/key}
+            </li>
+          {/each}
+        </ul>
+      {/if}
+      <a class="button secondary new-link" href="{resolve('/(app)/partage')}?liste={list.id}">
+        <Icon name="plus" />{m.newShareLink}
+      </a>
+    </div>
+  </section>
+
+  <!-- Its picture, then how it looks and when the surprise lifts -->
+  <ListPictureSetting {list} />
+
+  <section class="part" aria-labelledby="liste-affichage">
+    <h3 id="liste-affichage">{m.otherSettings}</h3>
+    <form
+      method="POST"
+      action="?/settings"
+      use:autosave={{
+        onState: (state) => (displayState = state),
+        onResult: async (result) => {
+          if (result.type === "success") {
+            displayError = null;
+            // The theme lives on <html>, drawn by the server: a new one needs a fresh page
+            if (document.querySelector<HTMLInputElement>("input[name=theme]:checked")?.value !== theme) {
+              window.location.reload();
+              return true;
+            }
+            await invalidate("wishalia:list");
+            return true;
+          }
+          displayError = settingsError(result);
+          return false;
+        },
+      }}
+    >
+      <fieldset>
+        <legend>{m.theme}</legend>
+        <p class="muted help">{m.themeHelp}</p>
+        {#each ["none", "neutral", "christmas"] as const as value (value)}
+          <label class="choice">
+            <input type="radio" name="theme" {value} checked={theme === value} />
+            <span>
+              <strong>{m.themes[value].name}</strong><span class="muted">{m.themes[value].help}</span>
+            </span>
+          </label>
+        {/each}
+      </fieldset>
+
+      <fieldset disabled={list.secretLifted}>
+        <legend>
+          {m.reveal}<HelpTip about={m.revealTip.about} text={m.revealTip.text} {help} topic="surprise" />
+        </legend>
+        <p class="muted help">{m.revealHelp}</p>
+        <label class="choice">
+          <input type="radio" name="revealMode" value="received" checked={list.revealMode === "received"} />
+          <span>
+            <strong>{m.revealReceived.name}</strong>
+            <span class="muted">{m.revealReceived.help}</span>
+          </span>
+        </label>
+        <label class="choice">
+          <input type="radio" name="revealMode" value="manual" checked={list.revealMode === "manual"} />
+          <span>
+            <strong>{m.revealManual.name}</strong>
+            <span class="muted">{m.revealManual.help}</span>
+          </span>
+        </label>
+      </fieldset>
+
+      <SaveStatus state={displayState} error={displayError ? message(displayError) : null} />
+    </form>
+  </section>
+
+  <!-- The event the list is for (docs/events.md): its day is the list's end date -->
+  <section class="part" aria-labelledby="liste-evenement">
+    <h3 id="liste-evenement">{le.title}</h3>
+    <p class="muted help">{le.help}</p>
+    {#if list.event}
+      <div class="current">
+        <a class="event-link" href={resolve("/(app)/evenements/[id]", { id: list.event.id })}>
+          <Icon name="calendar" />
+          <span>
+            <strong>{list.event.name}</strong>
+            <span class="muted">{kinds[list.event.kind]} · {i18n.fmt.day(list.event.date)}</span>
+          </span>
+        </a>
+        <form method="POST" action="?/listEvent" use:enhance>
+          <input type="hidden" name="eventId" value="" />
+          <IconButton icon="unlink" label={le.detach.label(list.event.name)} tip={le.detach.tip} />
+        </form>
+      </div>
+    {/if}
+    {#if events.some((one) => one.id !== list.event?.id)}
+      <form method="POST" action="?/listEvent" class="choose" use:enhance>
+        <label for="liste-evenement-choix">{le.choose}</label>
+        <div class="line">
+          <select id="liste-evenement-choix" name="eventId">
+            {#if !list.event}<option value="">{le.none}</option>{/if}
+            {#each events.filter((one) => one.id !== list.event?.id) as one (one.id)}
+              <option value={one.id}>{one.name} · {i18n.fmt.day(one.date)}</option>
+            {/each}
+          </select>
+          <button type="submit" class="secondary">{le.save}</button>
+        </div>
+      </form>
+    {/if}
+    {#if form?.listEvent?.error}
+      <p class="notice error" role="alert">{le.errors[form.listEvent.error] ?? m.failed}</p>
+    {/if}
+    <details class="new-event" open={Boolean(form?.newEvent?.error)}>
+      <summary><Icon name="plus" />{le.create}</summary>
+      <form method="POST" action="?/newEvent" use:enhance>
+        <EventFields values={newEventValues} error={form?.newEvent?.error ?? null} />
+        <button type="submit">{le.createSubmit}</button>
+      </form>
+    </details>
+  </section>
+{/snippet}
+
 <style>
+  .frozen {
+    display: flex;
+    gap: 0.5rem;
+    margin: 0.75rem 0 0;
+  }
   .settings {
     margin: 0 0 1.5rem;
   }

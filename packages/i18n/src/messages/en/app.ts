@@ -291,6 +291,7 @@ export const app: AppMessages = {
       secret_already_lifted: "The secret is lifted: it never closes again.",
       reveal_on_received: "This list lifts the secret when each wish is received.",
       confirm: "Tick the box to confirm.",
+      list_frozen: "The list's event is over: it no longer changes.",
     },
     failed: "The change didn't go through. Try again in a moment.",
     name: "Name",
@@ -379,24 +380,64 @@ export const app: AppMessages = {
     failed: "This change to the series did not go through. Try again in a moment.",
   },
   transfer: {
-    open: "To another list",
-    openLabel: (title) => `Move or copy “${title}” to another list`,
-    title: (title) => `Where should “${title}” go?`,
+    open: "Transfer or copy",
+    openLabel: (title) => `Transfer or copy “${title}” to another list`,
+    several: { label: "Transfer or copy wishes to another list", tip: "Transfer wishes" },
+    title: "Transfer or copy wishes",
+    back: (list) => `Back to “${list}”`,
+    wishes: "The wishes",
+    all: "Select all",
+    selected: (n) => (n === 0 ? "No wish chosen" : n === 1 ? "1 wish chosen" : `${n} wishes chosen`),
+    incomplete: "Wishes whose gift is already complete are not offered.",
+    none: "No wish to transfer on this list.",
     legend: "To the list",
     here: (name) => `${name} (this list)`,
-    move: "Move",
-    moveLabel: (title) => `Move “${title}” to the chosen list`,
+    newList: "A new list",
+    move: "Transfer",
     moveHelp:
-      "The wish takes everything along: what was already given or reserved, its images and its volumes. A pool goes on where it stands.",
+      "The wishes take everything along: what was already given or reserved, their history, their images and their volumes.",
+    moveFrozenHelp:
+      "The wishes go on in the other list with what was already given and their history. This list keeps them as they are, for the record.",
     copy: "Copy",
-    copyLabel: (title) => `Copy “${title}” to the chosen list`,
-    copyHelp: "A copy with the same details and images, with nothing given yet. The original stays here.",
-    sameList: "It is already on this list: choose another one to move it.",
-    cancel: "Cancel",
-    moved: (title, list) => `“${title}” is now on “${list}”.`,
-    copied: (title, list) => `“${title}” is copied to “${list}”.`,
+    copyHelp: "Copies with the same details and images, with nothing given yet. The originals stay here.",
+    done: (how, n, list) =>
+      how === "move"
+        ? n === 1
+          ? `The wish is transferred to “${list}”.`
+          : `${n} wishes are transferred to “${list}”.`
+        : n === 1
+          ? `The wish is copied to “${list}”.`
+          : `${n} wishes are copied to “${list}”.`,
     seeList: (list) => `See “${list}”`,
-    failed: "The wish could not be sent. Try again in a moment.",
+    continuedIn: (list) => `Goes on in “${list}”`,
+    continues: (list) => `Continued from “${list}”`,
+    copiedFrom: (list) => `Copied from “${list}”`,
+    errors: {
+      no_item: "Choose at least one wish.",
+      no_list: "Choose the list to send them to.",
+      same_list: "These wishes are already on this list: choose another one to transfer them.",
+      list_frozen: "This list's event is over: it takes no more wishes. Choose another one.",
+      event_over: "This event is already over: choose one to come.",
+      not_open: "One of these wishes is already received or archived: only the others can be transferred.",
+      nothing_to_transfer: "All the volumes of this series are already received or transferred.",
+      changed_meanwhile: "One of these wishes has just changed. Check your choice, then try again.",
+      not_found: "One of these wishes, the list or the event no longer exists. Reload the page.",
+    },
+    failed: "The wishes could not be sent. Try again in a moment.",
+  },
+  frozen: {
+    state: "Frozen list: its event is over",
+    notice:
+      "Its event is over: this list is frozen and no longer changes. You can still tick what you received, and transfer the rest to another list.",
+    settings:
+      "Its name, picture, theme and sharing no longer change. You can still archive, restore or delete it.",
+    event: "This event is over: its lists are frozen, with their wishes.",
+  },
+  newList: {
+    name: "Name of the list",
+    event: "Event of the list (optional)",
+    none: "No event",
+    create: "Create a new event…",
   },
   removal: {
     itemTitle: (title) => `Delete “${title}”?`,
@@ -623,6 +664,7 @@ export const app: AppMessages = {
     seeNow: "See it now",
     errors: {
       not_found: "This event no longer exists. Reload the page.",
+      event_over: "This event is over: choose one to come.",
     },
   },
   joinEvent: {
@@ -648,6 +690,7 @@ export const app: AppMessages = {
       secret_already_lifted: "The secret is lifted: the date and the delay no longer change.",
       would_lift_secret:
         "This date or delay would lift everyone's secret right away. Choose a day to come, or a longer delay.",
+      event_over: "This event is already over: choose a day to come.",
     },
     failed: "Saving didn't go through. Try again.",
     name: "Name",
@@ -698,6 +741,8 @@ export const app: AppMessages = {
       secret_already_lifted: "Someone lifted their secret: the date and the delay no longer change.",
       organizer_cannot_leave: "The person who organises the event cannot leave it.",
       event_not_public: "Make the event public first.",
+      event_over: "This event is over: it no longer changes.",
+      list_frozen: "This list's event is over: it no longer changes.",
     },
     theWish: "The wish",
     added: (title) => `“${title}” is added to the event.`,

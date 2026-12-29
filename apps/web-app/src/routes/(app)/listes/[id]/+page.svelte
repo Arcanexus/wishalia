@@ -34,7 +34,7 @@
   import SeriesEditor from "#lib/SeriesEditor.svelte";
   import StageIcon from "@wishalia/ui/StageIcon.svelte";
   import IconButton from "#lib/IconButton.svelte";
-  import TransferDialog from "#lib/TransferDialog.svelte";
+  import ListBadge from "@wishalia/ui/ListBadge.svelte";
   import { changes } from "#lib/changes.svelte.ts";
   import { dropIndex, moveId, shownOrder } from "#lib/reorder.ts";
   import { itemStage } from "#lib/stage.ts";
@@ -183,7 +183,15 @@
   ]);
   /** The wishes of their own that can go into a series: never a series itself. */
   const candidates = $derived(open.filter((item) => item.kind !== "series"));
-  const images = $derived(data.me.features?.images ?? false);
+  // Its event is over: nothing of the list changes any more, but what was received is still ticked
+  // and what is missing goes on in another list (docs/frozen-lists.md)
+  const frozen = $derived(data.list.frozen);
+  const images = $derived(!frozen && (data.me.features?.images ?? false));
+  /** Its wishes that can go to another list (docs/move-copy.md). */
+  const movable = $derived(new Set(data.transferable.filter((id) => byItem.has(id))));
+  const transferPage = $derived(resolve("/(app)/listes/[id]/transferer", { id: data.list.id }));
+  /** Whether « Je l'ai reçu » can be ticked: not once the wish goes on elsewhere. */
+  const receivable = (item: Item) => !item.repeatable && !item.continuedIn;
   const byId = $derived(new Map(open.map((item) => [item.id, item])));
 
   // While the worker completes items from their links, the page follows it live
@@ -234,7 +242,7 @@
 
   // « Réorganiser »: the handle and the arrows of each card, and nothing else (?ordre, also
   // without JavaScript). Out of it, the cards keep their few icons and a search
-  let ordering = $state(untrack(() => page.url.searchParams.has("ordre")));
+  let ordering = $state(untrack(() => !data.list.frozen && page.url.searchParams.has("ordre")));
   let query = $state("");
   let hydrated = $state(false);
   onMount(() => (hydrated = true));
@@ -410,7 +418,9 @@
   });
   // The item being edited and the list's settings, open under the pencil and the cog. Their links
   // (?modifier=…, ?reglages) open them before the page's JavaScript has loaded, or after a refusal
-  let editing = $state<string | null>(untrack(() => page.url.searchParams.get("modifier")));
+  let editing = $state<string | null>(
+    untrack(() => (data.list.frozen ? null : page.url.searchParams.get("modifier"))),
+  );
   let settingsOpen = $state(untrack(() => page.url.searchParams.has("reglages")));
   // The series whose « ranger des envies » panel is open (?ranger=…, also without JavaScript)
   let gathering = $state<string | null>(untrack(() => page.url.searchParams.get("ranger")));
@@ -450,12 +460,16 @@
 <div class="heading">
   <!-- The list's own picture in front of its name, a pencil over it to change it -->
   <div class="title">
-    <ListPictureLink
-      picture={data.list}
-      href={resolve("/(app)/listes/[id]/icone", { id: data.list.id })}
-      label={appMessages(i18n.locale).listPicture.change.label(data.list.name)}
-      tip={appMessages(i18n.locale).listPicture.change.tip}
-    />
+    {#if frozen}
+      <ListBadge picture={data.list} size="medium" />
+    {:else}
+      <ListPictureLink
+        picture={data.list}
+        href={resolve("/(app)/listes/[id]/icone", { id: data.list.id })}
+        label={appMessages(i18n.locale).listPicture.change.label(data.list.name)}
+        tip={appMessages(i18n.locale).listPicture.change.tip}
+      />
+    {/if}
     <div class="named">
       <h1>{data.list.name}</h1>
       {#if data.list.event}
@@ -477,23 +491,28 @@
     </div>
   </div>
   <div class="actions">
-    {#if linked}
+    {#if linked && !frozen}
       <form method="POST" action="?/refreshAll" use:enhance={reread}>
         <IconButton icon="reload" label={m.refreshAll.label} tip={m.refreshAll.tip} />
       </form>
     {/if}
-    <IconButton
-      icon="eye"
-      label={m.preview.label}
-      tip={m.preview.tip}
-      href={resolve("/(app)/listes/[id]/apercu", { id: data.list.id })}
-    />
-    <IconButton
-      icon="share"
-      label={m.share.label}
-      tip={m.share.tip}
-      href="{resolve('/(app)/partage')}?liste={data.list.id}"
-    />
+    {#if movable.size > 0}
+      <IconButton icon="moveTo" label={t.several.label} tip={t.several.tip} href={transferPage} />
+    {/if}
+    {#if !frozen}
+      <IconButton
+        icon="eye"
+        label={m.preview.label}
+        tip={m.preview.tip}
+        href={resolve("/(app)/listes/[id]/apercu", { id: data.list.id })}
+      />
+      <IconButton
+        icon="share"
+        label={m.share.label}
+        tip={m.share.tip}
+        href="{resolve('/(app)/partage')}?liste={data.list.id}"
+      />
+    {/if}
     <IconButton
       icon="settings"
       label={m.settings.label}
@@ -506,6 +525,12 @@
   </div>
 </div>
 
+{#if frozen}
+  <p class="kept">
+    <Icon name="frozen" size="1.2rem" />
+    <span>{appMessages(i18n.locale).frozen.notice}</span>
+  </p>
+{/if}
 {#if data.list.event && data.eventSecret && !data.eventSecret.lifted}
   <!-- The day is over and nothing shows yet: when it will, and where to see it now (docs/events.md) -->
   {@const le = appMessages(i18n.locale).listEvent}
@@ -536,13 +561,15 @@
 
 <ListSettings
   list={data.list}
-  events={data.events}
+  events={data.eventChoices}
   shareLinks={data.shareLinks}
   {form}
   bind:open={settingsOpen}
 />
 
-<QuickAdd listName={data.list.name} result={form?.add && !("parentId" in form.add) ? form.add : null} />
+{#if !frozen}
+  <QuickAdd listName={data.list.name} result={form?.add && !("parentId" in form.add) ? form.add : null} />
+{/if}
 
 <!-- The items filling in, as the worker goes: said once, politely, never stealing the focus -->
 <div role="status" class="visually-hidden">{heard}</div>
@@ -581,18 +608,14 @@
 {#if form?.series && "error" in form.series}
   <p class="notice error" role="alert">{s.failed}</p>
 {/if}
-{#if form?.transfer && "how" in form.transfer}
-  {@const sent = form.transfer}
-  {@const to = data.lists.find((list) => list.id === sent.listId)?.name ?? ""}
-  <!-- Said where it went, with the way there: a copy on this very list needs no link -->
+{#if data.sent}
+  <!-- Said where they went, with the way there: a copy on this very list needs no link -->
   <p class="notice" role="status">
-    {sent.how === "move" ? t.moved(sent.title, to) : t.copied(sent.title, to)}
-    {#if sent.listId !== data.list.id}
-      <a href={resolve("/(app)/listes/[id]", { id: sent.listId })}>{t.seeList(to)}</a>
+    {t.done(data.sent.how, data.sent.count, data.sent.name)}
+    {#if data.sent.listId !== data.list.id}
+      <a href={resolve("/(app)/listes/[id]", { id: data.sent.listId })}>{t.seeList(data.sent.name)}</a>
     {/if}
   </p>
-{:else if form?.transfer && "error" in form.transfer}
-  <p class="notice error" role="alert">{form.transfer.error === "same_list" ? t.sameList : t.failed}</p>
 {/if}
 
 <section aria-labelledby="envies-titre">
@@ -628,7 +651,7 @@
           />
         </div>
       {/if}
-      {#if open.length > 1}
+      {#if open.length > 1 && !frozen}
         <a
           id="reorganiser"
           class="button secondary reorder"
@@ -775,6 +798,7 @@
                 <p class="muted help">{m.unreadableHelp}</p>
               {/if}
               {#if data.gifts[item.id]?.length}<Gifts gifts={data.gifts[item.id] ?? []} none="" />{/if}
+              {@render links(item)}
             </div>
             {@render itemTools(item)}
           {/if}
@@ -801,6 +825,7 @@
             {#if data.gifts[item.id]}
               <Gifts gifts={data.gifts[item.id] ?? []} none={m.noGiftOutside} />
             {/if}
+            {@render links(item)}
           </div>
           {@render closedTools(item)}
         </li>
@@ -821,7 +846,58 @@
   </form>
 {/snippet}
 
+<!-- Where a wish comes from, and where it goes on, each with the way there (docs/move-copy.md) -->
+{#snippet links(item: Item)}
+  {@const from = item.origin}
+  {#if from}
+    <p class="muted linked">
+      <Icon name={from.how === "copy" ? "copy" : "moveTo"} size="1rem" />
+      <a href={resolve("/(app)/listes/[id]", { id: from.listId })}>
+        {from.how === "copy" ? t.copiedFrom(from.listName) : t.continues(from.listName)}
+      </a>
+    </p>
+  {/if}
+  {#if item.continuedIn}
+    <p class="linked on">
+      <Icon name="moveTo" size="1rem" />
+      <a href={resolve("/(app)/listes/[id]", { id: item.continuedIn.listId })}>
+        {t.continuedIn(item.continuedIn.listName)}
+      </a>
+    </p>
+  {/if}
+{/snippet}
+
+<!-- On a frozen list: received, or on to another list, and nothing else (docs/frozen-lists.md) -->
+{#snippet frozenTools(item: Item)}
+  {#if (item.kind !== "series" && receivable(item)) || movable.has(item.id)}
+    <div class="tools">
+      {#if item.kind !== "series" && receivable(item)}{@render receive(item)}{/if}
+      {#if movable.has(item.id)}
+        <IconButton
+          icon="moveTo"
+          label={t.openLabel(item.title)}
+          tip={t.open}
+          href="{transferPage}?envie={item.id}"
+        />
+      {/if}
+    </div>
+  {/if}
+{/snippet}
+
+<!-- To another list, moved or copied (docs/move-copy.md): a row of the « ⋯ » menu -->
+{#snippet transferRow(item: Item)}
+  <!-- eslint-disable svelte/no-navigation-without-resolve -->
+  <a class="menu-item" href="{transferPage}?envie={item.id}" aria-label={t.openLabel(item.title)}>
+    <Icon name="moveTo" />{t.open}
+  </a>
+  <!-- eslint-enable svelte/no-navigation-without-resolve -->
+{/snippet}
+
 {#snippet itemTools(item: Item, onGuestCard = false)}
+  {#if frozen}{@render frozenTools(item)}{:else}{@render liveTools(item, onGuestCard)}{/if}
+{/snippet}
+
+{#snippet liveTools(item: Item, onGuestCard: boolean)}
   {@const link = webLink(item)}
   <!-- The same icons, in the same order, on every card; « reload », only for a link, comes
                first so that the others stay lined up from one card to the next -->
@@ -857,9 +933,7 @@
           </button>
         </form>
       {/if}
-      {#if data.lists.length > 0}
-        <TransferDialog {item} listId={data.list.id} lists={data.lists} />
-      {/if}
+      {@render transferRow(item)}
       <form method="POST" action="?/status" use:enhance={setStatus(item, "archived")}>
         <input type="hidden" name="itemId" value={item.id} />
         <input type="hidden" name="status" value="archived" />
@@ -886,13 +960,25 @@
   {/if}
 {/snippet}
 
+{#snippet reopen(item: Item)}
+  <form method="POST" action="?/status" use:enhance={setStatus(item, "open")}>
+    <input type="hidden" name="itemId" value={item.id} />
+    <input type="hidden" name="status" value="open" />
+    <IconButton icon="restore" label={m.reopenLabel(item.title)} tip={m.reopen} />
+  </form>
+{/snippet}
+
 {#snippet closedTools(item: Item)}
+  <!-- On a frozen list, only « received » is taken back: what was archived stays so -->
+  {#if !frozen}{@render liveClosedTools(item)}
+  {:else if item.status === "received" && receivable(item)}
+    <div class="tools">{@render reopen(item)}</div>
+  {/if}
+{/snippet}
+
+{#snippet liveClosedTools(item: Item)}
   <div class="tools">
-    <form method="POST" action="?/status" use:enhance={setStatus(item, "open")}>
-      <input type="hidden" name="itemId" value={item.id} />
-      <input type="hidden" name="status" value="open" />
-      <IconButton icon="restore" label={m.reopenLabel(item.title)} tip={m.reopen} />
-    </form>
+    {@render reopen(item)}
     <ConfirmDelete
       label={m.deleteLabel(item.title)}
       tip={m.deleteTip}
@@ -907,6 +993,10 @@
 {/snippet}
 
 {#snippet seriesTools(series: Item)}
+  {#if frozen}{@render frozenTools(series)}{:else}{@render liveSeriesTools(series)}{/if}
+{/snippet}
+
+{#snippet liveSeriesTools(series: Item)}
   <!-- The wishes that look like its volumes first, ticked, in their reading order -->
   {@const others = [
     ...inReadingOrder(candidates.filter((item) => belongs(item, series))),
@@ -944,7 +1034,7 @@
           <Icon name="ungroup" />{s.ungroup.short}
         </button>
       </form>
-      <TransferDialog item={series} listId={data.list.id} lists={data.lists} />
+      {@render transferRow(series)}
       <form method="POST" action="?/status" use:enhance={setStatus(series, "archived")}>
         <input type="hidden" name="itemId" value={series.id} />
         <input type="hidden" name="status" value="archived" />
@@ -1030,6 +1120,28 @@
 {/snippet}
 
 {#snippet volumeTools(volume: Item)}
+  {#if !frozen}
+    {@render liveVolumeTools(volume)}
+  {:else if volume.continuedIn || (volume.status !== "archived" && receivable(volume))}
+    <div class="tile-tools">
+      {#if volume.continuedIn}
+        <IconButton
+          icon="chevronRight"
+          label={`${volume.title} : ${t.continuedIn(volume.continuedIn.listName)}`}
+          tip={t.continuedIn(volume.continuedIn.listName)}
+          href={resolve("/(app)/listes/[id]", { id: volume.continuedIn.listId })}
+        />
+      {:else if volume.status === "open"}
+        {@render receive(volume)}
+      {:else}
+        <span class="got with-icon"><Icon name="giftOpen" size="1.2rem" />{m.receivedState}</span>
+        {@render reopen(volume)}
+      {/if}
+    </div>
+  {/if}
+{/snippet}
+
+{#snippet liveVolumeTools(volume: Item)}
   {@const link = webLink(volume)}
   {@const isOpen = volume.status === "open"}
   <div class="tile-tools">
@@ -1112,6 +1224,7 @@
   {#if item?.kind === "series" && item.status === "open"}
     {@const edited = volumesBy.get(item.id)?.find((volume) => volume.id === editing)}
     <div class="under">
+      {@render links(item)}
       {@render seriesTools(item)}
       {#if edited}
         <ItemEditor
@@ -1121,14 +1234,15 @@
           onclose={() => toggleEdit(edited.id)}
         />
       {/if}
-      {@render addVolume(item)}
+      {#if !frozen}{@render addVolume(item)}{/if}
     </div>
   {:else if item?.parentId}
     {@render volumeTools(item)}
   {:else if item?.status === "open"}
-    <div class="under">{@render itemTools(item, true)}</div>
+    <div class="under">{@render links(item)}{@render itemTools(item, true)}</div>
   {:else if item}
     <div class="under">
+      {@render links(item)}
       <div class="closed-line">
         <span
           class="with-icon"
@@ -1163,6 +1277,7 @@
       {#if total !== null}<span class="price">{s.total(i18n.fmt.money(total))}</span>{/if}
     </p>
     {#if series.notes}<p class="notes">{series.notes}</p>{/if}
+    {@render links(series)}
   </div>
   {@render seriesTools(series)}
   <!-- Folded by default; open once unfolded, while one of its volumes is being edited, and after
@@ -1193,7 +1308,7 @@
       {/if}
     </details>
   {/if}
-  {@render addVolume(series)}
+  {#if !frozen}{@render addVolume(series)}{/if}
 {/snippet}
 
 {#snippet volumeTile(volume: Item, series: Item)}
@@ -1344,6 +1459,18 @@
     align-items: flex-start;
     gap: 0.5rem;
     margin: 0 0 1rem;
+  }
+  .linked {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    margin: 0.4rem 0 0;
+  }
+  .linked.on {
+    font-weight: 600;
+  }
+  .under > .linked {
+    margin: 0 0 0.5rem;
   }
   .kept a {
     font-weight: 600;

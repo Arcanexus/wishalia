@@ -23,7 +23,10 @@ export const load: PageServerLoad = async (event) => {
     event.locals.christmas = invitation.kind === "christmas";
     return {
       invitation,
-      lists: lists.map((list) => ({ id: list.id, name: list.name, event: list.event?.name ?? null })),
+      // A frozen list stays with its event (docs/frozen-lists.md)
+      lists: lists
+        .filter((list) => !list.frozen)
+        .map((list) => ({ id: list.id, name: list.name, event: list.event?.name ?? null })),
     };
   } catch (failure) {
     if (failure instanceof ApiError && failure.status === 404) return { invitation: null, lists: [] };

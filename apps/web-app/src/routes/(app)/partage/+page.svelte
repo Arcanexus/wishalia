@@ -19,7 +19,7 @@
   const i18n = useI18n();
   const m = $derived(appMessages(i18n.locale).share);
 
-  const labels = $derived(new Map(data.targets.map((target) => [target.value, target.label])));
+  const labels = $derived(new Map(Object.entries(data.labels)));
   const targetOf = (link: ShareLink) =>
     labels.get(link.scope === "list" ? `list:${link.listId}` : `event:${link.eventId}`) ?? m.deleted;
   const active = $derived(data.links.filter((link) => link.active));

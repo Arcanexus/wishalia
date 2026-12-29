@@ -14,7 +14,7 @@ export interface PublicEvent {
   kind: "birthday" | "christmas" | "other";
   /** YYYY-MM-DD */
   date: string;
-  /** Contributions are still taken: its secret is not lifted. */
+  /** Contributions are still taken: its day is not over (docs/frozen-lists.md). */
   open: boolean;
   /** A public event: anyone signed in may join it from the management app (docs/events.md). */
   joinable?: boolean;
@@ -90,6 +90,8 @@ export interface PublicItem {
   listId?: string;
   /** The viewer's own item, on an event shared with others: nothing to give, nothing seen. */
   own?: boolean;
+  /** Its list is frozen, its event over: seen, but no longer given (docs/frozen-lists.md). */
+  closed?: boolean;
   eventIds: string[];
   funding: Funding | null;
 }

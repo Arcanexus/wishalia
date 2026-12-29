@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { giverNameShown } from "./directory.js";
-import { cameAlong, copiedWish, type CopiedFields, giftListOf } from "./transfer.js";
+import { cameAlong, copiedWish, type CopiedFields, giftListOf, volumesToTransfer } from "./transfer.js";
 
 const pool: CopiedFields = {
   kind: "pool",
@@ -59,5 +59,25 @@ describe("cameAlong", () => {
       giverNameShown({ openLink: false, anonymous: false, mine, name: "Mamie", cameAlong: true });
     expect(shown(false)).toBeNull();
     expect(shown(true)).toBe("Mamie");
+  });
+});
+
+describe("volumesToTransfer", () => {
+  const volumes = [
+    { id: "open", status: "open" as const },
+    { id: "received", status: "received" as const },
+    { id: "archived", status: "archived" as const },
+    { id: "gone-on", status: "open" as const },
+    { id: "given", status: "open" as const },
+  ];
+
+  it("keeps the volumes still to be received", () => {
+    const known = { continued: new Set(["gone-on"]), complete: new Set(["given"]) };
+    expect(volumesToTransfer(volumes, known).map(({ id }) => id)).toEqual(["open"]);
+  });
+
+  it("takes along a volume given in secret: nothing says it was", () => {
+    const known = { continued: new Set<string>(), complete: new Set<string>() };
+    expect(volumesToTransfer(volumes, known).map(({ id }) => id)).toEqual(["open", "gone-on", "given"]);
   });
 });
