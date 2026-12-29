@@ -61,13 +61,12 @@ When a shop keeps refusing it, the price is typed with « Modifier ».
 A page changes: a new price, a better photo, or a reader that improved since the item came in (the
 Amazon photo, for one). The owner asks for a new read, from the list page:
 
-- **« Recharger »** on an item reads its link again;
-- **« Recharger les liens »**, next to the eye of « Aperçu », reads again the links of every open item of the list.
+- **« Recharger »**, in the « ⋯ » of an item, reads its link again;
+- **« Recharger les liens »**, in the « ⋯ » at the top of the list, reads again the links of every open item of the list.
 
-Both are a button with two turning arrows: their words show in a tip on hover and on keyboard focus
-(Escape hides it), and a screen reader says them (« Recharger le lien de « Lampe » »).
+A screen reader says which one it is (« Recharger le lien de « Lampe » »).
 
-![A list with the reload buttons at the top and on the items with a link, one showing its tip « Recharger »](images/app-refresh.png)
+![The « ⋯ » of a list, open on « Recharger les liens »; one item is being read again, another could not be read](images/app-refresh.png)
 
 The items show « Lecture du lien… » again, and the page follows them live, as for a new item. A link that
 said « Lien illisible » can be tried again the same way. What the owner typed or sent is kept (see
