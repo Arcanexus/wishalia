@@ -7,7 +7,9 @@ All notable changes to this project are documented here. The format follows
 ## [Unreleased]
 
 Once an event is over, its lists are frozen for the record, and what is missing goes on in another
-list, as any wish can. Migration 0022 runs by itself; nothing to change in the settings.
+list, as any wish can. An owner invites a relative from the app, a lost share link gets a new one, and
+the wishes come first on a list's page. Migrations 0022 and 0023 run by themselves; nothing to change
+in the settings.
 
 ### Added
 
@@ -17,6 +19,11 @@ list, as any wish can. Migration 0022 runs by itself; nothing to change in the s
 - Transfer or copy several wishes at once, from a page of its own, to a list there is or to a new one,
   as often as needed. Any wish can go, given in full or received too.
 - A new list can be made with its event, there is or new, on « Mes listes » too.
+- An owner (`auth.ownerEmails`) invites a relative from the settings, « Inviter un proche »: a name, an
+  address, one email whose button makes the account and signs in, without a second email. The invitation
+  is good for 14 days, and can be sent again or cancelled (migration 0023).
+- « Lien perdu ? » on an active share link gives it a new long address, shown once. The link stays the
+  same otherwise, with its easy-to-type address and its gifts; the former address stops working.
 - API: `POST /items/transfer`, `eventId` and `event` when making a list, `frozen` on lists, `over` on
   events, `origin` and `continuedIn` on the items of a list (management API and REST API v1).
 
@@ -26,10 +33,25 @@ list, as any wish can. Migration 0022 runs by itself; nothing to change in the s
   changed there (a new price, for one). The original stays on its own list, frozen, for the record; each says
   where the other is. With the API, `PATCH` with another `listId` answers the new item, with its own id,
   and changing the original is refused (`409 goes_on_elsewhere`).
+- « Je l'ai reçu » on a list whose secret lifts wish by wish asks first, since it shows who gave it. It
+  asks for every wish, given or not: the question tells nothing.
+- On a phone, the wishes come right under the list's title: its buttons sit on one row with the way back,
+  the quick add on one line and the search beside the heading.
+- A list's settings are a page of their own (`/listes/<id>/reglages`); its event is chosen there and saved
+  at once.
+- An event whose day is over can no longer be shared, joined, made public nor anyone invited to it. The
+  links it has still show it.
+- A list of more than 60 wishes is drawn in parts as the page scrolls: a list of 300 opens in about
+  1.5 s instead of 2.1 s on a slow phone, with half as much to draw.
 - Gifts close at the end of the event's day, for everyone, even when a delay keeps the secret longer.
 - An event already over takes no list and no wish any more, its lists stay with it, and nobody leaves
   it: attach the next list to the next event (migration 0022: the link between a wish and the one it
   goes on with).
+
+### Fixed
+
+- A sign-in link opened for an address without an account ended on a line of code. The sign-in page now
+  says so in plain words, and what to do.
 
 ## [1.0.5] - 2026-12-28
 

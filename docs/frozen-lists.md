@@ -35,7 +35,9 @@ offered where a wish or a link would be added: quick add, share menu, import, «
 ## Its event
 
 Once its day is over, an event takes no new list and no new wish, its lists stay with it, its date
-no longer moves, and nobody leaves it any more. Each person still lifts their own secret. Its name
+no longer moves, and nobody leaves it any more. Nobody joins it either: it takes no new share link, no
+invitation and no easy-to-type address, and a private one no longer turns public. The links it has
+still show it, and can be revoked. Each person still lifts their own secret. Its name
 and its type can still be corrected.
 
 ![The page of an event that is over](images/app-event-over.png)

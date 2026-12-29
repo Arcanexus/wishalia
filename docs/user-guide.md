@@ -29,6 +29,12 @@ The « Sign in » page offers three ways in, without a password:
 
 ![Signing in](images/app-sign-in.png)
 
+You get your account by **invitation**: an e-mail comes, you tap « Accept the invitation », then
+« Start », and you are in. When your address has no account, the page says so: ask the person who runs
+Wishalia for an invitation. They have **« Invite a relative »** in their menu and settings: a first name, an
+address, and the e-mail leaves. To see a list and give something, no account is needed: the link you got
+is enough.
+
 ## Making your list
 
 ### Adding a wish
@@ -101,7 +107,9 @@ its price, its link, its image, and your relatives give them one by one.
 
 ### Received, archive, delete
 
-The **gift that opens** says a wish was received. The card's **« ⋯ »** menu holds the rest: read its link
+The **gift that opens** says a wish was received. On a list without an event, Wishalia first asks whether you
+really received it, since you then see who gave it. It asks for every wish: the question does not say
+whether anything is planned. The card's **« ⋯ »** menu holds the rest: read its link
 again, archive it, delete it. The **box** archives a wish or a list: it leaves the guests'
 view and comes back whenever you want. The **bin** deletes it: an « Undo » message stays a few seconds at the
 foot of the screen, to bring it back if you slipped. After that it is for good, and the relatives who
@@ -156,7 +164,8 @@ app; the arrow coming back undoes it.
 A list can be **for an event**: in its settings (the cog), « The list's event » attaches it to an
 event, or creates one for it. All its wishes are then in it, and the event's date becomes the list's
 end date, shown under its name with a calendar. Once the event is over, the list is frozen: transfer
-what is missing to the list of the next occasion, where a pool not yet filled goes on.
+what is missing to the list of the next occasion, where a pool not yet filled goes on. An event
+that is over is no longer shared, nor anyone invited to it.
 
 An event can be **shared** by the whole family: on its page, the « invite » button gives a link to
 send to your relatives who have an account. Opening it, they join the event and attach their list.
@@ -175,6 +184,9 @@ out of it; what you were given stays secret, and from then on you lift your secr
 « Share » makes a **link** for a list or an event, named after who gets it (« Grandma », « The
 cousins »). Send it by message or e-mail. A link can be withdrawn at any time, and it never opens
 your settings.
+
+Lost a link? **« Lost link? »**, on the « Share » page, gives you a new one. The former stops working:
+send the new one to your relatives. What they gave stays.
 
 « Send… » opens the phone's share menu (texts, WhatsApp, e-mail…). The **QR code** button shows a
 code to scan with a relative's camera, to print or to save as an image.

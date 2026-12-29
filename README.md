@@ -38,10 +38,10 @@ server, not hidden in the page.
 > chart. The data model, the business rules (funding, anti-spoil), the sign-in (OIDC, passkeys,
 > magic links), the management API, the public view API (share links, contributions) and the REST
 > API v1 (personal access tokens, OpenAPI) are in place and tested. The management app has its
-> screens (signing in, passkeys, lists with their icon or image, quick add, editing, reordering, series of volumes
+> screens (signing in, inviting a relative by email, passkeys, lists with their icon or image, quick add, editing, reordering, series of volumes
 > (one card for a manga or book series, each volume given on its own), archiving and deleting lists
 > and items, transferring one or several wishes to another list, or a new one, with what was given and a frozen original kept for the record, or copying them, lists frozen for the record once their event is over, a list's preview, events (a list for an event ends on its day, an event made from a list,
-> one event shared by the whole family through an invitation link, or public for anyone to join and leave, each person keeping their own secret; once it lifts, the day after, the owner's list shows the guests' view, with who gave what, and keeps its buttons), sharing, settings (a list's name and sharing at the top, a danger zone at the bottom), all saved as they change, with icons and
+> one event shared by the whole family through an invitation link, or public for anyone to join and leave, each person keeping their own secret; once it lifts, the day after, the owner's list shows the guests' view, with who gave what, and keeps its buttons), sharing, settings (a list's, on their own page, with its name and sharing at the top, a danger zone at the bottom), all saved as they change, with icons and
 > header menus, a help menu, a text size, a « ⋯ » menu on the cards, a reorder mode, a search, a
 > barcode scan, a QR code and an easy-to-type address such as `wish.example.com/noel-lea` for each link), and the family sees a shared list or event in the public view, where
 > they reserve a gift, share any gift by giving part of it (up to its price, when it has one), chip in to a pool, and withdraw, with chips to keep what is still to give, one occasion, the cheapest first or their
@@ -70,6 +70,7 @@ server, not hidden in the page.
 | 🔀 **Carry on**          | Past lists stay as they were; send what is missing on to the next one.       |
 | 🧾 **My participations** | The lists you gave to, with what you gave, a tap away from your own.         |
 | 👵 **For every age**     | Large touch targets, bigger text on demand, help on every page, no password. |
+| 💌 **Invite the family** | An email, one button, and a relative has their account, without a password.  |
 | 💾 **Nothing to save**   | Every setting is saved as it changes: no « Save » button to forget.          |
 | 📱 **On the phone**      | Installs like an app; « Partager » from any shop adds a wish.                |
 | 📥 **Bring your lists**  | Import from Wishlistr, a CSV or JSON export, or a pasted list.               |

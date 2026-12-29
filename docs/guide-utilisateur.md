@@ -28,6 +28,12 @@ Sur la page « Se connecter », trois façons d'entrer, sans mot de passe :
 
 ![La page de connexion](images/app-sign-in.png)
 
+Votre compte se fait sur **invitation** : vous recevez un e-mail, vous touchez « Accepter
+l'invitation », puis « Commencer », et vous êtes chez vous. Si votre adresse n'a pas de compte, la page le dit : demandez
+une invitation à la personne qui gère Wishalia. C'est elle qui voit **« Inviter un proche »** dans son
+menu et ses réglages : un prénom, une adresse, et l'e-mail part. Pour voir une liste et offrir, aucun
+compte n'est nécessaire : le lien reçu suffit.
+
 ## Faire sa liste
 
 ### Ajouter une envie
@@ -108,7 +114,9 @@ tome a son prix, son lien, son image, et vos proches les offrent un par un.
 
 ### Reçu, archiver, supprimer
 
-Le **cadeau qui s'ouvre** dit qu'une envie a été reçue. Le menu **« ⋯ »** de la carte rassemble le reste : relire
+Le **cadeau qui s'ouvre** dit qu'une envie a été reçue. Sur une liste sans événement, Wishalia vous demande
+d'abord si vous l'avez vraiment reçue, car vous voyez ensuite qui vous l'a offerte. La question vient pour
+toutes les envies : elle ne dit pas si quelque chose est prévu. Le menu **« ⋯ »** de la carte rassemble le reste : relire
 son lien, l'archiver, la supprimer. La **boîte** archive une envie ou une liste : elle quitte
 la vue des proches et revient quand vous voulez. La **poubelle** la supprime : un message
 « Annuler » reste quelques secondes en bas de l'écran, pour la faire revenir si vous vous êtes
@@ -165,7 +173,8 @@ Une liste peut être **pour un événement** : dans ses réglages (la roue dent�
 liste » la rattache à un événement, ou en crée un pour elle. Toutes ses envies en font alors partie,
 et la date de l'événement devient la date de fin de la liste, affichée sous son nom avec un
 calendrier. L'événement passé, la liste est figée : transférez ce qui manque vers la liste de la
-prochaine occasion, une cagnotte pas encore remplie y continue.
+prochaine occasion, une cagnotte pas encore remplie y continue. On ne partage plus un événement passé, et on
+n'y invite plus personne.
 
 Un événement peut être **commun** à toute la famille : sur sa page, le bouton « inviter » donne un
 lien à envoyer à vos proches qui ont un compte. En l'ouvrant, ils rejoignent l'événement et y
@@ -186,6 +195,9 @@ secret vous-même.
 « Partage » crée un **lien** pour une liste ou un événement, au nom de qui le reçoit (« Mamie »,
 « Les cousins »). Envoyez-le par message ou par e-mail. Un lien se retire à tout moment, et il ne
 donne jamais accès à vos réglages.
+
+Vous avez perdu un lien ? **« Lien perdu ? »**, sur la page « Partager », vous en donne un nouveau. L'ancien ne
+marche plus : envoyez le nouveau à vos proches. Ce qu'ils ont offert reste.
 
 « Envoyer… » ouvre le menu de partage du téléphone (SMS, WhatsApp, e-mail…). Le bouton **QR code**
 montre un code à scanner avec l'appareil photo d'un proche, à imprimer ou à enregistrer comme image.

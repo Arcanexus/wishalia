@@ -3,7 +3,7 @@
   import { useI18n } from "@wishalia/ui/i18n.ts";
 
   /**
-   * The end of a long list drawn a part at a time (docs/performance.md): the next part comes as
+   * The end of a long list drawn a part at a time (docs/management-app.md): the next part comes as
    * the page scrolls near it, or with the button. Without JavaScript, the link draws them all.
    */
   let { left, step, onmore }: { left: number; step: number; onmore: () => void } = $props();

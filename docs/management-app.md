@@ -23,6 +23,9 @@ liste », to change it ([Pictures of the lists](list-pictures.md)).
 - **Single sign-on**, when `OIDC_ISSUER` is set: a « Se connecter avec … » button, named by
   `auth.oidc.name`. See [Authentication](authentication.md).
 
+An address without an account is told so in plain words. An owner invites a relative from the settings
+([Inviting a relative](authentication.md#inviting-a-relative)).
+
 A page opened without a session leads to `/connexion`, then back to that page once signed in (only
 a path of the app: never another site). « Se déconnecter », in the account menu at the top right of
 the bar, ends the session on the API.
@@ -46,7 +49,7 @@ The bar keeps the logo and the three places of the app on the left (« Mes liste
   on the device in `wishalia.text`, never with the account, see [Branding](branding.md#themes)). The choice in use is ticked and pressed for a screen reader. Each choice is a
   plain form to `/preferences`, kept with the account and on the device;
 - **the account** (the first letter of the person's name): their name and address, « Réglages du
-  compte » and « Se déconnecter ».
+  compte », « Inviter un proche » for an owner, and « Se déconnecter ».
 
 The menus open with a click, a tap or Entrée, and close with Échap (back on the icon), a click
 elsewhere or the focus going away; they also open without JavaScript. Every icon says its words in a
@@ -148,6 +151,11 @@ pasted with one wish per line. The page shows what it found, every wish ticked, 
 unticks what they leave out, then picks a list (a new one, named after the source's list, or one of
 theirs) and confirms. The list page then says how many came in. See [Importing a list](import.md).
 
+A list page starts with one row: the way back on the left, and on the right its icons, « Aperçu » (an
+eye), « Partager », « Réglages de la liste » (a cog) and « ⋯ » for the rest, transferring wishes and
+reading every link again. Its picture, its name and its end date come under it, then the quick add, so that the
+first wish shows without scrolling on a phone.
+
 A list page shows its items, newest first. Every card has the same grid: a square for its image,
 its name with what kind of gift it is, its price and the site of its link, then its icons, always
 in the same order and lined up from one card to the next. An item without an image keeps its
@@ -155,18 +163,26 @@ square, an empty frame, so that nothing moves; while its link is read, the squar
 icons stay in sight, each with its words in a tip, and the others wait in a menu:
 
 - a **gift that opens**, « Je l'ai reçu »: the item is received (none on a gift « À chaque
-  occasion », never received);
+  occasion », never received). On a list for no event whose secret lifts wish by wish, a dialog asks
+  first, since the owner then sees who gave it. It asks for every such item, given or not, and says
+  the same words: asking only for the given ones would tell which they are;
 - a **pencil**, « Modifier »: the item opens in place, under its card;
 - **three small rings**, « Plus d'actions »: a menu with « Recharger » for an item with a link (its
   link is read again, a new price, a better photo; what the person typed or sent stays, see
   [Reading a link again](enrichment.md#reading-a-link-again)), « Archiver », and « Supprimer », in
   the danger colour, with « Annuler » for a few seconds after
-  ([Archiving and deleting](archive-delete.md)). « Recharger les liens », next to the title, reads the whole
+  ([Archiving and deleting](archive-delete.md)). « Recharger les liens », in the list's own « ⋯ », reads the whole
   list again.
 
 Past three wishes, a **search** field (a magnifier) sits beside the list's title: it keeps the cards
 whose name, notes or volume names hold every word typed, without accents or case mattering, and says
 how many it found (« 2 envies sur 9 »). The cross empties it.
+
+A long list is drawn 60 items at a time: the next ones come as the page scrolls near them, or with
+« Voir … envies de plus ». The search still looks through all of them. Without JavaScript, that
+button shows the whole list (`?tout`).
+
+![The question before a secret lifts, on a phone](images/app-reveal-confirm.png)
 
 Over the image's corner, a small pencil leads to the item's images (a « + » on an empty frame), as
 the count of images sits over the other corner. Received and archived items wait under « Reçues et
@@ -194,7 +210,7 @@ added meanwhile (on this device or another) stays at the top, where a new wish l
 
 ### The preview
 
-The eye button next to the list's title (« Aperçu » in its tip), shows the list as the owner's relatives see it through a share
+The eye button at the top of the list (« Aperçu » in its tip), shows the list as the owner's relatives see it through a share
 link: the same cards, drawings and words, the list's theme, what is still to give first. The gifts
 on it are **made up** for the preview (« Camille (exemple) », « Hugo (exemple) », someone anonymous),
 and the page says so: they are built from the items alone, and the page never asks the API for a
@@ -205,8 +221,8 @@ left out; the page says they have one under each item.
 
 ### A list's settings
 
-« Réglages de la liste », the cog next to the list's title, opens under it (its link, `?reglages`,
-opens it without JavaScript too). What changes is saved as it changes. It reads from top to bottom,
+« Réglages de la liste », the cog at the top of the list, opens a page of its own,
+`/listes/<id>/reglages` (the former `?reglages` leads there). What changes is saved as it changes. It reads from top to bottom,
 the most used first and the dangerous last:
 
 1. **« Nom et partage »**, at the top, everything that makes the list and how it reaches the family:
@@ -230,8 +246,8 @@ the most used first and the dangerous last:
      reçue » (each item's secret lifts once it is received, the default) or « Quand je le décide »
      (the whole list at once). The choice is frozen once the secret is lifted. If the list is for an
      event, lifting that event's secret shows those made before too ([Events](events.md)).
-4. **« Événement de la liste »**: the event it is for, among those the person organises or joined,
-   « Détacher » (a broken link) to take it out, or « Créer un événement pour cette liste » (name,
+4. **« Événement de la liste »**: the event it is for, chosen among those to come that the
+   person organises or joined, or « Aucun événement » to take it out, saved at once; or « Créer un événement pour cette liste » (name,
    type, date, delay), which the list is then for at once. Every wish of the list is in its event,
    and the event's day is the list's end date, shown under its name with a calendar icon
    ([Events](events.md)).
@@ -337,8 +353,8 @@ An event's page shows:
 - **Its settings**, for the organiser, folded away and saved as they change. Once anyone lifted
   their secret, or once its day is over, the date and the delay no longer change.
 
-Once its day is over, its lists are frozen: nothing can be attached, added or taken out any more
-([Frozen lists](frozen-lists.md)).
+Once its day is over, its lists are frozen: nothing can be attached, added or taken out any more, and
+the page no longer offers to share it or to invite anyone ([Frozen lists](frozen-lists.md)).
 
 ![A Christmas event: its secret, its items, and the items to add](images/app-event-christmas.png)
 
@@ -360,7 +376,7 @@ other mode, what was given shows under each item marked received.
 ## Sharing
 
 « Partager » (`/partage`) makes one link per guest or per group, « Mamie », « Les cousins », for a
-list or an event. A list page (the share button, three linked dots, next to its title) and an event page lead there with that one already chosen. A link may
+list or an event. A list page (the share button, three linked dots, at its top) and an event page lead there with that one already chosen. A link may
 end on a chosen day; without one, it works until it is revoked.
 
 The link's address is shown **once**, right after it is made, with « Envoyer… » (a paper plane,
@@ -384,6 +400,15 @@ the easy-to-type address's. See [Easy-to-type addresses](addresses.md).
 
 ![The share links in dark mode: an easy-to-type address, and the field to choose one](images/app-share-address-dark.png)
 
+**« Lien perdu ? »** (an arrow turning), on an active link, gives it a new long address, shown at the
+top of the page like a new link's, once. The link stays the same: for the same people, until the same
+day, with its easy-to-type address and the gifts made through it. The former address stops working, and
+a guest without an account can no longer withdraw a gift made through it: the page says both before.
+
+![A lost link: what a new one changes](images/app-share-renew.png)
+
+A link to an event or a list whose day is over still shows it, and can only be revoked.
+
 « Révoquer » asks once more, then the guest's link answers like an unknown one, for good, and its
 easy-to-type address with it. Revoked and expired links wait folded at the bottom.
 
@@ -404,6 +429,9 @@ leads there:
 The device keeps a copy in its cookies (`wishalia.theme`, `wishalia.mode`, `wishalia.locale`), so
 that the sign-in page looks the same before the person signs in again. The sign-in page also has a
 button for the other language.
+
+**« Inviter un proche »**, for an owner of the server only, sends a relative the email that makes their
+account ([Inviting a relative](authentication.md#inviting-a-relative)).
 
 The **passkeys** (« Clés d'accès ») are listed with their name, the day they were added and whether
 the phone or computer's password manager syncs them on all its devices. « Ajouter une clé d'accès »
