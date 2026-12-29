@@ -177,6 +177,10 @@ export const eventRoutes: FastifyPluginAsync<ListDeps> = async (app, { db, now, 
           throw new HttpError(409, "would_lift_secret");
         }
       }
+      // Turned public, it would get a new link (docs/frozen-lists.md)
+      if (patch.visibility === "public" && membership.event.visibility !== "public") {
+        refuseOver(membership.event, at);
+      }
       const event = first(
         await tx.update(schema.events).set(patch).where(eq(schema.events.id, eventId)).returning(),
       );
@@ -198,6 +202,7 @@ export const eventRoutes: FastifyPluginAsync<ListDeps> = async (app, { db, now, 
     return db.transaction(async (tx) => {
       const membership = await membershipOf(tx, me, eventId);
       if (!canEditEvent(membership.role)) throw new HttpError(403, "organizer_only");
+      refuseOver(membership.event, at);
       const [open] = await tx
         .select({ id: schema.shareLinks.id })
         .from(schema.shareLinks)
@@ -392,6 +397,7 @@ export const eventRoutes: FastifyPluginAsync<ListDeps> = async (app, { db, now, 
     const me = userId(request);
     const membership = await membershipOf(db, me, eventId);
     if (!canEditEvent(membership.role)) throw new HttpError(403, "organizer_only");
+    refuseOver(membership.event, now());
     const token = newToken();
     await db
       .update(schema.events)
@@ -438,11 +444,15 @@ export const eventRoutes: FastifyPluginAsync<ListDeps> = async (app, { db, now, 
       visibility: event.visibility,
       organizer: { displayName: organizer?.displayName ?? "" },
       joined: member !== undefined && !member.leftAt,
+      /** Its day is over: nobody joins it any more. */
+      over: frozenBy(event, now()),
     };
   }
 
   /** Joins, or comes back after leaving: the secret then lifts by itself again. Twice changes nothing. */
-  async function join(tx: Tx, eventId: string, me: string) {
+  async function join(tx: Tx, event: EventRow, me: string) {
+    const eventId = event.id;
+    if (!(await preview(tx, event, me)).joined) refuseOver(event, now());
     await tx
       .insert(schema.eventMembers)
       .values({ eventId, userId: me })
@@ -470,7 +480,7 @@ export const eventRoutes: FastifyPluginAsync<ListDeps> = async (app, { db, now, 
   app.post("/events/join", async (request) => {
     const { token } = parse(invitationInput, request.body);
     const me = userId(request);
-    return db.transaction(async (tx) => join(tx, (await invited(tx, token)).id, me));
+    return db.transaction(async (tx) => join(tx, await invited(tx, token), me));
   });
 
   /** A public event, before joining it, from its open link or the home page's search. */
@@ -483,6 +493,6 @@ export const eventRoutes: FastifyPluginAsync<ListDeps> = async (app, { db, now, 
   app.post("/events/:eventId/join", async (request) => {
     const { eventId } = parse(eventParams, request.params);
     const me = userId(request);
-    return db.transaction(async (tx) => join(tx, (await joinable(tx, eventId)).id, me));
+    return db.transaction(async (tx) => join(tx, await joinable(tx, eventId), me));
   });
 };

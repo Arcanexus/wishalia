@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount, untrack } from "svelte";
+  import { onMount, tick, untrack } from "svelte";
   import { enhance } from "$app/forms";
 
   import { appMessages } from "@wishalia/i18n/messages/app";
@@ -20,10 +20,14 @@
   const m = $derived(appMessages(i18n.locale).share);
 
   const labels = $derived(new Map(Object.entries(data.labels)));
-  const targetOf = (link: ShareLink) =>
-    labels.get(link.scope === "list" ? `list:${link.listId}` : `event:${link.eventId}`) ?? m.deleted;
+  const valueOf = (link: ShareLink) =>
+    link.scope === "list" ? `list:${link.listId}` : `event:${link.eventId}`;
+  const targetOf = (link: ShareLink) => labels.get(valueOf(link)) ?? m.deleted;
   const active = $derived(data.links.filter((link) => link.active));
   const ended = $derived(data.links.filter((link) => !link.active));
+  /** What it shares still takes gifts: only then does it get a new way in (docs/frozen-lists.md). */
+  const open = (link: ShareLink) => data.targets.some((target) => target.value === valueOf(link));
+  let created = $state<HTMLElement>();
   const day = (iso: string) => i18n.fmt.date(iso);
 
   let copied = $state(false);
@@ -83,7 +87,7 @@
 <p class="muted intro">{m.intro}</p>
 
 {#if form && "created" in form && form.created}
-  <section class="card created" aria-labelledby="lien-cree">
+  <section class="card created" aria-labelledby="lien-cree" tabindex="-1" bind:this={created}>
     <h2 id="lien-cree">{m.linkFor(form.created.audience)}</h2>
     <p role="status">{m.copyNow}</p>
     <label for="lien" class="visually-hidden">{m.address}</label>
@@ -272,6 +276,9 @@
 {#if form && "revoke" in form && form.revoke && "error" in form.revoke}
   <p class="notice error" role="alert">{m.revokeFailed}</p>
 {/if}
+{#if form && "renew" in form && form.renew}
+  <p class="notice error" role="alert">{m.renewErrors[form.renew.error] ?? m.renewFailed}</p>
+{/if}
 
 <section aria-labelledby="actifs">
   <h2 id="actifs">{m.active(active.length)}</h2>
@@ -288,22 +295,49 @@
                 ? ` · ${m.expires(day(link.expiresAt))}`
                 : ""}
             </p>
-            {#key `${link.id}:${link.address}`}
-              <AddressEditor
-                uid="lien-{link.id}"
-                linkId={link.id}
-                current={link.address}
-                currentUrl={link.addressUrl}
-                suggestion={data.suggestions[
-                  link.scope === "list" ? `list:${link.listId}` : `event:${link.eventId}`
-                ] ?? ""}
-                {origin}
-                failure={failureFor(link.id)}
-                saved={savedFor(link.id)}
-                removed={removedFor(link.id)}
-              />
-            {/key}
+            {#if open(link)}
+              {#key `${link.id}:${link.address}`}
+                <AddressEditor
+                  uid="lien-{link.id}"
+                  linkId={link.id}
+                  current={link.address}
+                  currentUrl={link.addressUrl}
+                  suggestion={data.suggestions[valueOf(link)] ?? ""}
+                  {origin}
+                  failure={failureFor(link.id)}
+                  saved={savedFor(link.id)}
+                  removed={removedFor(link.id)}
+                />
+              {/key}
+            {:else}
+              <p class="muted meta with-icon"><Icon name="frozen" />{m.over}</p>
+            {/if}
           </div>
+          {#if open(link)}
+            <details class="revoke">
+              <summary><Icon name="reload" />{m.renew}</summary>
+              <form
+                method="POST"
+                action="?/renew"
+                use:enhance={() => {
+                  copied = false;
+                  return async ({ result, update }) => {
+                    await update();
+                    // The new link shows at the top of the page, once
+                    if (result.type === "success") {
+                      await tick();
+                      created?.scrollIntoView({ block: "start" });
+                      created?.focus({ preventScroll: true });
+                    }
+                  };
+                }}
+              >
+                <input type="hidden" name="id" value={link.id} />
+                <p>{m.renewHelp(link.audience)}</p>
+                <button type="submit">{m.renewFor(link.audience)}</button>
+              </form>
+            </details>
+          {/if}
           <details class="revoke">
             <summary>{m.revoke}</summary>
             <form method="POST" action="?/revoke" use:enhance>
@@ -509,6 +543,11 @@
   .meta {
     margin: 0.25rem 0 0;
   }
+  .with-icon {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+  }
   summary {
     min-height: 48px;
     display: flex;
@@ -517,6 +556,7 @@
     font-weight: 600;
   }
   .revoke summary {
+    gap: 0.5rem;
     padding: 0 1rem;
     border: 2px solid var(--border);
     border-radius: 10px;

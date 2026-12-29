@@ -108,7 +108,7 @@
     <h1>{event.name}</h1>
     <p class="muted when">{all.eventKinds[event.kind]} · {i18n.fmt.day(event.date)}</p>
   </div>
-  {#if !event.left}
+  {#if !event.left && !event.over}
     <a class="button secondary" href="{resolve('/(app)/partage')}?evenement={event.id}">
       {m.share}
     </a>
@@ -173,7 +173,7 @@
 {#if event.left}
   <p class="notice" role="status">{m.leftNote}</p>
   {@render secret()}
-  {#if event.visibility === "public"}
+  {#if event.visibility === "public" && !event.over}
     <form method="POST" action="?/rejoin" use:enhance>
       <button type="submit" class="secondary with-icon"><Icon name="people" />{m.rejoin}</button>
     </form>
@@ -214,6 +214,8 @@
       <p class="muted" role="status">{m.inviteStopped}</p>
     {:else if organizing && !event.over}
       <p class="muted small">{m.inviteHelp}</p>
+    {:else if organizing}
+      <p class="muted small with-icon"><Icon name="frozen" />{m.overNobody}</p>
     {/if}
     {#if inviteError}
       <p class="notice error" role="alert">{m.errors[inviteError] ?? m.failed}</p>
@@ -379,6 +381,7 @@
               name="visibility"
               value="public"
               checked={event.visibility === "public"}
+              disabled={event.over && event.visibility !== "public"}
               onchange={(change) => change.currentTarget.form?.requestSubmit()}
             />
             <span>
@@ -398,19 +401,21 @@
           <h3 id="evenement-lien">{m.openLink}</h3>
           <input class="address" readonly value={event.openUrl} aria-labelledby="evenement-lien" />
           <p class="muted small">{m.openLinkHelp}</p>
-          <h4>{ra.title}</h4>
-          {#key `${event.openAddress}`}
-            <AddressEditor
-              uid="evenement-{event.id}"
-              current={event.openAddress}
-              currentUrl={event.openAddressUrl}
-              suggestion={suggestAddress(event.name, me?.displayName ?? "") ?? ""}
-              origin={me?.publicOrigin ?? ""}
-              failure={addressFailure}
-              saved={Boolean(addressForm && "saved" in addressForm && addressForm.saved)}
-              removed={Boolean(addressForm && "removed" in addressForm && addressForm.removed)}
-            />
-          {/key}
+          {#if !event.over}
+            <h4>{ra.title}</h4>
+            {#key `${event.openAddress}`}
+              <AddressEditor
+                uid="evenement-{event.id}"
+                current={event.openAddress}
+                currentUrl={event.openAddressUrl}
+                suggestion={suggestAddress(event.name, me?.displayName ?? "") ?? ""}
+                origin={me?.publicOrigin ?? ""}
+                failure={addressFailure}
+                saved={Boolean(addressForm && "saved" in addressForm && addressForm.saved)}
+                removed={Boolean(addressForm && "removed" in addressForm && addressForm.removed)}
+              />
+            {/key}
+          {/if}
         </section>
       {/if}
     </details>

@@ -197,6 +197,8 @@ export interface Invitation {
   visibility: "private" | "public";
   organizer: { displayName: string };
   joined: boolean;
+  /** Its day is over: nobody joins it any more. */
+  over: boolean;
 }
 
 export interface HistoryEntry {

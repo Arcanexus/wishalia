@@ -13,7 +13,7 @@ import {
   setAddress,
 } from "../../addresses.js";
 import { membershipOf } from "../../events.js";
-import { refuseFrozen } from "../../frozen.js";
+import { refuseFrozen, refuseOver } from "../../frozen.js";
 import { first, HttpError, notFound, parse, userId } from "../../http.js";
 import { createRateLimiter } from "../../rate-limit.js";
 import {
@@ -126,7 +126,9 @@ export const shareLinkRoutes: FastifyPluginAsync<ShareDeps> = async (app, { conf
       await refuseFrozen(db, list.id, at);
     } else {
       // Any of the event's people may share it: the link shows everyone's lists (docs/events.md)
-      await membershipOf(db, ownerId, input.eventId);
+      const { event } = await membershipOf(db, ownerId, input.eventId);
+      // Over, it takes no new gift: the links it has keep showing it (docs/frozen-lists.md)
+      refuseOver(event, at);
     }
     const token = newToken();
     const row = first(
@@ -193,6 +195,38 @@ export const shareLinkRoutes: FastifyPluginAsync<ShareDeps> = async (app, { conf
     return row;
   };
 
+  /** Refuses (409) what only a list or an event that still takes gifts gets: a new way in. */
+  const refuseEnded = async (link: ShareLinkRow, at: Date) => {
+    if (link.listId) await refuseFrozen(db, link.listId, at);
+    if (link.eventId) refuseOver((await membershipOf(db, link.ownerId, link.eventId)).event, at);
+  };
+
+  /**
+   * A new long address for a link whose own was lost: only its hash is kept, so it cannot be shown
+   * again. Same link: for the same people, until the same day, with its readable address and every
+   * gift made through it. The former long address stops working. The answer carries the new one, once.
+   */
+  app.post("/share-links/:shareLinkId/renew", async (request, reply) => {
+    const link = await activeLink(request);
+    const at = now();
+    await refuseEnded(link, at);
+    const token = newToken();
+    const [row] = await db
+      .update(schema.shareLinks)
+      .set({ tokenHash: hashToken(token) })
+      // Revoked meanwhile: it stays so
+      .where(and(eq(schema.shareLinks.id, link.id), isNull(schema.shareLinks.revokedAt)))
+      .returning();
+    if (!row) throw notFound();
+    markDevice(request, reply);
+    const address = (await currentAddresses(db, [row.id])).get(row.id) ?? null;
+    return {
+      ...ownerShareLink(row, at, address, origin),
+      token,
+      url: new URL(`${SHARE_PATH}${token}`, config.PUBLIC_ORIGIN).toString(),
+    };
+  });
+
   /**
    * A readable address for the link (docs/addresses.md): « /noel-de-lea » opens what the link
    * opens. Changing it keeps the former one leading to it for a while.
@@ -202,7 +236,7 @@ export const shareLinkRoutes: FastifyPluginAsync<ShareDeps> = async (app, { conf
     const at = now();
     if (!addressLimiter.hit(userId(request), at).allowed) throw new HttpError(429, "rate_limited");
     const link = await activeLink(request);
-    if (link.listId) await refuseFrozen(db, link.listId, at);
+    await refuseEnded(link, at);
     const address = await db.transaction((tx) => setAddress(tx, link, typed, at));
     return ownerShareLink(link, at, address, origin);
   });

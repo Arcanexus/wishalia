@@ -23,7 +23,11 @@ describe("the share page", () => {
           { id: LIST, name: "Mes envies" },
           { id: "past", name: "Noël dernier", frozen: true },
         ]),
-      "GET /manage/events": () => json([{ id: EVENT, name: "Noël" }]),
+      "GET /manage/events": () =>
+        json([
+          { id: EVENT, name: "Noël", over: false },
+          { id: "old", name: "Pâques", over: true },
+        ]),
     });
     const targets = [
       { value: `list:${LIST}`, label: "Liste « Mes envies »" },
@@ -38,6 +42,8 @@ describe("the share page", () => {
       labels: {
         ...Object.fromEntries(targets.map(({ value, label }) => [value, label])),
         "list:past": "Liste « Noël dernier »",
+        // Nor an event over
+        "event:old": "Événement « Pâques »",
       },
       preset: `list:${LIST}`,
       // The easy-to-type address each one suggests: its name and the owner's first name
@@ -45,6 +51,7 @@ describe("the share page", () => {
         [`list:${LIST}`]: "mes-envies-lea",
         "list:past": "noel-dernier-lea",
         [`event:${EVENT}`]: "noel-lea",
+        "event:old": "paques-lea",
       },
       publicOrigin: "https://wishalia.test",
     });
@@ -133,6 +140,40 @@ describe("the share page", () => {
     expect((await send("")).value).toMatchObject({ status: 502, data: { create: { error: "unknown" } } });
     answer = () => json({ error: "unauthenticated" }, 401);
     expect((await send("")).thrown).toMatchObject({ status: 303, location: "/connexion?retour=%2Fpartage" });
+  });
+
+  it("gives a new link for a lost one, once, with its readable address, and marks this device", async () => {
+    const renewed = {
+      id: LINK,
+      audience: "Mamie",
+      address: "pour-mamie",
+      addressUrl: "https://wishalia.test/pour-mamie",
+      url: "https://wishalia.test/s/new",
+    };
+    fakeApi({
+      [`POST /manage/share-links/${LINK}/renew`]: () =>
+        json(renewed, 200, { "set-cookie": "__Secure-wishalia.owner_device=m; Path=/; HttpOnly; Secure" }),
+    });
+    const { event, setCookies } = fakeEvent({ form: { id: LINK } });
+    expect((await run(actions.renew, event)).value).toMatchObject({
+      created: {
+        id: LINK,
+        audience: "Mamie",
+        url: "https://wishalia.test/s/new",
+        readable: { address: "pour-mamie", url: "https://wishalia.test/pour-mamie" },
+        qr: { path: expect.any(String) },
+      },
+    });
+    expect(setCookies).toHaveLength(1);
+  });
+
+  it("says why a lost link gets no new one", async () => {
+    const renew = async (id = LINK) => await run(actions.renew, fakeEvent({ form: { id } }).event);
+    fakeApi({ [`POST /manage/share-links/${LINK}/renew`]: () => json({ error: "event_over" }, 409) });
+    expect((await renew()).value).toMatchObject({ status: 409, data: { renew: { error: "event_over" } } });
+    expect((await renew("nope")).value).toMatchObject({ status: 400 });
+    fakeApi({ [`POST /manage/share-links/${LINK}/renew`]: () => json({ error: "unauthenticated" }, 401) });
+    expect((await renew()).thrown).toMatchObject({ status: 303, location: "/connexion?retour=%2Fpartage" });
   });
 
   it("revokes a link for good", async () => {

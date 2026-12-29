@@ -4,8 +4,7 @@ import { appMessages } from "@wishalia/i18n/messages/app";
 
 import { removeAddress, saveAddress, sendAddress } from "#lib/server/addresses.ts";
 import { apiFetch, apiJson, forwardSetCookies } from "#lib/server/api.ts";
-import { qrPath } from "#lib/server/qr.ts";
-import { revokeShareLink } from "#lib/server/share-links.ts";
+import { renewShareLink, revokeShareLink, shownOnce } from "#lib/server/share-links.ts";
 import type { CreatedShareLink, List, ShareLink, WishEvent } from "#lib/types.ts";
 
 import type { Actions, PageServerLoad } from "./$types";
@@ -42,10 +41,10 @@ export const load: PageServerLoad = async (event) => {
     ...events.map((wishEvent) => ({
       value: `event:${wishEvent.id}`,
       label: m.targetEvent(wishEvent.name),
-      frozen: false,
+      frozen: wishEvent.over,
     })),
   ];
-  // A frozen list keeps the links it has, without a new one (docs/frozen-lists.md)
+  // A frozen list and an event over keep the links they have, without a new one (docs/frozen-lists.md)
   const targets = shared.filter((one) => !one.frozen).map(({ value, label }) => ({ value, label }));
   return {
     links,
@@ -112,19 +111,11 @@ export const actions: Actions = {
         addressError = { error, typed, suggestions };
       }
     }
-    const shown = readable?.url ?? payload.url;
-    // Shown once, as the address: a QR code to scan from a phone, or to print for a grandparent
-    return {
-      created: {
-        id: payload.id,
-        audience: payload.audience,
-        url: payload.url,
-        readable,
-        addressError,
-        qr: qrPath(shown),
-      },
-    };
+    return { created: shownOnce(payload, readable, addressError) };
   },
+
+  /** A new long address for a link whose own was lost; the former one stops working. */
+  renew: (event) => renewShareLink(event),
 
   /** Final: the guest's link then answers like an unknown one. */
   revoke: (event) => revokeShareLink(event),

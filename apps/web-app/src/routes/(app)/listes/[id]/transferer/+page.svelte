@@ -226,11 +226,9 @@
   .top h2 {
     margin-right: auto;
   }
-  .count,
-  .help {
+  .count {
     margin: 0;
   }
-  .help,
   .small,
   .way p {
     font-size: 0.95rem;
