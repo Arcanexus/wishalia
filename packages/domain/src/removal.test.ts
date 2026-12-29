@@ -43,6 +43,17 @@ describe("goneGift", () => {
     expect(goneGift({ status: "archived", deletedAt, contribution: unknown }, now)).toBeNull();
   });
 
+  it("says the item goes on elsewhere, its list deleted or not", () => {
+    const deletedAt = new Date("2026-11-30T08:00:00Z");
+    const on = { status: "archived" as const, contribution: active, continued: true };
+    expect(goneGift({ ...on, deletedAt }, now)).toBe("moved");
+    expect(goneGift({ ...on, deletedAt: null }, now)).toBe("moved");
+    // Still on its frozen list: nothing left
+    expect(goneGift({ ...on, status: "open", deletedAt: null }, now)).toBeNull();
+    const withdrawn = { status: "withdrawn" as const, withdrawnAt: now };
+    expect(goneGift({ ...on, deletedAt: null, contribution: withdrawn }, now)).toBeNull();
+  });
+
   it("stops telling after the notice days", () => {
     const deletedAt = new Date(now.getTime() - (DELETED_NOTICE_DAYS + 1) * 86_400_000);
     const cancelled = { status: "withdrawn" as const, withdrawnAt: deletedAt };

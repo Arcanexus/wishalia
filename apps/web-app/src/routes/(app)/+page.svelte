@@ -9,6 +9,7 @@
   import Icon from "@wishalia/ui/Icon.svelte";
   import ListBadge from "@wishalia/ui/ListBadge.svelte";
   import IconButton from "#lib/IconButton.svelte";
+  import NewListFields from "#lib/NewListFields.svelte";
   import QuickAdd from "#lib/QuickAdd.svelte";
 
   import type { PageProps } from "./$types";
@@ -45,7 +46,8 @@
   <p class="notice error" role="alert">{removal.failed}</p>
 {/if}
 
-<QuickAdd listName={data.lists[0]?.name ?? null} result={form?.add ?? null} />
+<!-- The quick add goes to the first list that still changes (docs/frozen-lists.md) -->
+<QuickAdd listName={data.lists.find((list) => !list.frozen)?.name ?? null} result={form?.add ?? null} />
 
 <section aria-labelledby="listes-titre">
   <h2 id="listes-titre">{m.title}</h2>
@@ -66,7 +68,15 @@
                   class="muted ends"
                   title="{list.event.name} · {appMessages(i18n.locale).listEvent.endTip}"
                 >
-                  <Icon name="calendar" size="1rem" /><span>{i18n.fmt.shortDay(list.event.date)}</span>
+                  {#if list.frozen}
+                    {@const state = appMessages(i18n.locale).frozen.state}
+                    <span class="state" role="img" aria-label={state} title={state}>
+                      <Icon name="frozen" size="1rem" />
+                    </span>
+                  {:else}
+                    <Icon name="calendar" size="1rem" />
+                  {/if}
+                  <span>{i18n.fmt.shortDay(list.event.date)}</span>
                 </span>
               {/if}
             </span>
@@ -77,23 +87,18 @@
     </ul>
   {/if}
 
-  <form method="POST" action="?/createList" use:enhance class="create">
-    <label for="nouvelle-liste">{m.newList}</label>
-    <div class="row">
-      <input
-        id="nouvelle-liste"
-        name="name"
-        required
-        maxlength="100"
-        placeholder={m.newListPlaceholder}
-        value={form?.createList?.name ?? ""}
+  <details class="card create" open={data.lists.length === 0 || Boolean(form?.createList)}>
+    <summary><Icon name="plus" />{m.newList}</summary>
+    <form method="POST" action="?/createList" use:enhance>
+      <NewListFields
+        events={data.events}
+        values={form?.createList?.values ?? null}
+        error={form?.createList?.about === "list" ? (form.createList.error ?? null) : null}
+        eventError={form?.createList?.about === "event" ? (form.createList.error ?? null) : null}
       />
       <button type="submit"><Icon name="plus" />{m.create}</button>
-    </div>
-    {#if form?.createList?.error}
-      <p class="notice error" role="alert">{m.invalidName}</p>
-    {/if}
-  </form>
+    </form>
+  </details>
 
   <p class="import">
     {m.importQuestion}
@@ -228,16 +233,25 @@
     font-weight: 800;
     font-size: 1.2rem;
   }
-  .row {
+  .state {
+    display: inline-flex;
+  }
+  .create {
+    padding: 0.5rem 1rem;
+  }
+  .create summary {
     display: flex;
+    align-items: center;
     gap: 0.5rem;
+    min-height: 48px;
+    cursor: pointer;
+    font-weight: 600;
   }
-  .row input {
-    flex: 1;
-    min-width: 0;
+  .create form {
+    margin: 0.5rem 0;
   }
-  .error {
-    margin-top: 0.75rem;
+  .create button {
+    margin-top: 1rem;
   }
   .import {
     margin-top: 1.5rem;
@@ -337,10 +351,5 @@
   .buttons {
     display: flex;
     gap: 0.5rem;
-  }
-  @media (max-width: 30rem) {
-    .row {
-      flex-direction: column;
-    }
   }
 </style>

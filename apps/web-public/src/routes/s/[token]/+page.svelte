@@ -204,7 +204,7 @@
       </form>
       <p class="muted small">{m.unfoldWarning(owner)}</p>
     </section>
-  {:else if view.event && !view.event.open}
+  {:else if (view.event ?? listEvent)?.open === false}
     <p class="notice">{m.eventPast}</p>
   {:else if openEvents.length > 0 && view.scope === "list"}
     <p class="muted">

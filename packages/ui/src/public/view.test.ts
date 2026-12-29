@@ -183,6 +183,8 @@ describe("giving helpers", () => {
     expect(canGive(item(), { viewer: "guest", event: { ...event, open: false } })).toBe(false);
     // The viewer's own item on an event shared with others (docs/events.md)
     expect(canGive(item({ own: true }), guest)).toBe(false);
+    // Its list is frozen: the event is over (docs/frozen-lists.md)
+    expect(canGive(item({ closed: true }), guest)).toBe(false);
   });
 
   it("names the button after the item", () => {

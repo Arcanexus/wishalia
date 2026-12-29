@@ -22,7 +22,7 @@ export const load: PageServerLoad = async (event) => {
   // From a list or an event page: that one is chosen already
   const liste = event.url.searchParams.get("liste");
   const evenement = event.url.searchParams.get("evenement");
-  const preset = evenement ? `event:${evenement}` : liste ? `list:${liste}` : null;
+  const asked = evenement ? `event:${evenement}` : liste ? `list:${liste}` : null;
   const m = appMessages(event.locals.locale).share;
   // The readable address each target suggests (docs/addresses.md): its name, then the owner's
   const { me } = await event.parent();
@@ -33,18 +33,27 @@ export const load: PageServerLoad = async (event) => {
   const suggestions = Object.fromEntries(
     [...names].map(([target, name]) => [target, suggestAddress(name, me.displayName) ?? ""]),
   );
+  const shared = [
+    ...lists.map((list) => ({
+      value: `list:${list.id}`,
+      label: m.targetList(list.name),
+      frozen: list.frozen,
+    })),
+    ...events.map((wishEvent) => ({
+      value: `event:${wishEvent.id}`,
+      label: m.targetEvent(wishEvent.name),
+      frozen: false,
+    })),
+  ];
+  // A frozen list keeps the links it has, without a new one (docs/frozen-lists.md)
+  const targets = shared.filter((one) => !one.frozen).map(({ value, label }) => ({ value, label }));
   return {
     links,
     suggestions,
     publicOrigin: me.publicOrigin,
-    targets: [
-      ...lists.map((list) => ({ value: `list:${list.id}`, label: m.targetList(list.name) })),
-      ...events.map((wishEvent) => ({
-        value: `event:${wishEvent.id}`,
-        label: m.targetEvent(wishEvent.name),
-      })),
-    ],
-    preset,
+    targets,
+    labels: Object.fromEntries(shared.map(({ value, label }) => [value, label])),
+    preset: targets.some((one) => one.value === asked) ? asked : null,
   };
 };
 

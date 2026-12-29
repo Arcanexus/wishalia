@@ -18,7 +18,11 @@ describe("the share page", () => {
   it("lists the links and what can be shared, with the list or event it comes from chosen", async () => {
     fakeApi({
       "GET /manage/share-links": () => json([{ id: LINK }]),
-      "GET /manage/lists": () => json([{ id: LIST, name: "Mes envies" }]),
+      "GET /manage/lists": () =>
+        json([
+          { id: LIST, name: "Mes envies" },
+          { id: "past", name: "Noël dernier", frozen: true },
+        ]),
       "GET /manage/events": () => json([{ id: EVENT, name: "Noël" }]),
     });
     const targets = [
@@ -29,10 +33,19 @@ describe("the share page", () => {
       (await run(load, fakeEvent({ url: `https://app.test/partage?liste=${LIST}` }).event)).value,
     ).toEqual({
       links: [{ id: LINK }],
+      // A frozen list takes no new link, but the ones it has keep their name (docs/frozen-lists.md)
       targets,
+      labels: {
+        ...Object.fromEntries(targets.map(({ value, label }) => [value, label])),
+        "list:past": "Liste « Noël dernier »",
+      },
       preset: `list:${LIST}`,
       // The easy-to-type address each one suggests: its name and the owner's first name
-      suggestions: { [`list:${LIST}`]: "mes-envies-lea", [`event:${EVENT}`]: "noel-lea" },
+      suggestions: {
+        [`list:${LIST}`]: "mes-envies-lea",
+        "list:past": "noel-dernier-lea",
+        [`event:${EVENT}`]: "noel-lea",
+      },
       publicOrigin: "https://wishalia.test",
     });
     const fromEvent = await run(

@@ -167,7 +167,7 @@ export function unitsLeft(item: PublicItem): number {
 
 /** Whether a guest can still give this item something. */
 export function canGive(item: PublicItem, view: { viewer: string; event: PublicEvent | null }): boolean {
-  if (view.viewer === "owner" || item.own || item.status !== "open") return false;
+  if (view.viewer === "owner" || item.own || item.closed || item.status !== "open") return false;
   if (view.event && !view.event.open) return false;
   if (sharing(item)) return item.funding?.state !== "complete";
   return item.kind === "pool" || unitsLeft(item) > 0;

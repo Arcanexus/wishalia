@@ -50,12 +50,12 @@ export const load: PageServerLoad = async (event) => {
     ...lists.map((list) => apiJson<Item[]>(event, `/manage/lists/${list.id}/items`)),
   ]);
   const chosen = new Set(selected.map((item) => item.id));
-  // What can still be chosen: the open items of each list, not already in the event
-  const choices = lists
+  // What can still be chosen, until its day is over (docs/frozen-lists.md): the open items of each list, not already in the event
+  const choices = (found.over ? [] : lists)
     .map((list, index) => ({
       list: { id: list.id, name: list.name },
       // A volume comes with its series, never alone (docs/series.md)
-      items: (byList[index] ?? []).filter(
+      items: (list.frozen ? [] : (byList[index] ?? [])).filter(
         (item) => item.status === "open" && !item.parentId && !chosen.has(item.id),
       ),
     }))
@@ -80,8 +80,8 @@ export const load: PageServerLoad = async (event) => {
   }
 
   // The lists that may join it: the person's others, whatever event they are for now
-  const attachable = lists
-    .filter((list) => list.event?.id !== id)
+  const attachable = (found.over ? [] : lists)
+    .filter((list) => list.event?.id !== id && !list.frozen)
     .map((list) => ({ id: list.id, name: list.name, event: list.event?.name ?? null }));
   const listNames = Object.fromEntries(lists.map((list) => [list.id, list.name]));
   return { event: found, selected, choices, given, attachable, listNames };

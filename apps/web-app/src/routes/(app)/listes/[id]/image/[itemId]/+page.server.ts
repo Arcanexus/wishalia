@@ -1,4 +1,4 @@
-import { error } from "@sveltejs/kit";
+import { error, redirect } from "@sveltejs/kit";
 import { appMessages } from "@wishalia/i18n/messages/app";
 
 import { ApiError, apiJson } from "#lib/server/api.ts";
@@ -37,7 +37,10 @@ export const load: PageServerLoad = async (event) => {
   // The address names the list too: an item of another list is not found here
   if (item.listId !== id) error(404, appMessages(event.locals.locale).missing.item);
   // The list's forced theme colours this page too, as the list's own (docs/branding.md)
-  event.locals.listTheme = lists.find((list) => list.id === id)?.theme ?? null;
+  const list = lists.find((candidate) => candidate.id === id);
+  // Its wishes keep their images once it is frozen (docs/frozen-lists.md)
+  if (list?.frozen) redirect(303, `/listes/${id}`);
+  event.locals.listTheme = list?.theme ?? null;
   return { item, images };
 };
 

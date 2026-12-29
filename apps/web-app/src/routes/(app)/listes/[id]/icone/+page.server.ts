@@ -1,4 +1,4 @@
-import { error } from "@sveltejs/kit";
+import { error, redirect } from "@sveltejs/kit";
 import { appMessages } from "@wishalia/i18n/messages/app";
 
 import { apiJson } from "#lib/server/api.ts";
@@ -12,6 +12,8 @@ export const load: PageServerLoad = async (event) => {
   const lists = await apiJson<List[]>(event, "/manage/lists");
   const list = lists.find((candidate) => candidate.id === event.params.id);
   if (!list) error(404, appMessages(event.locals.locale).missing.list);
+  // A frozen list keeps its picture (docs/frozen-lists.md)
+  if (list.frozen) redirect(303, `/listes/${list.id}`);
   // The list's forced theme colours this page too: its icons are seen as the guests see them
   event.locals.listTheme = list.theme;
   return { list };

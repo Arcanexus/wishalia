@@ -308,6 +308,7 @@ export const app = {
       secret_already_lifted: "Le secret est levé : il ne se referme plus.",
       reveal_on_received: "Cette liste lève le secret à la réception de chaque envie.",
       confirm: "Cochez la case pour confirmer.",
+      list_frozen: "L'événement de la liste est passé : elle ne change plus.",
     } as Record<string, string>,
     failed: "Le changement n'a pas abouti. Réessayez dans un instant.",
     name: "Nom",
@@ -403,26 +404,74 @@ export const app = {
     added: (title: string) => `« ${title} » est ajouté à la série.`,
     failed: "Ce changement de la série n'a pas abouti. Réessayez dans un instant.",
   },
-  /** Moving or copying a wish to another list (docs/move-copy.md). */
+  /** Sending wishes to another list, or copying them there (docs/move-copy.md). */
   transfer: {
-    open: "Vers une autre liste",
-    openLabel: (title: string) => `Déplacer ou dupliquer « ${title} » vers une autre liste`,
-    title: (title: string) => `Où envoyer « ${title} » ?`,
+    open: "Transférer ou dupliquer",
+    openLabel: (title: string) => `Transférer ou dupliquer « ${title} » vers une autre liste`,
+    several: {
+      label: "Transférer ou dupliquer des envies vers une autre liste",
+      tip: "Transférer des envies",
+    },
+    title: "Transférer ou dupliquer des envies",
+    back: (list: string) => `Retour à « ${list} »`,
+    wishes: "Les envies",
+    all: "Tout sélectionner",
+    selected: (n: number) =>
+      n === 0 ? "Aucune envie choisie" : n === 1 ? "1 envie choisie" : `${n} envies choisies`,
+    incomplete: "Les envies dont le cadeau est déjà complet ne sont pas proposées.",
+    none: "Aucune envie à transférer dans cette liste.",
     legend: "Vers la liste",
     here: (name: string) => `${name} (cette liste)`,
-    move: "Déplacer",
-    moveLabel: (title: string) => `Déplacer « ${title} » vers la liste choisie`,
+    newList: "Une nouvelle liste",
+    move: "Transférer",
     moveHelp:
-      "L'envie part avec tout : ce qui a déjà été offert ou réservé, ses images et ses tomes. Une cagnotte continue là où elle en est.",
+      "Les envies partent avec tout : ce qui a déjà été offert ou réservé, leur historique, leurs images et leurs tomes.",
+    moveFrozenHelp:
+      "Les envies continuent dans l'autre liste avec ce qui a déjà été offert et leur historique. Cette liste les garde telles qu'elles sont, pour archive.",
     copy: "Dupliquer",
-    copyLabel: (title: string) => `Dupliquer « ${title} » dans la liste choisie`,
-    copyHelp: "Une copie avec les mêmes informations et images, sans rien d'offert. L'original reste ici.",
-    sameList: "Elle est déjà dans cette liste : choisissez-en une autre pour la déplacer.",
-    cancel: "Annuler",
-    moved: (title: string, list: string) => `« ${title} » est maintenant dans « ${list} ».`,
-    copied: (title: string, list: string) => `« ${title} » est dupliquée dans « ${list} ».`,
+    copyHelp:
+      "Des copies avec les mêmes informations et images, sans rien d'offert. Les originaux restent ici.",
+    done: (how: "move" | "copy", n: number, list: string) =>
+      how === "move"
+        ? n === 1
+          ? `L'envie est transférée dans « ${list} ».`
+          : `${n} envies sont transférées dans « ${list} ».`
+        : n === 1
+          ? `L'envie est dupliquée dans « ${list} ».`
+          : `${n} envies sont dupliquées dans « ${list} ».`,
     seeList: (list: string) => `Voir « ${list} »`,
-    failed: "L'envie n'a pas pu être envoyée. Réessayez dans un instant.",
+    continuedIn: (list: string) => `Continue dans « ${list} »`,
+    continues: (list: string) => `Suite de « ${list} »`,
+    copiedFrom: (list: string) => `Copiée depuis « ${list} »`,
+    errors: {
+      no_item: "Choisissez au moins une envie.",
+      no_list: "Choisissez la liste où les envoyer.",
+      same_list: "Ces envies sont déjà dans cette liste : choisissez-en une autre pour les transférer.",
+      list_frozen:
+        "L'événement de cette liste est passé : elle n'accepte plus d'envie. Choisissez-en une autre.",
+      event_over: "Cet événement est déjà passé : choisissez-en un à venir.",
+      not_open: "Une de ces envies est déjà reçue ou archivée : seules les autres se transfèrent.",
+      nothing_to_transfer: "Tous les tomes de cette série sont déjà reçus ou transférés.",
+      changed_meanwhile: "Une de ces envies vient de changer. Vérifiez votre choix, puis réessayez.",
+      not_found: "Une de ces envies, la liste ou l'événement n'existe plus. Rechargez la page.",
+    } as Record<string, string>,
+    failed: "Les envies n'ont pas pu être envoyées. Réessayez dans un instant.",
+  },
+  /** A list whose event is over (docs/frozen-lists.md). */
+  frozen: {
+    state: "Liste figée : son événement est passé",
+    notice:
+      "Son événement est passé : cette liste est figée et ne change plus. Vous pouvez encore cocher ce que vous avez reçu, et transférer le reste vers une autre liste.",
+    settings:
+      "Son nom, son image, son thème et son partage ne changent plus. Vous pouvez toujours l'archiver, la restaurer ou la supprimer.",
+    event: "Cet événement est passé : ses listes sont figées, avec leurs envies.",
+  },
+  /** A new list, with its event when it is for one (docs/events.md). */
+  newList: {
+    name: "Nom de la liste",
+    event: "Événement de la liste (facultatif)",
+    none: "Aucun événement",
+    create: "Créer un nouvel événement…",
   },
   removal: {
     itemTitle: (title: string) => `Supprimer « ${title} » ?`,
@@ -656,6 +705,7 @@ export const app = {
     seeNow: "Voir maintenant",
     errors: {
       not_found: "Cet événement n'existe plus. Rechargez la page.",
+      event_over: "Cet événement est passé : choisissez-en un à venir.",
     } as Record<string, string>,
   },
   joinEvent: {
@@ -681,6 +731,7 @@ export const app = {
       secret_already_lifted: "Le secret est levé : la date et le délai ne changent plus.",
       would_lift_secret:
         "Cette date ou ce délai lèverait tout de suite le secret de chacun. Choisissez un jour à venir, ou un délai plus long.",
+      event_over: "Cet événement est déjà passé : choisissez un jour à venir.",
     } as Record<string, string>,
     failed: "L'enregistrement n'a pas abouti. Réessayez.",
     name: "Nom",
@@ -735,6 +786,8 @@ export const app = {
       secret_already_lifted: "Quelqu'un a levé son secret : la date et le délai ne changent plus.",
       organizer_cannot_leave: "La personne qui organise l'événement ne peut pas le quitter.",
       event_not_public: "Rendez d'abord l'événement public.",
+      event_over: "Cet événement est passé : il ne change plus.",
+      list_frozen: "L'événement de cette liste est passé : elle ne change plus.",
     } as Record<string, string>,
     theWish: "L'envie",
     added: (title: string) => `« ${title} » est ajoutée à l'événement.`,

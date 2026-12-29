@@ -120,7 +120,7 @@
     <span class="muted through">
       <Icon name="list" />{m.throughList(data.listNames[item.listId] ?? "")}
     </span>
-  {:else}
+  {:else if !event.over}
     <form method="POST" action="?/removeItem" use:enhance>
       <input type="hidden" name="itemId" value={item.id} />
       <button type="submit" class="secondary" aria-label={m.removeLabel(item.title)}>
@@ -181,7 +181,7 @@
   <section class="card people" aria-labelledby="personnes-titre">
     <div class="row">
       <h2 id="personnes-titre"><Icon name="people" />{m.people}</h2>
-      {#if organizing}
+      {#if organizing && !event.over}
         <form method="POST" action="?/invite" use:enhance>
           <IconButton icon="invite" label={m.invite.label} tip={m.invite.tip} />
         </form>
@@ -211,7 +211,7 @@
       </div>
     {:else if form?.invite && "stopped" in form.invite}
       <p class="muted" role="status">{m.inviteStopped}</p>
-    {:else if organizing}
+    {:else if organizing && !event.over}
       <p class="muted small">{m.inviteHelp}</p>
     {/if}
     {#if inviteError}
@@ -234,7 +234,11 @@
 
   <section aria-labelledby="listes-titre" class="lists">
     <h2 id="listes-titre">{m.lists}</h2>
-    <p class="muted small">{m.listsHelp}</p>
+    {#if event.over}
+      <p class="muted small with-icon"><Icon name="frozen" />{all.frozen.event}</p>
+    {:else}
+      <p class="muted small">{m.listsHelp}</p>
+    {/if}
     {#if event.lists.length === 0}
       <p class="muted">{m.noLists}</p>
     {:else}
@@ -244,10 +248,12 @@
             <a class="title" href={resolve("/(app)/listes/[id]", { id: list.id })}>
               <Icon name="list" />{list.name}
             </a>
-            <form method="POST" action="?/detachList" use:enhance>
-              <input type="hidden" name="listId" value={list.id} />
-              <IconButton icon="unlink" label={m.detach.label(list.name)} tip={m.detach.tip} />
-            </form>
+            {#if !event.over}
+              <form method="POST" action="?/detachList" use:enhance>
+                <input type="hidden" name="listId" value={list.id} />
+                <IconButton icon="unlink" label={m.detach.label(list.name)} tip={m.detach.tip} />
+              </form>
+            {/if}
           </li>
         {/each}
       </ul>
@@ -409,21 +415,22 @@
     </details>
   {:else}
     <p class="muted small settings">{m.organizerOnly}</p>
-    <details class="card leave" open={Boolean(leaveError)}>
-      <summary><Icon name="leave" />{m.leave}</summary>
-      <p>{m.leaveHelp}</p>
-      <p class="muted small">{event.visibility === "public" ? m.leavePublic : m.leavePrivate}</p>
-      <form method="POST" action="?/leave" use:enhance>
-        <label class="check">
-          <input type="checkbox" name="confirm" value="oui" required />
-          <span>{m.leaveConfirm}</span>
-        </label>
-        <button type="submit" class="danger with-icon"><Icon name="leave" />{m.leave}</button>
-      </form>
-      {#if leaveError}
-        <p class="notice error" role="alert">{m.errors[leaveError] ?? m.failed}</p>
-      {/if}
-    </details>
+    <!-- Its lists stay with it once it is over: there is nothing left to leave with -->
+    {#if !event.over}<details class="card leave" open={Boolean(leaveError)}>
+        <summary><Icon name="leave" />{m.leave}</summary>
+        <p>{m.leaveHelp}</p>
+        <p class="muted small">{event.visibility === "public" ? m.leavePublic : m.leavePrivate}</p>
+        <form method="POST" action="?/leave" use:enhance>
+          <label class="check">
+            <input type="checkbox" name="confirm" value="oui" required />
+            <span>{m.leaveConfirm}</span>
+          </label>
+          <button type="submit" class="danger with-icon"><Icon name="leave" />{m.leave}</button>
+        </form>
+        {#if leaveError}
+          <p class="notice error" role="alert">{m.errors[leaveError] ?? m.failed}</p>
+        {/if}
+      </details>{/if}
   {/if}
 {/if}
 

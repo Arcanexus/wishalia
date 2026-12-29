@@ -283,18 +283,27 @@ describe("the app pages", () => {
       "GET /manage/lists": () => json([list()]),
       "POST /manage/lists": (body) => json(list(body as object), 201),
       "GET /manage/participations": () => json([{ key: "l", name: "Noël de Léa", gifts: [] }]),
+      "GET /manage/events": () =>
+        json([
+          { id: "e1", name: "Noël", kind: "christmas", date: "2026-12-25", over: false, left: false },
+          { id: "e2", name: "Noël dernier", kind: "christmas", date: "2025-12-25", over: true, left: false },
+          { id: "e3", name: "Quitté", kind: "other", date: "2027-01-01", over: false, left: true },
+        ]),
     });
     expect((await run(home, fakeEvent().event)).value).toEqual({
       lists: [list()],
       archived: [list()],
       // The lists of others where the person gave (docs/participations.md)
       participations: [{ key: "l", name: "Noël de Léa", gifts: [] }],
+      // The events a new list can be for: never a past one, nor one the person left
+      events: [{ id: "e1", name: "Noël", kind: "christmas", date: "2026-12-25" }],
     });
     // The archived lists come apart, to restore or delete them
     expect(api.calls.filter((call) => call.method === "GET").map((call) => call.path)).toEqual([
       "/manage/lists",
       "/manage/lists",
       "/manage/participations",
+      "/manage/events",
     ]);
     const created = await run(homeActions.createList, fakeEvent({ form: { name: " Noël " } }).event);
     expect(created.thrown).toMatchObject({ status: 303, location: `/listes/${LIST}` });
@@ -309,9 +318,42 @@ describe("the app pages", () => {
     expect((await run(homeActions.createList, fakeEvent({ form: { name: "x" } }).event)).value).toMatchObject(
       {
         status: 400,
-        data: { createList: { error: "invalid_request", name: "x" } },
+        data: { createList: { error: "invalid_request", about: "list", values: { name: "x" } } },
       },
     );
+  });
+
+  it("make a list for an event there is, or with a new one, and say what is wrong with it", async () => {
+    const api = fakeApi({ "POST /manage/lists": (body) => json(list(body as object), 201) });
+    const make = (form: Record<string, string>) => run(homeActions.createList, fakeEvent({ form }).event);
+    await make({ name: "Noël", eventId: ITEM });
+    expect(api.calls.at(-1)?.body).toEqual({ name: "Noël", eventId: ITEM });
+    const event = {
+      "event.name": "Noël 2027",
+      "event.kind": "christmas",
+      "event.date": "2027-12-25",
+      "event.revealDelayDays": "0",
+    };
+    await make({ name: "Noël", eventId: "new", ...event });
+    expect(api.calls.at(-1)?.body).toEqual({
+      name: "Noël",
+      event: { name: "Noël 2027", kind: "christmas", date: "2027-12-25", revealDelayDays: 0 },
+    });
+    // What was typed for an event the list is not for says nothing
+    await make({ name: "Noël", eventId: "", ...event });
+    expect(api.calls.at(-1)?.body).toEqual({ name: "Noël" });
+    const calls = api.calls.length;
+    expect((await make({ name: "Noël", eventId: "new", ...event, "event.date": "" })).value).toMatchObject({
+      status: 400,
+      data: { createList: { error: "invalid_date", about: "event", values: { name: "Noël" } } },
+    });
+    expect((await make({ name: "Noël", eventId: "x" })).value).toMatchObject({ status: 400 });
+    expect(api.calls).toHaveLength(calls);
+    fakeApi({ "POST /manage/lists": () => json({ error: "event_over" }, 409) });
+    expect((await make({ name: "Noël", eventId: "new", ...event })).value).toMatchObject({
+      status: 409,
+      data: { createList: { error: "event_over", about: "event" } },
+    });
   });
 
   it("add from the home page into the first list, and change an item", async () => {
@@ -333,8 +375,12 @@ describe("a list page", () => {
   it("shows the list and its items, in the theme the list forces", async () => {
     fakeApi({
       "GET /manage/lists": () =>
-        json([list({ theme: "christmas" }), list({ id: "old", archivedAt: "2026-01-01T00:00:00Z" })]),
-      [`GET /manage/lists/${LIST}/items`]: () => json([{ id: ITEM }]),
+        json([
+          list({ theme: "christmas" }),
+          list({ id: "old", archivedAt: "2026-01-01T00:00:00Z" }),
+          list({ id: "past", frozen: true }),
+        ]),
+      [`GET /manage/lists/${LIST}/items`]: () => json([{ id: ITEM, status: "open" }]),
       // The events the list may be for (docs/events.md): only what the settings need
       "GET /manage/events": () =>
         json([{ id: "e1", name: "Noël", kind: "christmas", date: "2026-12-25", role: "organizer" }]),
@@ -348,15 +394,18 @@ describe("a list page", () => {
         ]),
     });
     const { event } = fakeEvent({ params: { id: LIST } });
-    // The lists an item can move to: never an archived one
+    // The lists an item can move to: never an archived nor a frozen one
     expect((await run(listPage, event)).value).toEqual({
       list: list({ theme: "christmas" }),
-      items: [{ id: ITEM }],
+      items: [{ id: ITEM, status: "open" }],
       lists: [list({ theme: "christmas" })],
       gifts: {},
       given: null,
+      transferable: [ITEM],
+      sent: null,
       eventSecret: null,
       events: [{ id: "e1", name: "Noël", kind: "christmas", date: "2026-12-25" }],
+      eventChoices: [{ id: "e1", name: "Noël", kind: "christmas", date: "2026-12-25" }],
       shareLinks: [{ id: "l1", scope: "list", listId: LIST, audience: "Mamie", active: true }],
     });
     expect(event.locals.listTheme).toBe("christmas");
@@ -608,36 +657,6 @@ describe("archived and deleted lists and items", () => {
     expect(
       (await run(homeActions.deleteList, fakeEvent({ form: { listId: LIST, confirm: "oui" } }).event)).value,
     ).toMatchObject({ status: 404, data: { remove: { error: "not_found" } } });
-  });
-
-  it("send a wish to another list, moved or copied", async () => {
-    const OTHER = "9a1b2c3d-4e5f-4a6b-8c7d-0e1f2a3b4c5d";
-    const api = fakeApi({
-      [`PATCH /manage/items/${ITEM}`]: () => json({ id: ITEM, title: "Vélo", listId: OTHER }),
-      [`POST /manage/items/${ITEM}/copy`]: () => json({ id: "copy", title: "Vélo", listId: LIST }, 201),
-    });
-    const send = (form: Record<string, string>) =>
-      run(listActions.transfer, fakeEvent({ form, params: { id: LIST } }).event as never);
-    expect((await send({ itemId: ITEM, listId: OTHER, how: "move", title: "Vélo" })).value).toEqual({
-      transfer: { how: "move", itemId: ITEM, title: "Vélo", listId: OTHER },
-    });
-    expect(api.calls.at(-1)).toMatchObject({ body: { listId: OTHER } });
-    expect((await send({ itemId: ITEM, listId: LIST, how: "copy" })).value).toEqual({
-      transfer: { how: "copy", itemId: ITEM, title: "Vélo", listId: LIST },
-    });
-    // Moving to the list it is on, or a wrong form: refused before the API
-    const calls = api.calls.length;
-    expect((await send({ itemId: ITEM, listId: LIST, how: "move" })).value).toMatchObject({
-      status: 409,
-      data: { transfer: { error: "same_list" } },
-    });
-    expect((await send({ itemId: ITEM, listId: OTHER, how: "fly" })).value).toMatchObject({ status: 400 });
-    expect(api.calls).toHaveLength(calls);
-    fakeApi({ [`POST /manage/items/${ITEM}/copy`]: () => json({ error: "not_found" }, 404) });
-    expect((await send({ itemId: ITEM, listId: OTHER, how: "copy" })).value).toMatchObject({
-      status: 404,
-      data: { transfer: { error: "not_found" } },
-    });
   });
 
   it("delete an item for good only once confirmed", async () => {
