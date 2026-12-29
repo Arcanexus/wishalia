@@ -864,6 +864,11 @@ export const app: AppMessages = {
   readableAddress: {
     title: "Easy-to-type address",
     add: "Choose an easy-to-type address",
+    addMore: "Add another address",
+    full: {
+      list: (max) => `This list has its ${max} addresses. Remove one to add another.`,
+      event: (max) => `This event has its ${max} addresses. Remove one to add another.`,
+    },
     addTip: "Easy-to-type address",
     edit: (address) => `Change the address ${address}`,
     editTip: "Change the address",
@@ -893,6 +898,7 @@ export const app: AppMessages = {
       invalid: "Use letters, digits and hyphens.",
       reserved: "This word is reserved by the app. Add a first name to it, for instance.",
       address_taken: "This address is taken already.",
+      too_many_addresses: "There are 5 addresses already. Remove one to add another.",
       list_not_public: "Make the list public first.",
       event_not_public: "Make the event public first.",
       rate_limited: "Too many tries at once. Wait a minute.",

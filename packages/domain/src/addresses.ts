@@ -15,6 +15,11 @@ export const MAX_ADDRESS_LENGTH = 40;
  * receive the guests of an address printed on a card.
  */
 export const ADDRESS_HOLD_DAYS = 30;
+/**
+ * How many a list may have at once, all its links together (its share links and, once public, its
+ * open link), on top of the long address each link has. An event has its own as many.
+ */
+export const MAX_LIST_ADDRESSES = 5;
 const DAY_MS = 24 * 3600 * 1000;
 
 /** Lowercase letters and digits, single hyphens between them. */
@@ -202,6 +207,9 @@ export function claimAddress(
   }
   return "taken";
 }
+
+/** Whether a list (or an event) with this many addresses may get one more. */
+export const hasAddressRoom = (count: number) => count < MAX_LIST_ADDRESSES;
 
 /** Whether an address given up still leads to its link's new one (within the hold). */
 export const isAddressHeld = (releasedAt: Date, now: Date) =>

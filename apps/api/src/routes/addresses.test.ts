@@ -273,6 +273,104 @@ describe("a public list's readable address", () => {
   });
 });
 
+describe("several readable addresses", () => {
+  let list: string;
+  let mamie: { id: string };
+  const put = (id: string, address: string, replaces?: string | null) =>
+    manage(owner, "PUT", `/share-links/${id}/address`, {
+      address,
+      ...(replaces === undefined ? {} : { replaces }),
+    });
+  const all = (body: { addresses: { address: string }[] }) => body.addresses.map((one) => one.address).sort();
+
+  beforeAll(async () => {
+    later(1);
+    list = (await manage(owner, "POST", "/lists", { name: "Anniversaire" })).body.id;
+    mamie = await link(owner, list, "Mamie");
+  });
+
+  it("adds them to the long address, all opening the same link", async () => {
+    await put(mamie.id, "anniv-un", null);
+    clock = new Date(clock.getTime() + 1000);
+    const two = await put(mamie.id, "anniv-deux", null);
+    expect(two.body.addresses).toEqual([
+      { address: "anniv-un", url: "https://wishalia.test/anniv-un" },
+      { address: "anniv-deux", url: "https://wishalia.test/anniv-deux" },
+    ]);
+    // The first is the one shown elsewhere
+    expect(two.body.address).toBe("anniv-un");
+    for (const one of ["anniv-un", "anniv-deux"]) expect((await visit(one)).body.audience).toBe("Mamie");
+  });
+
+  it("changes the one asked, in its place; the former leads to the new one, even twice changed", async () => {
+    await put(mamie.id, "anniv-bis", "anniv-un");
+    const changed = await put(mamie.id, "anniv-ter", "anniv-bis");
+    expect(changed.body.address).toBe("anniv-ter");
+    expect(all(changed.body)).toEqual(["anniv-deux", "anniv-ter"]);
+    for (const former of ["anniv-un", "anniv-bis"]) {
+      expect((await visit(former)).body).toEqual({ error: "link_moved", address: "anniv-ter" });
+    }
+    // Taken back, it opens the link again, and the others follow
+    await put(mamie.id, "anniv-un", "anniv-ter");
+    expect((await visit("anniv-un")).status).toBe(200);
+    expect((await visit("anniv-ter")).body.address).toBe("anniv-un");
+    expect((await put(mamie.id, "anniv-x", "pas-a-elle")).status).toBe(404);
+  });
+
+  it("removes the one asked, which leads nowhere, and only that one", async () => {
+    const one = `/share-links/${mamie.id}/address?address=`;
+    const removed = await manage(owner, "DELETE", `${one}anniv-un`);
+    expect(all(removed.body)).toEqual(["anniv-deux"]);
+    expect((await visit("anniv-un")).body).toEqual({ error: "link_not_found" });
+    expect((await visit("anniv-ter")).body).toEqual({ error: "link_not_found" });
+    expect((await visit("anniv-deux")).status).toBe(200);
+    expect((await manage(owner, "DELETE", `${one}anniv-un`)).status).toBe(404);
+  });
+
+  it("stops at five for the list, all its links together", async () => {
+    const cousins = await link(owner, list, "Les cousins");
+    await manage(owner, "PATCH", `/lists/${list}`, { visibility: "public" });
+    const open = (address: string) =>
+      manage(owner, "PUT", `/lists/${list}/address`, { address, replaces: null });
+    expect((await open("anniv-public")).status).toBe(200);
+    expect((await open("anniv-pour-tous")).body.openAddresses).toHaveLength(2);
+    expect((await put(cousins.id, "anniv-cousins", null)).status).toBe(200);
+    // The last room, asked twice at once: one gets it
+    const last = await Promise.all([put(mamie.id, "anniv-cinq", null), put(cousins.id, "anniv-six", null)]);
+    expect(last.map((one) => one.status).sort()).toEqual([200, 409]);
+    expect(await put(cousins.id, "anniv-sept", null)).toEqual({
+      status: 409,
+      body: { error: "too_many_addresses", max: 5 },
+    });
+    expect((await open("anniv-huit")).status).toBe(409);
+    // Changing one, or moving one to another link of the list, still works
+    expect((await put(mamie.id, "anniv-change", "anniv-deux")).status).toBe(200);
+    expect((await put(cousins.id, "anniv-change", null)).status).toBe(200);
+    // Another list has its own five
+    const other = await link(owner, listId, "Voisine");
+    expect((await put(other.id, "pour-la-voisine", null)).status).toBe(200);
+  });
+
+  it("shows a public list once in the home page's search, by its first address", async () => {
+    const found = (await send({ method: "GET", url: "/public/home?q=anniversaire" })).body.lists;
+    expect(found).toHaveLength(1);
+    expect(["/anniv-public", "/anniv-pour-tous"]).toContain(found[0].path);
+  });
+
+  it("gives up those past five when the list turns public again", async () => {
+    await manage(owner, "PATCH", `/lists/${list}`, { visibility: "private" });
+    const tonton = await link(owner, list, "Tonton");
+    expect((await put(tonton.id, "anniv-tonton", null)).status).toBe(200);
+    const again = await manage(owner, "PATCH", `/lists/${list}`, { visibility: "public" });
+    expect(again.body.openAddresses).toHaveLength(1);
+    const links = (await manage(owner, "GET", "/share-links")).body.filter(
+      (row: { listId: string }) => row.listId === list,
+    );
+    const total = links.reduce((sum: number, row: { addresses: unknown[] }) => sum + row.addresses.length, 1);
+    expect(total).toBe(5);
+  });
+});
+
 describe("the owner's details", () => {
   it("give the guests' host, for the address field", async () => {
     expect((await manage(owner, "GET", "/me")).body.publicOrigin).toBe("https://wishalia.test");

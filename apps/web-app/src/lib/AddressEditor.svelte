@@ -10,9 +10,9 @@
   import IconButton from "./IconButton.svelte";
 
   /**
-   * The easy-to-type address of a share link or of a public list's open link (docs/addresses.md):
-   * « wish.example.com/noel-de-lea ». Shown with its copy button when it has one; the chain opens
-   * the field, filled with a suggestion from the name. The address is shown as it will be typed
+   * One easy-to-type address of a share link or of an open link (docs/addresses.md), or the button
+   * to add one (AddressList): « wish.example.com/noel-de-lea ». Shown with its copy button; the
+   * chain opens the field, filled with a suggestion from the name. The address is shown as it will be typed
    * while the person writes, and the page says plainly that such an address can be guessed.
    */
   let {
@@ -22,22 +22,22 @@
     currentUrl,
     suggestion,
     origin,
+    addLabel = "",
     failure = null,
-    saved = false,
-    removed = false,
   }: {
     /** Makes the ids of this editor unique on the page. */
     uid: string;
     /** The share link's id, sent with the form; null for a list's open link (the page knows it). */
     linkId?: string | null;
+    /** The address shown here; null for the one to add. */
     current: string | null;
     currentUrl: string | null;
     suggestion: string;
     /** The guests' host: « https://wish.example.com ». */
     origin: string;
+    /** The words of the button that adds one. */
+    addLabel?: string;
     failure?: { error: string; typed: string; suggestions: string[] } | null;
-    saved?: boolean;
-    removed?: boolean;
   } = $props();
 
   const i18n = useI18n();
@@ -91,18 +91,19 @@
     </p>
   {:else if !editing}
     <button type="button" class="secondary add" aria-expanded="false" onclick={() => (editing = true)}>
-      <Icon name="link" />{m.add}
+      <Icon name="link" />{addLabel}
     </button>
   {/if}
 
   <p class="visually-hidden" role="status">
-    {copied ? m.copied : saved && current ? m.saved(current) : removed ? m.removed : ""}
+    {copied ? m.copied : ""}
   </p>
 
   {#if editing}
     <div class="editor" id="{uid}-editeur">
       <form method="POST" action="?/address" use:enhance={done}>
         {#if linkId}<input type="hidden" name="id" value={linkId} />{/if}
+        <input type="hidden" name="replaces" value={current ?? ""} />
         <label for="{uid}-adresse">{m.title}</label>
         <div class="prefixed" class:invalid={problem !== null || failure !== null}>
           <span class="prefix" aria-hidden="true">{host}/</span>
@@ -132,11 +133,9 @@
         <p id="{uid}-attention" class="caution"><Icon name="eye" /><span>{m.warning}</span></p>
         <div class="buttons">
           <button type="submit" disabled={problem !== null || !normalized}>{m.save}</button>
-          {#if current}
-            <button type="button" class="secondary" onclick={() => (editing = false)}>
-              <Icon name="close" />{m.cancel}
-            </button>
-          {/if}
+          <button type="button" class="secondary" onclick={() => (editing = false)}>
+            <Icon name="close" />{m.cancel}
+          </button>
         </div>
       </form>
 
@@ -148,6 +147,7 @@
               <li>
                 <form method="POST" action="?/address" use:enhance={done}>
                   {#if linkId}<input type="hidden" name="id" value={linkId} />{/if}
+                  <input type="hidden" name="replaces" value={current ?? ""} />
                   <input type="hidden" name="address" value={free} />
                   <button type="submit" class="secondary" aria-label={m.use(free)}>{free}</button>
                 </form>
@@ -160,6 +160,7 @@
       {#if current}
         <form method="POST" action="?/removeAddress" use:enhance={done} class="remove">
           {#if linkId}<input type="hidden" name="id" value={linkId} />{/if}
+          <input type="hidden" name="address" value={current} />
           <button type="submit" class="secondary">
             <Icon name="trash" />{m.remove}
           </button>

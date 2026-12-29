@@ -918,6 +918,13 @@ export const app = {
   readableAddress: {
     title: "Adresse facile à taper",
     add: "Choisir une adresse facile à taper",
+    addMore: "Ajouter une autre adresse",
+    /** Every address of the list or event is taken, all its links together. */
+    full: {
+      list: (max: number) => `Cette liste a ses ${max} adresses. Retirez-en une pour en ajouter une autre.`,
+      event: (max: number) =>
+        `Cet événement a ses ${max} adresses. Retirez-en une pour en ajouter une autre.`,
+    },
     addTip: "Adresse facile à taper",
     edit: (address: string) => `Changer l'adresse ${address}`,
     editTip: "Changer l'adresse",
@@ -947,6 +954,7 @@ export const app = {
       invalid: "Utilisez des lettres, des chiffres et des tirets.",
       reserved: "Ce mot est réservé par l'application. Ajoutez-y un prénom, par exemple.",
       address_taken: "Cette adresse est déjà prise.",
+      too_many_addresses: "Il y a déjà 5 adresses. Retirez-en une pour en ajouter une autre.",
       list_not_public: "Rendez d'abord la liste publique.",
       event_not_public: "Rendez d'abord l'événement public.",
       rate_limited: "Trop d'essais d'un coup. Attendez une minute.",

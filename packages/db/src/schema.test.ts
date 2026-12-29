@@ -167,7 +167,7 @@ describe("constraints", () => {
     ).toMatch(/share_links_token_idx|duplicate/);
   });
 
-  it("gives a link one current readable address, of the address form only", async () => {
+  it("gives a link several readable addresses, of the address form only", async () => {
     const owner = first(await db.select({ id: schema.users.id }).from(schema.users).limit(1));
     const listId = await aList();
     const link = first(
@@ -178,9 +178,8 @@ describe("constraints", () => {
     );
     const address = (value: string) => ({ address: value, ownerId: owner.id, shareLinkId: link.id });
     await db.insert(schema.shareAddresses).values(address("noel-lea"));
-    expect(await pgError(db.insert(schema.shareAddresses).values(address("noel-lea-2")))).toMatch(
-      /share_addresses_current_idx|duplicate/,
-    );
+    await db.insert(schema.shareAddresses).values(address("noel-lea-2"));
+    expect(await pgError(db.insert(schema.shareAddresses).values(address("noel-lea")))).toMatch(/duplicate/);
     await db
       .insert(schema.shareAddresses)
       .values({ ...address("ancienne"), releasedAt: new Date("2026-11-01T00:00:00Z") });

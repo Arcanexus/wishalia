@@ -32,6 +32,16 @@ export const load: PageServerLoad = async (event) => {
   const suggestions = Object.fromEntries(
     [...names].map(([target, name]) => [target, suggestAddress(name, me.displayName) ?? ""]),
   );
+  // How many each list or event has, all its links together: there is a limit (docs/addresses.md)
+  const usedAddresses: Record<string, number> = {};
+  const uses = (target: string, count: number) =>
+    (usedAddresses[target] = (usedAddresses[target] ?? 0) + count);
+  for (const list of lists) uses(`list:${list.id}`, list.openAddresses.length);
+  for (const one of events) uses(`event:${one.id}`, one.role === "organizer" ? one.openAddresses.length : 0);
+  for (const link of links) {
+    if (link.active)
+      uses(link.listId ? `list:${link.listId}` : `event:${link.eventId}`, link.addresses.length);
+  }
   const shared = [
     ...lists.map((list) => ({
       value: `list:${list.id}`,
@@ -49,6 +59,7 @@ export const load: PageServerLoad = async (event) => {
   return {
     links,
     suggestions,
+    usedAddresses,
     publicOrigin: me.publicOrigin,
     targets,
     labels: Object.fromEntries(shared.map(({ value, label }) => [value, label])),

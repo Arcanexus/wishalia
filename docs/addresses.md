@@ -2,23 +2,29 @@
 
 A share link is long and random (`https://wish.example.com/s/seMAnjFlgD6_iRanedLTsHKvmjcVQe8vfhnxt0upPZk`):
 safe, but nobody can read it out on the phone or copy it from a Christmas card. Each link can also
-get an **easy-to-type address**, chosen by the owner: `https://wish.example.com/noel-de-lea`. It
-opens exactly what the link opens, for the same guest or group, and stops with it.
+get **easy-to-type addresses**, chosen by the owner: `https://wish.example.com/noel-de-lea`. They
+open exactly what the link opens, for the same guest or group, and stop with it.
 
-![The share links: one with its easy-to-type address, one with the field open on its suggestion](images/app-share-address.png)
+**A list has up to five**, on top of the long address of each link: all on the same link, or spread
+over its links as its owner likes (its share links and, once public, its open link). An event has its
+own five for each person who shares it.
+
+![A share link with three easy-to-type addresses, and the field open to add another](images/app-share-address.png)
 
 ## Choosing one
 
 - **On the « Partager » page**, each active link has a chain button, « Choisir une adresse facile à
   taper ». It opens a field filled with a suggestion: the name of the list or event, then the
   owner's first name (« Noël » by Léa → `noel-lea`). The address is shown as the family will type it
-  while it is written. A link that has one shows it, with a button to copy it and a pencil to
-  change or remove it. The form that makes a link offers the field too, optional.
+  while it is written. Each address then shows on the link, with a button to copy it and a pencil to
+  change or remove it, and « Ajouter une autre adresse » adds one. Once the list has its five, the
+  page says so instead of the button. The form that makes a link offers the field too, optional.
 - **In a list's settings**, under « Nom et partage », for each active share link of the list: the
-  same chain, copy and pencil, without leaving the list.
-- **In a public list's settings**, under « Adresse de la liste publique », for its open link: the address
-  the home page's search then gives, and the one to put on a poster. It only exists while the list
-  is public; it comes back with the list when it turns public again.
+  same buttons, without leaving the list.
+- **In a public list's settings**, under « Adresse de la liste publique », for its open link: the first
+  one is what the home page's search gives. They only work while the list is public; they come back
+  with the list when it turns public again (the first ones, if the share links took some of the five
+  meanwhile).
 
 Whatever is typed is made into an address: lowercase, accents and spaces sorted out
 (« Noël de Léa ! » → `noel-de-lea`), letters, digits and single hyphens, **4 to 40 characters**.
@@ -35,18 +41,19 @@ The home page's « Ouvrir mon lien » also takes it, whole (`wish.example.com/no
 (`noel-de-lea`). What a guest gives through the address is kept on their device at that address, as
 for the long link ([Public view](public-view.md#withdrawing)).
 
-The long link keeps working: the address is a second way in, never a replacement. A link that gets a
-new long address (« Lien perdu ? ») keeps its easy-to-type one.
+The long link keeps working: the addresses are other ways in, never a replacement. A link that gets a
+new long address (« Lien perdu ? ») keeps its easy-to-type ones.
 
 ## Changing it, removing it
 
-- A **new address** replaces the old one. For **30 days**, the old one takes the guests to the new
+- **Changing** an address puts the new one in its place, and leaves the others alone. For **30 days**, the old one takes the guests to the new
   one, so that a card printed last week still works; then it is free again, for anyone.
-- **Removing it** (« Retirer l'adresse ») stops it at once; the long link keeps working. The address
+- **Removing it** (« Retirer l'adresse ») stops it at once, and leads nowhere; the long link and the
+  other addresses keep working. The address
   stays the owner's for 30 days: they can take it back, nobody else can.
-- **Revoking the link**, deleting its list, or turning a public list private stops its address with
-  it. Nobody else can take it for 30 days either.
-- An owner can move an address from one of their links to another at once.
+- **Revoking the link**, deleting its list, or turning a public list private stops its addresses
+  with it. Nobody else can take them for 30 days either.
+- An owner can move an address from one of their links to another at once: type it on the other link.
 
 ## Security
 
@@ -73,13 +80,17 @@ What keeps the addresses from being probed:
 ## For developers
 
 - Rules: pure functions of `packages/domain/src/addresses.ts` (`normalizeAddress`, `addressProblem`,
-  `suggestAddress`, `addressAlternatives`, `claimAddress`, `RESERVED_ADDRESSES`, `ADDRESS_HOLD_DAYS`).
+  `suggestAddress`, `addressAlternatives`, `claimAddress`, `hasAddressRoom`, `MAX_LIST_ADDRESSES`, `RESERVED_ADDRESSES`, `ADDRESS_HOLD_DAYS`).
   A new page of the public host must have its first path segment in `RESERVED_ADDRESSES`.
-- Table `share_addresses` (migration `0017`): `address` (primary key), `owner_id`, `share_link_id`,
-  `created_at`, `released_at` (null while current). One current address per link (partial unique
-  index); a check keeps the address form in the database too ([Data model](data-model.md)).
+- Table `share_addresses` (migrations `0017` and `0024`): `address` (primary key), `owner_id`, `share_link_id`,
+  `created_at`, `released_at` (null while current), `replaced_by` (the address that took its place,
+  where its guests go). The limit is counted with the list or event locked, so that two additions at
+  once never both take the last room; a check keeps the address form in the database too ([Data model](data-model.md)).
 - API: `PUT`/`DELETE /manage/share-links/:id/address`, `PUT`/`DELETE /manage/lists/:id/address`
-  (also in the [REST API v1](rest-api.md)); the links carry `address` and `addressUrl`, the lists
+  (also in the [REST API v1](rest-api.md)); `PUT` takes `replaces`: the address whose place it
+  takes, or null to add one (left out, the first one's); `DELETE` takes `?address=`, all of them
+  without it. Past five, `409 too_many_addresses`. The links carry `addresses` (`address` and `url`
+  each), and the first as `address` and `addressUrl`; the lists and events `openAddresses`,
   `openAddress` and `openAddressUrl` ([Management API](api.md#share-links)). `/public/*` takes
   `X-Share-Address` instead of `X-Share-Token`; a former address answers `404 link_moved` with the
   new `address` ([Public view API](public-api.md)).

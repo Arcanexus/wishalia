@@ -41,9 +41,11 @@ export interface List {
   visibility: "private" | "public";
   /** The open link of a public list, null while private. */
   openUrl: string | null;
-  /** Its easy-to-type address (docs/addresses.md), « livres-de-lea », and that address whole. */
+  /** Its first easy-to-type address (docs/addresses.md), « livres-de-lea », and that address whole. */
   openAddress: string | null;
   openAddressUrl: string | null;
+  /** All its easy-to-type addresses, the first included. */
+  openAddresses: ReadableAddress[];
   itemCount: number;
   /** The event the list is for (docs/events.md): its day is the list's end date. */
   event: { id: string; name: string; kind: EventKind; date: string } | null;
@@ -183,10 +185,12 @@ export interface WishEvent {
   role: "organizer" | "member";
   /** Private: joined through its invitation link. Public: anyone signed in may join and leave. */
   visibility: "private" | "public";
-  /** The open link of a public event, its readable address and that address whole. */
+  /** The open link of a public event, its first readable address and that address whole. */
   openUrl: string | null;
   openAddress: string | null;
   openAddressUrl: string | null;
+  /** All its easy-to-type addresses, the first included. */
+  openAddresses: ReadableAddress[];
   /** This person left it: they only lift their secret, by hand. */
   left: boolean;
   /** Someone lifted their secret: the date and the delay stay as they are. */
@@ -243,9 +247,11 @@ export interface ShareLink {
   revokedAt: string | null;
   active: boolean;
   createdAt: string;
-  /** Its easy-to-type address (docs/addresses.md), « noel-de-lea », and that address whole. */
+  /** Its first easy-to-type address (docs/addresses.md), « noel-de-lea », and that address whole. */
   address: string | null;
   addressUrl: string | null;
+  /** All of them, the first included. */
+  addresses: ReadableAddress[];
 }
 
 /** A link just made: its address is given once, never listed again. */
@@ -292,4 +298,23 @@ export interface NewListValues {
   /** « » for no event, an event's id, or « new » for one made with the list. */
   eventId: string;
   event: { name: string; kind: string; date: string; revealDelayDays: string };
+}
+
+/** An easy-to-type address of a link (docs/addresses.md), and that address whole. */
+export interface ReadableAddress {
+  address: string;
+  url: string;
+}
+
+/** What a form about an easy-to-type address answered, under `address` in the page's form. */
+export interface AddressAnswer {
+  /** The link, list or event it is about. */
+  id?: string;
+  error?: string;
+  typed?: string;
+  /** The address it was to take the place of; null for one more. */
+  replaces?: string | null;
+  suggestions?: string[];
+  saved?: string;
+  removed?: boolean;
 }

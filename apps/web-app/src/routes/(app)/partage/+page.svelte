@@ -8,10 +8,10 @@
 
   import { normalizeAddress } from "@wishalia/domain";
 
-  import AddressEditor from "#lib/AddressEditor.svelte";
+  import AddressList from "#lib/AddressList.svelte";
   import IconButton from "#lib/IconButton.svelte";
 
-  import type { ShareLink } from "#lib/types.ts";
+  import type { AddressAnswer, ShareLink } from "#lib/types.ts";
 
   import type { PageProps } from "./$types";
 
@@ -49,16 +49,8 @@
       return "";
     }
   });
-  /** What the address failure of the page is about: one link, by its id. */
-  const addressResult = $derived(form && "address" in form ? form.address : null);
-  const failureFor = (id: string) =>
-    addressResult && addressResult.id === id && "error" in addressResult
-      ? (addressResult as { error: string; typed: string; suggestions: string[] })
-      : null;
-  const savedFor = (id: string) =>
-    Boolean(addressResult && addressResult.id === id && "saved" in addressResult);
-  const removedFor = (id: string) =>
-    Boolean(addressResult && addressResult.id === id && "removed" in addressResult);
+  /** What a form about an address answered: for one link, by its id. */
+  const addressAnswer = $derived((form && "address" in form ? form.address : null) as AddressAnswer | null);
   // The new link's address: suggested from what is shared, until the person writes their own
   let chosenTarget = $state(
     untrack(() => form?.create?.target ?? data.preset ?? data.targets[0]?.value ?? ""),
@@ -296,19 +288,16 @@
                 : ""}
             </p>
             {#if open(link)}
-              {#key `${link.id}:${link.address}`}
-                <AddressEditor
-                  uid="lien-{link.id}"
-                  linkId={link.id}
-                  current={link.address}
-                  currentUrl={link.addressUrl}
-                  suggestion={data.suggestions[valueOf(link)] ?? ""}
-                  {origin}
-                  failure={failureFor(link.id)}
-                  saved={savedFor(link.id)}
-                  removed={removedFor(link.id)}
-                />
-              {/key}
+              <AddressList
+                uid="lien-{link.id}"
+                linkId={link.id}
+                addresses={link.addresses}
+                used={data.usedAddresses[valueOf(link)] ?? 0}
+                kind={link.scope}
+                suggestion={data.suggestions[valueOf(link)] ?? ""}
+                {origin}
+                answer={addressAnswer?.id === link.id ? addressAnswer : null}
+              />
             {:else}
               <p class="muted meta with-icon"><Icon name="frozen" />{m.over}</p>
             {/if}

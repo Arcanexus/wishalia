@@ -230,12 +230,12 @@ the most used first and the dangerous last:
    - **who can see it**: « Privée » (the default), seen only by the people you send a share link
      to, or « Publique », found from the [home page](public-view.md#the-home-page) by your name or
      the list's, where anyone may take part. A public list gets its own address, shown under
-     « Adresse de la liste publique » to copy, with its short one, `wish.example.com/livres-de-lea`
+     « Adresse de la liste publique » to copy, with its short ones, `wish.example.com/livres-de-lea`
      ([Easy-to-type addresses](addresses.md)); turning it private again cuts both at once, and
      leaves the share links as they are. On a public list, guests never see who else gives;
    - its **share links** (« Liens de partage »): each active link, with whom it is for (a person
-     icon), its end date if it has one, and its easy-to-type address, to copy, choose, change or
-     remove right there. « Créer un lien de partage » opens the « Partager » page with the list
+     icon), its end date if it has one, and its easy-to-type addresses, to copy, add, change or
+     remove right there (five for the list, all its links together). « Créer un lien de partage » opens the « Partager » page with the list
      already chosen.
 2. Its **picture**, « Changer l'image » ([Pictures of the lists](list-pictures.md)).
 3. **« Affichage et secret »**:
@@ -395,10 +395,10 @@ The active links list who each one is for, what it shares and until when. Each o
 `wish.example.com/noel-de-lea`, suggested from the list's name and your first name, shown as it will
 be typed, with a plain warning that such an address is easier to guess. Once chosen it stays on the
 link's card, with buttons to copy it and to change or remove it, so it can be sent again at any time,
-unlike the long address. The form of a new link has the field too, optional, and the QR code is then
+unlike the long address. « Ajouter une autre adresse » adds one, up to five for the list. The form of a new link has the field too, optional, and the QR code is then
 the easy-to-type address's. See [Easy-to-type addresses](addresses.md).
 
-![The share links in dark mode: an easy-to-type address, and the field to choose one](images/app-share-address-dark.png)
+![A share link in dark mode: its easy-to-type addresses, and the field to add one](images/app-share-address-dark.png)
 
 **« Lien perdu ? »** (an arrow turning), on an active link, gives it a new long address, shown at the
 top of the page like a new link's, once. The link stays the same: for the same people, until the same

@@ -207,7 +207,9 @@ Un lien peut aussi avoir une **adresse facile à taper** (le bouton en forme de 
 écrire sur une carte. Wishalia en propose une à partir du nom de la liste et de votre prénom ; les
 accents et les espaces s'arrangent tout seuls. Une telle adresse se devine plus facilement : n'y
 mettez rien de secret. Vous pouvez la changer (l'ancienne mène à la nouvelle pendant 30 jours) ou la
-retirer quand vous voulez. Une liste publique peut en avoir une aussi, dans ses réglages.
+retirer quand vous voulez. « Ajouter une autre adresse » en donne
+une de plus : jusqu'à cinq par liste, tous ses liens réunis. Une liste publique peut en avoir aussi, dans
+ses réglages.
 
 Les **réglages** d'une liste (la roue dentée) commencent par ce qui sert le plus : son nom, qui peut
 la voir, ses liens de partage et leurs adresses faciles à taper, au même endroit. Ce qui ne se défait

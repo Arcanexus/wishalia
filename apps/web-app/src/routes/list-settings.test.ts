@@ -99,16 +99,33 @@ describe("the addresses set from a list's settings", () => {
       [`DELETE /manage/share-links/${LINK}/address`]: () => json({ id: LINK, address: null }),
     });
     expect(
-      (await run(actions.removeAddress, fakeEvent({ params: { id: LIST }, form: {} }).event)).value,
+      (
+        await run(
+          actions.removeAddress,
+          fakeEvent({ params: { id: LIST }, form: { address: "noel-de-lea" } }).event,
+        )
+      ).value,
     ).toEqual({ address: { id: LIST, removed: true } });
     expect(
-      (await run(actions.removeAddress, fakeEvent({ params: { id: LIST }, form: { id: LINK } }).event)).value,
+      (
+        await run(
+          actions.removeAddress,
+          fakeEvent({ params: { id: LIST }, form: { id: LINK, address: "pour-mamie" } }).event,
+        )
+      ).value,
     ).toEqual({ address: { id: LINK, removed: true } });
-    expect(api.calls.map((call) => call.method)).toEqual(["DELETE", "DELETE"]);
+    expect(api.calls.map((call) => call.method + call.query)).toEqual([
+      "DELETE?address=noel-de-lea",
+      "DELETE?address=pour-mamie",
+    ]);
     // A made-up id never reaches the API
     expect(
-      (await run(actions.removeAddress, fakeEvent({ params: { id: LIST }, form: { id: "../x" } }).event))
-        .value,
+      (
+        await run(
+          actions.removeAddress,
+          fakeEvent({ params: { id: LIST }, form: { id: "../x", address: "noel-de-lea" } }).event,
+        )
+      ).value,
     ).toMatchObject({ status: 400, data: { address: { error: "not_found" } } });
     expect(api.calls).toHaveLength(2);
   });

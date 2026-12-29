@@ -4,6 +4,7 @@ import { and, asc, count, desc, eq, gte, isNotNull, isNull, ne } from "drizzle-o
 import type { FastifyPluginAsync } from "fastify";
 import { z } from "zod";
 
+import { firstAddress } from "../../addresses.js";
 import type { Auth } from "../../auth/auth.js";
 import { toHeaders } from "../../auth/fastify.js";
 import { parse } from "../../http.js";
@@ -39,7 +40,8 @@ export const homeRoutes: FastifyPluginAsync<{
         imageKey: schema.wishLists.imageKey,
         ownerName: schema.users.displayName,
         token: schema.shareLinks.openToken,
-        address: schema.shareAddresses.address,
+        // Its readable address (docs/addresses.md), the one the home page then gives
+        address: firstAddress,
         createdAt: schema.wishLists.createdAt,
         items: count(schema.wishes.id),
       })
@@ -51,14 +53,6 @@ export const homeRoutes: FastifyPluginAsync<{
           eq(schema.shareLinks.listId, schema.wishLists.id),
           isNotNull(schema.shareLinks.openToken),
           isNull(schema.shareLinks.revokedAt),
-        ),
-      )
-      // Its readable address (docs/addresses.md), the one the home page then gives
-      .leftJoin(
-        schema.shareAddresses,
-        and(
-          eq(schema.shareAddresses.shareLinkId, schema.shareLinks.id),
-          isNull(schema.shareAddresses.releasedAt),
         ),
       )
       .leftJoin(
@@ -74,8 +68,8 @@ export const homeRoutes: FastifyPluginAsync<{
       .groupBy(
         schema.wishLists.id,
         schema.users.displayName,
+        schema.shareLinks.id,
         schema.shareLinks.openToken,
-        schema.shareAddresses.address,
       )
       .orderBy(desc(schema.wishLists.createdAt))
       .limit(SEARCHED_LISTS);
@@ -92,7 +86,7 @@ export const homeRoutes: FastifyPluginAsync<{
         date: schema.events.date,
         organizerName: schema.users.displayName,
         token: schema.shareLinks.openToken,
-        address: schema.shareAddresses.address,
+        address: firstAddress,
       })
       .from(schema.events)
       .innerJoin(schema.users, eq(schema.users.id, schema.events.ownerId))
@@ -102,13 +96,6 @@ export const homeRoutes: FastifyPluginAsync<{
           eq(schema.shareLinks.eventId, schema.events.id),
           isNotNull(schema.shareLinks.openToken),
           isNull(schema.shareLinks.revokedAt),
-        ),
-      )
-      .leftJoin(
-        schema.shareAddresses,
-        and(
-          eq(schema.shareAddresses.shareLinkId, schema.shareLinks.id),
-          isNull(schema.shareAddresses.releasedAt),
         ),
       )
       .where(and(eq(schema.events.visibility, "public"), gte(schema.events.date, today)))

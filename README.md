@@ -43,7 +43,7 @@ server, not hidden in the page.
 > and items, transferring one or several wishes to another list, or a new one, with what was given and a frozen original kept for the record, or copying them, lists frozen for the record once their event is over, a list's preview, events (a list for an event ends on its day, an event made from a list,
 > one event shared by the whole family through an invitation link, or public for anyone to join and leave, each person keeping their own secret; once it lifts, the day after, the owner's list shows the guests' view, with who gave what, and keeps its buttons), sharing, settings (a list's, on their own page, with its name and sharing at the top, a danger zone at the bottom), all saved as they change, with icons and
 > header menus, a help menu, a text size, a « ⋯ » menu on the cards, a reorder mode, a search, a
-> barcode scan, a QR code and an easy-to-type address such as `wish.example.com/noel-lea` for each link), and the family sees a shared list or event in the public view, where
+> barcode scan, a QR code for each link and up to five easy-to-type addresses such as `wish.example.com/noel-lea` for each list), and the family sees a shared list or event in the public view, where
 > they reserve a gift, share any gift by giving part of it (up to its price, when it has one), chip in to a pool, and withdraw, with chips to keep what is still to give, one occasion, the cheapest first or their
 > own gifts. The public host's home page welcomes visitors, signs them in,
 > and finds the lists their owners made public. The worker completes the items added with a link (title,
