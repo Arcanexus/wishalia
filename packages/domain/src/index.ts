@@ -210,7 +210,9 @@ export {
   canLeaveEvent,
   canMoveEventDate,
   giftEvent,
+  isEventOver,
   isListEnded,
+  isListFrozen,
   liftsSecretAtOnce,
   memberRevealState,
   type EventMemberSecret,
@@ -219,7 +221,7 @@ export {
   type GiftEventChoice,
 } from "./events.js";
 export { safeReturnPath } from "./return-path.js";
-export { cameAlong, copiedWish, giftListOf, type CopiedFields } from "./transfer.js";
+export { cameAlong, copiedWish, giftListOf, volumesToTransfer, type CopiedFields } from "./transfer.js";
 export {
   linkOfParticipationKey,
   participationKey,

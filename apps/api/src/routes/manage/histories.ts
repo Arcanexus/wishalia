@@ -6,6 +6,7 @@ import { z } from "zod";
 
 import { revealsOf } from "../../events.js";
 import { parse, userId } from "../../http.js";
+import { type Origin, originsOf } from "../../origins.js";
 import { itemSecret, revealState } from "../../secrets.js";
 import type { ManageDeps } from "./index.js";
 
@@ -21,6 +22,8 @@ export interface OwnerHistoryEntry {
   at: string;
   actorId: string | null;
   payload: Record<string, unknown>;
+  /** The wish of a frozen list it happened on, that this one goes on from (docs/frozen-lists.md). */
+  from?: { itemId: string; listId: string };
 }
 
 /**
@@ -51,10 +54,22 @@ export async function historiesOf(
   const found = new Map<string, OwnerHistoryEntry[]>(rows.map((row) => [row.wish.id, []]));
   if (rows.length === 0) return found;
 
+  // A wish that goes on from a frozen list has what happened there too, its gifts among it
+  const origins = await originsOf(
+    db,
+    rows.map((row) => row.wish),
+  );
+  /** Wish id → the items its entries are for: itself, and those that go on from it. */
+  const readers = new Map<string, { itemId: string; from?: Origin }[]>();
+  for (const id of owned.keys()) readers.set(id, [{ itemId: id }]);
+  for (const [itemId, before] of origins) {
+    for (const from of before) readers.set(from.id, [...(readers.get(from.id) ?? []), { itemId, from }]);
+  }
+
   const entries = await db
     .select()
     .from(schema.itemEvents)
-    .where(inArray(schema.itemEvents.wishId, [...owned.keys()]))
+    .where(inArray(schema.itemEvents.wishId, [...readers.keys()]))
     .orderBy(asc(schema.itemEvents.at), asc(schema.itemEvents.id));
 
   const eventIds = [
@@ -97,9 +112,9 @@ export async function historiesOf(
     }
   }
   const lists = new Map(rows.map((row) => [row.list.id, row.list]));
-  const otherListIds = [...new Set(linkLists.values())].filter(
-    (id): id is string => id !== null && !lists.has(id),
-  );
+  const otherListIds = [
+    ...new Set([...linkLists.values(), ...[...origins.values()].flat().map((origin) => origin.listId)]),
+  ].filter((id): id is string => id !== null && !lists.has(id));
   if (otherListIds.length > 0) {
     for (const list of await db
       .select()
@@ -125,35 +140,40 @@ export async function historiesOf(
   const reveals = await revealsOf(db, [...eventsById.keys()], [ownerId]);
 
   for (const entry of entries) {
-    const row = owned.get(entry.wishId);
-    if (!row || (entry.visibility === "sealed" && !sealed)) continue;
-    const { eventId } = entry.payload;
-    let state: SecretState;
-    if (typeof eventId === "string") {
-      const event = eventsById.get(eventId);
-      // An event that cannot be found keeps its secret
-      state = event
-        ? revealState(event, ownerId, reveals)
-        : { eventDate: "9999-12-31", revealDelayDays: 0, revealedAt: null };
-    } else {
-      // A contribution without an event: its item and the list it was made on keep the secret
-      const contributionId = String(entry.payload.contributionId);
-      const made = giftListOf(linkLists.get(contributionId), row.list.id);
-      const given = givenAt.get(contributionId);
-      state = itemSecret(
-        row.wish,
-        lists.get(made) ?? row.list,
-        given && { givenAt: given, events: eventsById, reveals },
-      );
+    if (entry.visibility === "sealed" && !sealed) continue;
+    for (const { itemId, from } of readers.get(entry.wishId) ?? []) {
+      const row = owned.get(itemId);
+      // Deleted where it was, the wish still goes on here
+      if (!row || (from && entry.type === "deleted")) continue;
+      const { eventId } = entry.payload;
+      let state: SecretState;
+      if (typeof eventId === "string") {
+        const event = eventsById.get(eventId);
+        // An event that cannot be found keeps its secret
+        state = event
+          ? revealState(event, ownerId, reveals)
+          : { eventDate: "9999-12-31", revealDelayDays: 0, revealedAt: null };
+      } else {
+        // A contribution without an event: its item and the list it was made on keep the secret
+        const contributionId = String(entry.payload.contributionId);
+        const made = giftListOf(linkLists.get(contributionId), from?.listId ?? row.list.id);
+        const given = givenAt.get(contributionId);
+        state = itemSecret(
+          row.wish,
+          lists.get(made) ?? row.list,
+          given && { givenAt: given, events: eventsById, reveals },
+        );
+      }
+      if (!canSeeHistoryEntry(entry.visibility, "owner", state, at)) continue;
+      found.get(itemId)?.push({
+        id: entry.id,
+        type: entry.type,
+        at: entry.at.toISOString(),
+        actorId: entry.actorId,
+        payload: entry.payload,
+        ...(from ? { from: { itemId: from.id, listId: from.listId } } : {}),
+      });
     }
-    if (!canSeeHistoryEntry(entry.visibility, "owner", state, at)) continue;
-    found.get(entry.wishId)?.push({
-      id: entry.id,
-      type: entry.type,
-      at: entry.at.toISOString(),
-      actorId: entry.actorId,
-      payload: entry.payload,
-    });
   }
   return found;
 }

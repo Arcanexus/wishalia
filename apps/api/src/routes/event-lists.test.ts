@@ -363,11 +363,13 @@ describe("the secret, person by person", () => {
       error: "secret_already_lifted",
     });
 
-    // Gifts close for Léa's items, not for Alex's
+    // Gifts are closed for everyone's items since the event is over, whoever lifted their secret
     expect((await pub(link, "POST", `/items/${kite}/contributions`, mamie, { units: 1 })).body).toEqual({
       error: "event_closed",
     });
-    expect((await pub(link, "GET", "/view", mamie)).body.event.open).toBe(true);
+    expect((await pub(link, "POST", `/items/${bike}/contributions`, mamie, { units: 1 })).body).toEqual({
+      error: "event_closed",
+    });
 
     expect((await manage(alex, "POST", `/events/${christmas}/reveal`)).body).toMatchObject({
       secretLifted: true,
@@ -382,15 +384,23 @@ describe("the secret, person by person", () => {
     expect(rows.every((row) => row.revealedAt !== null)).toBe(true);
   });
 
-  it("counts a new gift on a list whose event is over for no event", async () => {
+  it("takes no new gift on a list whose event is over, on its own link either", async () => {
+    // A link made before: a frozen list gives no new one
+    expect(
+      (await manage(alex, "POST", "/share-links", { scope: "list", listId: alexList, audience: "Tata" }))
+        .body,
+    ).toEqual({ error: "list_frozen" });
+    clock = new Date("2026-12-24T08:00:00Z");
     const created = await manage(alex, "POST", "/share-links", {
       scope: "list",
       listId: alexList,
       audience: "Tata",
     });
     const second = await item(alex, alexList, "Casque 30 €");
+    clock = new Date("2026-12-27T08:00:00Z");
     const gift = await pub(created.body.token, "POST", `/items/${second}/contributions`, mamie, { units: 1 });
-    expect(gift.status).toBe(201);
-    expect(gift.body.contribution.eventId).toBeNull();
+    expect(gift).toMatchObject({ status: 409, body: { error: "event_closed" } });
+    const view = await pub(created.body.token, "GET", "/view", mamie);
+    expect(view.body.items.every((one: { closed: boolean }) => one.closed)).toBe(true);
   });
 });

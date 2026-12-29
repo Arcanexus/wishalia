@@ -216,16 +216,21 @@ describe("the secret, by hand or by itself", () => {
   });
 
   it("lets Tom leave the private event: his secret stays kept", async () => {
-    clock = new Date("2026-12-26T10:00:00Z");
+    clock = new Date("2026-12-24T10:00:00Z");
     expect((await manage(tom, "POST", `/events/${christmas}/leave`)).body).toMatchObject({
       left: true,
       secretLifted: false,
-      canReveal: true,
+      canReveal: false,
       autoRevealOn: null,
     });
     // His item is no longer in the event; the gift made for it stays with the event
     const view = await pub({ "x-share-token": link, cookie: mamie }, "GET", "/view");
     expect(view.body.items.map((one: { id: string }) => one.id)).not.toContain(tomBike);
+  });
+
+  it("is no longer left once it is over: its lists stay as they are", async () => {
+    clock = new Date("2026-12-26T10:00:00Z");
+    expect((await manage(lea, "POST", `/events/${christmas}/leave`)).body).toEqual({ error: "event_over" });
   });
 
   it("lifts by itself at the midnight that ends the delay, for the people still in it", async () => {

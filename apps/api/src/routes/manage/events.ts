@@ -5,7 +5,6 @@ import {
   canLeaveEvent,
   canMoveEventDate,
   canRevealSecret,
-  DEFAULT_REVEAL_DELAY_DAYS,
   liftsSecretAtOnce,
 } from "@wishalia/domain";
 import { and, asc, eq, inArray, isNotNull, isNull } from "drizzle-orm";
@@ -23,9 +22,11 @@ import {
   setEventVisibility,
   setListEvent,
 } from "../../events.js";
+import { frozenBy, refuseFrozen, refuseOver } from "../../frozen.js";
 import { recordHistory, type Tx } from "../../history.js";
 import { first, HttpError, notFound, parse, userId } from "../../http.js";
 import { imagesOf } from "../../images.js";
+import { createEvent, eventFields, newEventFields } from "../../new-list.js";
 import { createRateLimiter } from "../../rate-limit.js";
 import { eventSecret, timeZone } from "../../secrets.js";
 import { hashToken, isWellFormedToken, newToken } from "../../tokens.js";
@@ -35,16 +36,8 @@ import { ownerEvent, ownerItem } from "./serialize.js";
 
 type EventRow = typeof schema.events.$inferSelect;
 
-const eventFields = {
-  name: z.string().trim().min(1).max(100),
-  kind: z.enum(["birthday", "christmas", "other"]),
-  date: z.iso.date(),
-  revealDelayDays: z.number().int().min(0).max(365),
-};
 export const eventInput = z.object({
-  ...eventFields,
-  kind: eventFields.kind.default("other"),
-  revealDelayDays: eventFields.revealDelayDays.default(DEFAULT_REVEAL_DELAY_DAYS),
+  ...newEventFields,
   /** Made from a list (docs/events.md): that list is then for the new event. */
   listId: z.uuid().optional(),
 });
@@ -100,7 +93,7 @@ export const eventRoutes: FastifyPluginAsync<ListDeps> = async (app, { db, now, 
       const people = all.filter((one) => !one.leftAt);
       return ownerEvent(event, member, at, {
         role,
-        dateFrozen: !canMoveEventDate(event, all, at, timeZone()),
+        dateFrozen: frozenBy(event, at) || !canMoveEventDate(event, all, at, timeZone()),
         open: opens.get(event.id) ?? null,
         people: people.map((one) => ({
           displayName: one.displayName,
@@ -137,17 +130,14 @@ export const eventRoutes: FastifyPluginAsync<ListDeps> = async (app, { db, now, 
     const described = await db.transaction(async (tx) => {
       const [list] = listId ? await tx.select().from(schema.wishLists).where(ownedList(listId, me)) : [];
       if (listId && !list) throw notFound();
-      const event = first(
-        await tx
-          .insert(schema.events)
-          .values({ ...input, ownerId: me })
-          .returning(),
-      );
-      const member = first(
-        await tx.insert(schema.eventMembers).values({ eventId: event.id, userId: me }).returning(),
-      );
-      if (list) await setListEvent(tx, list, event.id, me, now());
-      return describeOne(tx, me, { event, member, role: "organizer" });
+      // The list leaves no event that is over, and joins none (docs/frozen-lists.md)
+      if (list) {
+        await refuseFrozen(tx, list.id, now());
+        refuseOver(input, now());
+      }
+      const membership = await createEvent(tx, me, input);
+      if (list) await setListEvent(tx, list, membership.event.id, me, now());
+      return describeOne(tx, me, membership);
     });
     return reply.status(201).send(described);
   });
@@ -172,6 +162,10 @@ export const eventRoutes: FastifyPluginAsync<ListDeps> = async (app, { db, now, 
           .where(eq(schema.eventMembers.eventId, eventId));
         if (!canMoveEventDate(membership.event, members, at, timeZone())) {
           throw new HttpError(409, "secret_already_lifted");
+        }
+        // Its lists are frozen for good: another day would open them again
+        if (patch.date !== undefined && patch.date !== membership.event.date) {
+          refuseOver(membership.event, at);
         }
         const { date, revealDelayDays } = membership.event;
         const next = {
@@ -239,6 +233,8 @@ export const eventRoutes: FastifyPluginAsync<ListDeps> = async (app, { db, now, 
     return db.transaction(async (tx) => {
       const membership = await membershipOf(tx, me, eventId);
       if (!canLeaveEvent(membership.role)) throw new HttpError(403, "organizer_cannot_leave");
+      // Over, it keeps its lists as they are
+      refuseOver(membership.event, now());
       await leaveEvent(tx, eventId, me, now());
       return describeOne(tx, me, await membershipOf(tx, me, eventId, { left: true }));
     });
@@ -274,10 +270,12 @@ export const eventRoutes: FastifyPluginAsync<ListDeps> = async (app, { db, now, 
     const { eventId, itemId } = parse(eventItemParams, request.params);
     const me = userId(request);
     await db.transaction(async (tx) => {
-      await membershipOf(tx, me, eventId);
+      const { event } = await membershipOf(tx, me, eventId);
+      refuseOver(event, now());
       const [item] = await tx
         .select({
           id: schema.wishes.id,
+          listId: schema.wishes.listId,
           parentId: schema.wishes.parentId,
           listEventId: schema.wishLists.eventId,
         })
@@ -295,6 +293,7 @@ export const eventRoutes: FastifyPluginAsync<ListDeps> = async (app, { db, now, 
       if (item.parentId) throw new HttpError(409, "volume_of_series");
       // Already in it with its list
       if (item.listEventId === eventId) return;
+      await refuseFrozen(tx, item.listId, now());
       const added = await tx
         .insert(schema.eventWishes)
         .values({ eventId, wishId: itemId })
@@ -313,15 +312,17 @@ export const eventRoutes: FastifyPluginAsync<ListDeps> = async (app, { db, now, 
     const { eventId, itemId } = parse(eventItemParams, request.params);
     const me = userId(request);
     await db.transaction(async (tx) => {
-      await membershipOf(tx, me, eventId);
+      const { event } = await membershipOf(tx, me, eventId);
+      refuseOver(event, now());
       const [item] = await tx
-        .select({ listEventId: schema.wishLists.eventId })
+        .select({ listId: schema.wishes.listId, listEventId: schema.wishLists.eventId })
         .from(schema.wishes)
         .innerJoin(schema.wishLists, eq(schema.wishLists.id, schema.wishes.listId))
         .where(and(eq(schema.wishes.id, itemId), eq(schema.wishLists.ownerId, me)));
       if (!item) throw notFound();
       // In it with its whole list: the list leaves the event, not one of its items
       if (item.listEventId === eventId) throw new HttpError(409, "in_through_list");
+      await refuseFrozen(tx, item.listId, now());
       const removed = await tx
         .delete(schema.eventWishes)
         .where(and(eq(schema.eventWishes.eventId, eventId), eq(schema.eventWishes.wishId, itemId)))

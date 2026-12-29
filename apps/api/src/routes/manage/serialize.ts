@@ -10,6 +10,7 @@ import {
 } from "@wishalia/domain";
 
 import type { ListEvent } from "../../events.js";
+import { frozenBy } from "../../frozen.js";
 import { eventSecret } from "../../secrets.js";
 import type { ItemImage, ListPictureFields } from "../../images.js";
 
@@ -71,7 +72,8 @@ export function ownerList(
   itemCount: number,
   open: OpenLink | null,
   picture: ListPictureFields,
-  event: ListEvent | null = null,
+  event: ListEvent | null,
+  now: Date,
 ) {
   const shown = row.visibility === "public" ? open : null;
   return {
@@ -91,6 +93,8 @@ export function ownerList(
     /** The event the list is for (docs/events.md); its day is the list's end date. */
     event: event ? { id: event.id, name: event.name, kind: event.kind, date: event.date } : null,
     endDate: event?.date ?? null,
+    /** Its event is over: its content no longer changes (docs/frozen-lists.md). */
+    frozen: frozenBy(event, now),
     createdAt: row.createdAt.toISOString(),
     archivedAt: row.archivedAt?.toISOString() ?? null,
   };
@@ -127,6 +131,8 @@ export function ownerEvent(
     kind: row.kind,
     date: row.date,
     revealDelayDays: row.revealDelayDays,
+    /** Its day is over: it takes no more lists and gifts, and its lists are frozen. */
+    over: frozenBy(row, now),
     /** From when the secret may be lifted by hand: the end of the event day. */
     revealAvailableAt: revealAvailableAt(state).toISOString(),
     /** The day at whose midnight the secret lifts by itself; null for someone who left. */
@@ -143,7 +149,7 @@ export function ownerEvent(
     left,
     /** organizer: changes the name, type, date and delay; member: joined it, may leave it. */
     role: extra.role,
-    /** Once someone lifted their secret, the date and the delay stay as they are. */
+    /** Once its day is over, or someone lifted their secret, the date and the delay stay as they are. */
     dateFrozen: extra.dateFrozen,
     people: extra.people,
     lists: extra.lists,

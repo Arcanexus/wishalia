@@ -15,11 +15,13 @@ import {
 import { and, asc, eq, inArray, isNull, ne } from "drizzle-orm";
 import type { FastifyPluginAsync, FastifyRequest } from "fastify";
 
+import { frozenBy } from "../../frozen.js";
 import type { Tx } from "../../history.js";
 import { HttpError } from "../../http.js";
 import { imagesOf, listPictureOf, type Images } from "../../images.js";
 import { eventLive, listLive } from "../../live.js";
 import { inEvent, type Reveals, revealsOf } from "../../events.js";
+import { originsOf } from "../../origins.js";
 import { itemSecret, revealState } from "../../secrets.js";
 import type { ShareContext } from "./index.js";
 
@@ -160,6 +162,8 @@ interface ContributionRow {
   createdAt: Date;
   /** The list of the link it came through: the list it was made on (docs/move-copy.md). */
   linkListId: string | null;
+  /** Given on the wish of a frozen list this one goes on from (docs/frozen-lists.md). */
+  carried: boolean;
 }
 
 interface ViewData {
@@ -284,6 +288,14 @@ async function loadView(db: Database, link: LinkRow): Promise<ViewData> {
   if (title.kind === "event") eventIds.add(title.event.id);
   for (const events of itemEvents.values()) for (const event of events) eventIds.add(event.id);
   if (ids.length > 0) {
+    // What was given before a wish went on from a frozen list counts for it too
+    const origins = await originsOf(db, items);
+    /** Origin id → the items shown that go on from it, and the list it stays on. */
+    const readers = new Map<string, { itemId: string; listId: string }[]>();
+    for (const [itemId, before] of origins) {
+      for (const { id, listId } of before) readers.set(id, [...(readers.get(id) ?? []), { itemId, listId }]);
+    }
+    const shown = new Set(ids);
     const rows = await db
       .select({
         id: schema.contributions.id,
@@ -304,16 +316,28 @@ async function loadView(db: Database, link: LinkRow): Promise<ViewData> {
       .leftJoin(schema.events, eq(schema.events.id, schema.contributions.eventId))
       .leftJoin(schema.shareLinks, eq(schema.shareLinks.id, schema.contributions.shareLinkId))
       .leftJoin(schema.users, eq(schema.users.id, schema.contributions.contributorId))
-      .where(and(inArray(schema.contributions.wishId, ids), eq(schema.contributions.status, "active")))
+      .where(
+        and(
+          inArray(schema.contributions.wishId, [...new Set([...ids, ...readers.keys()])]),
+          eq(schema.contributions.status, "active"),
+        ),
+      )
       .orderBy(asc(schema.contributions.createdAt));
+    const give = (itemId: string, row: ContributionRow) =>
+      contributions.set(itemId, [...(contributions.get(itemId) ?? []), row]);
+    /** The lists the gifts that came along were made on: they keep their secret. */
+    const madeOn = new Set<string>();
     for (const row of rows) {
-      contributions.set(row.wishId, [...(contributions.get(row.wishId) ?? []), row]);
+      if (shown.has(row.wishId)) give(row.wishId, { ...row, carried: false });
+      if (row.linkListId) madeOn.add(row.linkListId);
+      for (const { itemId, listId } of readers.get(row.wishId) ?? []) {
+        // Through an event's link, made on the list the wish was on
+        give(itemId, { ...row, linkListId: row.linkListId ?? listId, carried: true });
+        madeOn.add(row.linkListId ?? listId);
+      }
       if (row.eventId) eventIds.add(row.eventId);
     }
-    // The lists the gifts that came along with a moved wish were made on: they keep their secret
-    const giftLists = [...new Set(rows.flatMap((row) => (row.linkListId ? [row.linkListId] : [])))].filter(
-      (id) => !lists.has(id),
-    );
+    const giftLists = [...madeOn].filter((id) => !lists.has(id));
     if (giftLists.length > 0) {
       for (const row of await db
         .select()
@@ -432,7 +456,11 @@ function publicFunding(
       };
     }),
     mine: contributions
-      .filter((contribution) => sessionUserId !== null && contribution.contributorId === sessionUserId)
+      // One that came along is taken back where it was given, not here
+      .filter(
+        (contribution) =>
+          !contribution.carried && sessionUserId !== null && contribution.contributorId === sessionUserId,
+      )
       .map((contribution) => ({
         id: contribution.id,
         eventId: contribution.eventId,
@@ -444,16 +472,13 @@ function publicFunding(
   };
 }
 
-/**
- * An event as the guests see it. Gifts close for a person's items when that person lifts their
- * secret: the event is open while one of the people shown has not.
- */
-const publicEvent = (event: EventRow, ownerIds: readonly string[], reveals: Reveals, now: Date) => ({
+/** An event as the guests see it: it takes gifts until its day is over (docs/frozen-lists.md). */
+const publicEvent = (event: EventRow, now: Date) => ({
   id: event.id,
   name: event.name,
   kind: event.kind,
   date: event.date,
-  open: ownerIds.some((ownerId) => !isSecretLifted(revealState(event, ownerId, reveals), now)),
+  open: !frozenBy(event, now),
   /** A public event: anyone signed in may join it, from the management app. */
   joinable: event.visibility === "public",
 });
@@ -513,6 +538,12 @@ export const viewRoutes: FastifyPluginAsync<{
           : (ownerIds.map(viewerOf).find((role) => role !== "owner") ?? linkViewer)
         : linkViewer;
     const ownerOf = (wish: WishRow) => data.lists.get(wish.listId)?.ownerId ?? link.ownerId;
+    /** The lists shown whose event is over: nothing more is given there (docs/frozen-lists.md). */
+    const frozen = new Set(
+      shownLists
+        .filter((list) => list.eventId && frozenBy(data.listEvents.get(list.eventId), at))
+        .map((list) => list.id),
+    );
     const listEvent = data.title.kind === "list" ? data.lists.get(data.title.id)?.eventId : null;
 
     const fundings = new Map(
@@ -568,8 +599,8 @@ export const viewRoutes: FastifyPluginAsync<{
               eventId: listEvent ?? null,
             }
           : null,
-      event: data.title.kind === "event" ? publicEvent(data.title.event, ownerIds, data.reveals, at) : null,
-      events: [...events.values()].map((event) => publicEvent(event, ownerIds, data.reveals, at)),
+      event: data.title.kind === "event" ? publicEvent(data.title.event, at) : null,
+      events: [...events.values()].map((event) => publicEvent(event, at)),
       // On an event link, the lists shown and whose they are, so that the page groups the items
       lists:
         link.scope === "event"
@@ -604,6 +635,8 @@ export const viewRoutes: FastifyPluginAsync<{
           status: wish.status,
           // The viewer's own item, on an event link that shows others' too: nothing to give, nothing seen
           own: itemViewer === "owner",
+          /** On a list whose event is over: it takes no more gifts. */
+          closed: frozen.has(wish.listId),
           eventIds: itemEvents.map((event) => event.id),
           funding: givenAway && itemViewer === "owner" ? null : (fundings.get(wish.id) ?? null),
         };

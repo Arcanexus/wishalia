@@ -12,7 +12,7 @@ import { first, HttpError, parse, userId } from "../../http.js";
 import { shownImageOf, type Images } from "../../images.js";
 import { createRateLimiter } from "../../rate-limit.js";
 import type { ManageDeps } from "./index.js";
-import { ownedItem } from "./items.js";
+import { editableItem, ownedItem } from "./items.js";
 import { ownerItem } from "./serialize.js";
 
 const itemParams = z.object({ itemId: z.uuid() });
@@ -147,7 +147,7 @@ export const itemImageRoutes: FastifyPluginAsync<ManageDeps> = async (app, { db,
     let updated;
     try {
       updated = await db.transaction(async (tx) => {
-        await ownedItem(tx, ownerId, itemId);
+        await editableItem(tx, ownerId, itemId, now());
         const image = first(
           await tx
             .insert(schema.wishImages)
@@ -217,7 +217,7 @@ export const itemImageRoutes: FastifyPluginAsync<ManageDeps> = async (app, { db,
     const { itemId } = parse(itemParams, request.params);
     enabled(images);
     const ownerId = userId(request);
-    await ownedItem(db, ownerId, itemId);
+    await editableItem(db, ownerId, itemId, now());
     return keepOwnImage(ownerId, itemId, request.body, "file");
   });
 
@@ -233,7 +233,7 @@ export const itemImageRoutes: FastifyPluginAsync<ManageDeps> = async (app, { db,
     const { url } = parse(imageUrlBody, request.body);
     const settings = enabled(images);
     const ownerId = userId(request);
-    await ownedItem(db, ownerId, itemId);
+    await editableItem(db, ownerId, itemId, now());
     if (!urlLimiter.hit(ownerId, now()).allowed) throw new HttpError(429, "rate_limited");
     let bytes: Buffer;
     try {
@@ -255,7 +255,7 @@ export const itemImageRoutes: FastifyPluginAsync<ManageDeps> = async (app, { db,
     const ownerId = userId(request);
     const removed: string[] = [];
     const updated = await db.transaction(async (tx) => {
-      const before = await ownedItem(tx, ownerId, itemId);
+      const before = await editableItem(tx, ownerId, itemId, now());
       const mine = await tx
         .select({ id: schema.wishImages.id, key: schema.wishImages.key })
         .from(schema.wishImages)
@@ -317,7 +317,7 @@ export const itemImageRoutes: FastifyPluginAsync<ManageDeps> = async (app, { db,
     enabled(images);
     const ownerId = userId(request);
     const updated = await db.transaction(async (tx) => {
-      const before = await ownedItem(tx, ownerId, itemId);
+      const before = await editableItem(tx, ownerId, itemId, now());
       if (patch.imageId) {
         // One of its own images, or for a series one of its volumes' (docs/series.md)
         const owners =
