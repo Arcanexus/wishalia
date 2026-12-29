@@ -25,6 +25,12 @@ export const app: AppMessages = {
     signedOut: "You are signed out. See you soon!",
     linkFailed:
       "This sign-in link no longer works. It may have been used already or expired: ask for a new one.",
+    notInvited: {
+      title: "This address has no account here.",
+      help: "Check that it is the one of your account. If you do not have one yet, ask the person who runs the app for an invitation.",
+      guest:
+        "To see a relative's list and give them something, you need no account: open the link they sent you.",
+    },
     errors: {
       invalid_email: "This email address does not look complete. Check it, for example mary@example.com.",
       too_many: "Too many requests at once. Wait a minute, then try again.",
@@ -772,6 +778,7 @@ export const app: AppMessages = {
     invite: { label: "Invite someone into the event", tip: "Invite" },
     inviteHelp:
       "Send this link to someone close who has an account: opening it, they join the event and may bring their lists.",
+    inviteAccount: "They have no account? Invite them first.",
     inviteLink: "The invitation link",
     inviteCopyNow: "Copy it now: it won't be shown again. A new link replaces this one.",
     overNobody: "The event is over: it can no longer be shared, nor anyone invited to it.",
@@ -892,6 +899,54 @@ export const app: AppMessages = {
       not_found: "This link no longer exists. Reload the page.",
     },
     failed: "The address could not be saved. Try again.",
+  },
+  inviteRelative: {
+    title: "Invite a relative",
+    help: "They get an email with a button: their account is ready in one go, without any password. With an account, they make their own lists. To see yours, a share link is enough.",
+    name: "Their first name or nickname",
+    namePlaceholder: "For example “Grandma”",
+    email: "Their email address",
+    send: "Send the invitation",
+    sending: "Sending…",
+    sent: (name, email) => `The invitation for ${name} is on its way to ${email}.`,
+    cancelled: (name) => `The invitation for ${name} is cancelled: its link no longer works.`,
+    pending: (n) => (n > 1 ? `${n} invitations waiting` : "One invitation waiting"),
+    until: (day) => `good until ${day}`,
+    expired: "expired",
+    resend: { label: (name) => `Send the invitation to ${name} again`, tip: "Send again" },
+    cancel: { label: (name) => `Cancel the invitation for ${name}`, tip: "Cancel" },
+    errors: {
+      invalid_name: "Write their first name or nickname, in 80 characters at most.",
+      invalid_email: "This email address does not look complete. Check it, for example mary@example.com.",
+      has_account: "This person already has an account: they sign in with their email address.",
+      email_failed: "The email did not leave. The invitation is kept below: send it again in a moment.",
+      rate_limited: "Too many invitations at once. Wait a minute.",
+      not_found: "This invitation is no longer waiting. Reload the page.",
+    },
+    failed: "The invitation could not be sent. Try again in a moment.",
+  },
+  accountInvitation: {
+    title: (app) => `Welcome to ${app}`,
+    invites: (who, app) =>
+      `${who} invites you. On ${app}, you make your wishlists and your relatives sort out the gifts among themselves, without spoiling the surprise.`,
+    name: "Your first name or nickname",
+    nameHelp: "This is what your relatives see.",
+    accept: "Start",
+    account: (email) =>
+      `No password: your account goes with ${email}. Next time, a link sent to this address signs you in.`,
+    gone: "This invitation no longer works: it was used already, or it expired. Ask the person who invited you for a new one.",
+    already: "You have an account already? Sign in with your email address.",
+    signIn: "Sign in",
+    signedIn: (me, who) =>
+      `This device is signed in to ${me}'s account, and this invitation is for ${who}. Sign out, then open the link again.`,
+    signOut: "Sign out",
+    errors: {
+      invalid_name: "Write a first name or nickname, in 80 characters at most.",
+      invitation_not_found: "This invitation no longer works: ask the person who invited you for a new one.",
+      signed_in: "Another account is signed in on this device. Reload the page.",
+      rate_limited: "Too many tries at once. Wait a minute.",
+    },
+    failed: "Your account could not be made. Try again in a moment.",
   },
   settings: {
     title: "Settings",

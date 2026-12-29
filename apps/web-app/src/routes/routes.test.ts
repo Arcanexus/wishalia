@@ -140,6 +140,7 @@ describe("/connexion", () => {
     expect((await run(signInPage, failed)).value).toEqual({
       oidc: true,
       oidcName: "Authentik",
+      notInvited: false,
       failed: true,
       returnPath: "/",
       signedOut: false,
@@ -151,12 +152,19 @@ describe("/connexion", () => {
     ).toEqual({
       oidc: false,
       oidcName: "SSO",
+      notInvited: false,
       failed: false,
       returnPath: "/",
       signedOut: true,
     });
     const passkey = fakeEvent({ url: "https://app.test/connexion?retour=//evil.example" }).event;
     expect((await run(signInPage, passkey)).value).toMatchObject({ returnPath: "/" });
+  });
+
+  it("says plainly that an address has no account, not that its link is broken", async () => {
+    fakeApi({ "GET /manage/me": () => json({ error: "unauthenticated" }, 401) });
+    const { event } = fakeEvent({ url: "https://app.test/connexion?erreur=&error=INVITATION_ONLY" });
+    expect((await run(signInPage, event)).value).toMatchObject({ notInvited: true });
   });
 
   it("sends a magic link back to where the person was going", async () => {

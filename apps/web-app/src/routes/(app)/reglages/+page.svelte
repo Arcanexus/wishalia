@@ -14,6 +14,7 @@
   import { autosave, type SaveState } from "#lib/autosave.ts";
   import IconButton from "#lib/IconButton.svelte";
   import InstallApp from "#lib/InstallApp.svelte";
+  import InviteRelative from "#lib/InviteRelative.svelte";
   import SaveStatus from "#lib/SaveStatus.svelte";
   import { addPasskey, deviceName, passkeysSupported, type PasskeyOutcome } from "#lib/passkey.ts";
 
@@ -148,6 +149,10 @@
     <SaveStatus state={displayState} error={displayError} />
   </form>
 </section>
+
+{#if data.invitations}
+  <InviteRelative invitations={data.invitations} result={form?.invite ?? null} />
+{/if}
 
 <InstallApp appName={data.appName} origin={page.url.origin} />
 

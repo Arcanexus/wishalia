@@ -22,7 +22,12 @@ describe("the settings page", () => {
       "GET /auth/passkey/list-user-passkeys": () => json([]),
     });
     vi.stubEnv("API_ORIGIN", undefined);
-    expect((await run(load, fakeEvent().event)).value).toEqual({ apiOrigin: null, passkeys: [], tokens: [] });
+    expect((await run(load, fakeEvent().event)).value).toEqual({
+      apiOrigin: null,
+      passkeys: [],
+      tokens: [],
+      invitations: null,
+    });
     expect(api.calls.map((call) => call.path)).not.toContain("/manage/api-tokens");
     vi.stubEnv("API_ORIGIN", "https://api.wishalia.test");
     expect((await run(load, fakeEvent().event)).value).toMatchObject({

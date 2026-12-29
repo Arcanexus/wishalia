@@ -73,7 +73,13 @@
       {#if data.signedOut}
         <p class="notice" role="status">{m.signedOut}</p>
       {/if}
-      {#if data.failed}
+      {#if data.notInvited}
+        <div class="notice" role="alert">
+          <p><strong>{m.notInvited.title}</strong></p>
+          <p>{m.notInvited.help}</p>
+          <p>{m.notInvited.guest}</p>
+        </div>
+      {:else if data.failed}
         <p class="notice error" role="alert">{m.linkFailed}</p>
       {/if}
       {#if form?.error}
@@ -159,6 +165,12 @@
   }
   .notice {
     margin: 0 0 1rem;
+  }
+  .notice p {
+    margin: 0;
+  }
+  .notice p + p {
+    margin-top: 0.5rem;
   }
   .or {
     display: flex;

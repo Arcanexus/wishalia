@@ -3,9 +3,10 @@ import { MODE_CHOICES, THEME_CHOICES, type ModeChoice, type ThemeChoice } from "
 import { LOCALE_CHOICES, type LocaleChoice } from "@wishalia/i18n";
 
 import { ApiError, apiJson } from "#lib/server/api.ts";
+import { cancelInvitation, inviteRelative, resendInvitation } from "#lib/server/invitations.ts";
 import { deletePasskey, listPasskeys, PASSKEY_NAME_MAX, renamePasskey } from "#lib/server/passkeys.ts";
 import { LOCALE_COOKIE, MODE_COOKIE, THEME_COOKIE, writePreference } from "#lib/server/preferences.ts";
-import type { ApiToken, Me } from "#lib/types.ts";
+import type { AccountInvitation, ApiToken, Me } from "#lib/types.ts";
 
 import type { Actions, PageServerLoad } from "./$types";
 
@@ -16,14 +17,21 @@ const apiOrigin = () => process.env.API_ORIGIN ?? null;
 
 export const load: PageServerLoad = async (event) => {
   const origin = apiOrigin();
-  const [passkeys, tokens] = await Promise.all([
+  const { me } = await event.parent();
+  const [passkeys, tokens, invitations] = await Promise.all([
     listPasskeys(event),
     origin ? apiJson<ApiToken[]>(event, "/manage/api-tokens") : [],
+    // Only an owner of the server invites (docs/authentication.md)
+    me.features?.invitations ? apiJson<AccountInvitation[]>(event, "/manage/invitations") : null,
   ]);
-  return { apiOrigin: origin, passkeys, tokens };
+  return { apiOrigin: origin, passkeys, tokens, invitations };
 };
 
 export const actions: Actions = {
+  invite: (event) => inviteRelative(event),
+  resendInvitation: (event) => resendInvitation(event),
+  cancelInvitation: (event) => cancelInvitation(event),
+
   /** Name, theme, mode and language: with the account, and on this device at once. */
   display: async (event) => {
     const form = await event.request.formData();

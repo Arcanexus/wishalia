@@ -1,13 +1,15 @@
 import type { Database } from "@wishalia/db";
 import type { FastifyPluginAsync } from "fastify";
 
-import type { Auth } from "../../auth/auth.js";
+import { mayCreateAccount, type Auth } from "../../auth/auth.js";
 import { toHeaders } from "../../auth/fastify.js";
+import type { Mailer } from "../../auth/mailer.js";
 import type { Config } from "../../config.js";
 import type { Images } from "../../images.js";
 import type { FetchPage } from "../../remote.js";
 import { apiTokenRoutes } from "./api-tokens.js";
 import { eventRoutes } from "./events.js";
+import { accountInvitationRoutes } from "./invitations.js";
 import { historyRoutes } from "./histories.js";
 import { importRoutes } from "./imports.js";
 import { itemRoutes } from "./items.js";
@@ -37,6 +39,13 @@ export interface ShareDeps extends ManageDeps {
   secret: string;
 }
 
+interface ManageRoutesDeps extends ShareDeps {
+  auth: Auth;
+  fetchPage: FetchPage;
+  /** Unset when emails are off: nobody can be invited then. */
+  mailer: Mailer | undefined;
+}
+
 export interface SessionUser {
   id: string;
   displayName: string;
@@ -56,9 +65,9 @@ declare module "fastify" {
  * Rule: no response of this scope ever carries contribution data (spec, section 3), but the
  * person's own gifts on the lists of others (GET /participations, docs/participations.md).
  */
-export const manageRoutes: FastifyPluginAsync<ShareDeps & { auth: Auth; fetchPage: FetchPage }> = async (
+export const manageRoutes: FastifyPluginAsync<ManageRoutesDeps> = async (
   app,
-  { auth, config, db, now, secret, images, fetchPage },
+  { auth, config, db, now, secret, images, fetchPage, mailer },
 ) => {
   app.addHook("onRequest", async (request, reply) => {
     request.scope = "manage";
@@ -73,7 +82,14 @@ export const manageRoutes: FastifyPluginAsync<ShareDeps & { auth: Auth; fetchPag
 
   app.get("/ping", async (request) => ({ scope: request.scope }));
 
-  await app.register(meRoutes, { db, now, images, publicOrigin: config.PUBLIC_ORIGIN });
+  await app.register(meRoutes, {
+    db,
+    now,
+    images,
+    publicOrigin: config.PUBLIC_ORIGIN,
+    invites: (email) => mailer !== undefined && mayCreateAccount(config, email),
+  });
+  await app.register(accountInvitationRoutes, { config, db, now, images, mailer });
   await app.register(listRoutes, { db, now, images, publicOrigin: config.PUBLIC_ORIGIN });
   await app.register(itemRoutes, { db, now, images });
   await app.register(historyRoutes, { db, now, images });

@@ -4,7 +4,7 @@ import { negotiateLocale, type Locale } from "@wishalia/i18n";
 import type { HttpMetrics } from "@wishalia/metrics";
 import Fastify, { type FastifyInstance } from "fastify";
 
-import { authSecret, createAuth } from "./auth/auth.js";
+import { appMailer, authSecret, createAuth } from "./auth/auth.js";
 import type { Mailer } from "./auth/mailer.js";
 import type { Config } from "./config.js";
 import type { Images } from "./images.js";
@@ -64,7 +64,10 @@ export async function buildApp(
   registerErrorHandler(app);
 
   const secret = authSecret(config);
-  const auth = createAuth({ config, db, mailer, secret, log: (message) => app.log.info(message) });
+  const log = (message: string) => app.log.info(message);
+  const auth = createAuth({ config, db, mailer, secret, now, log });
+  // The invitations go by the same way as the magic links, and are off with them
+  const mail = appMailer(config, mailer, log);
 
   if (metrics) {
     // The route pattern (/manage/items/:id), never the URL: no id in the metrics, bounded series
@@ -85,8 +88,18 @@ export async function buildApp(
   });
 
   await app.register(healthRoutes, { config, db });
-  await app.register(authRoutes, { prefix: "/auth", auth, config });
-  await app.register(manageRoutes, { prefix: "/manage", auth, config, db, now, secret, images, fetchPage });
+  await app.register(authRoutes, { prefix: "/auth", auth, config, db, now, invitations: mail !== undefined });
+  await app.register(manageRoutes, {
+    prefix: "/manage",
+    auth,
+    config,
+    db,
+    now,
+    secret,
+    images,
+    fetchPage,
+    mailer: mail,
+  });
   await app.register(publicRoutes, { prefix: "/public", auth, config, db, now, secret, images });
   if (config.API_ORIGIN) {
     const apiHost = new URL(config.API_ORIGIN).host;

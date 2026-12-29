@@ -12,4 +12,15 @@ export const mail = {
     orCopy: "Ou copiez ce lien dans votre navigateur :",
     once: "Il fonctionne une seule fois, pendant 15 minutes. Si vous n'avez rien demandé, ignorez cet e-mail.",
   },
+  invitation: {
+    subject: (who: string, app: string) => `${who} vous invite sur ${app}`,
+    hello: (name: string) => `Bonjour ${name},`,
+    openLink: (who: string, app: string) =>
+      `${who} vous invite sur ${app}, où la famille partage ses listes de souhaits. Ouvrez ce lien pour avoir votre compte :`,
+    pressButton: (who: string, app: string) =>
+      `${who} vous invite sur ${app}, où la famille partage ses listes de souhaits. Appuyez sur le bouton pour avoir votre compte, sans mot de passe.`,
+    button: "Accepter l'invitation",
+    end: (days: number) =>
+      `L'invitation est valable ${days} jours, pour vous seulement. Si vous ne connaissez pas cette personne, ignorez cet e-mail.`,
+  },
 };

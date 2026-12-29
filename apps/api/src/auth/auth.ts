@@ -9,7 +9,7 @@ import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { APIError } from "better-auth/api";
 import { genericOAuth } from "better-auth/plugins/generic-oauth";
 import { magicLink } from "better-auth/plugins/magic-link";
-import { eq } from "drizzle-orm";
+import { and, eq, gt } from "drizzle-orm";
 
 import type { Config } from "../config.js";
 import { magicLinkMail, type Mailer } from "./mailer.js";
@@ -27,16 +27,43 @@ export interface AuthDeps {
   /** Unset: magic links are off (SMTP_URL missing), except in development where they are logged. */
   mailer?: Mailer | undefined;
   log?: (message: string) => void;
+  /** The clock of the invitations. Tests move it. */
+  now?: () => Date;
   /** Shared with the device markers; authSecret(config) when left out. */
   secret?: string;
 }
 
+/** What a sign-in answers when the address has no account and no invitation: `?error=…`. */
+export const INVITATION_ONLY = "INVITATION_ONLY";
+
 /**
  * Who may create an account by themselves: the owners listed in OWNER_EMAILS. Family members are
- * invited (their account is created for them), so a magic link to any other address signs nobody up.
+ * invited by an owner (docs/authentication.md), so a magic link to any other address signs nobody up.
  */
 export function mayCreateAccount(config: Config, email: string | null | undefined): boolean {
   return !!email && config.OWNER_EMAILS.includes(email.trim().toLowerCase());
+}
+
+/** The invitation still open for an address, if an owner invited it. */
+export async function openInvitation(db: Database, email: string, at: Date) {
+  const { accountInvitations } = schema;
+  const [row] = await db
+    .select()
+    .from(accountInvitations)
+    .where(
+      and(eq(accountInvitations.email, email.trim().toLowerCase()), gt(accountInvitations.expiresAt, at)),
+    );
+  return row;
+}
+
+/** Where the magic links go: SMTP, or the log in development. Undefined when emails are off. */
+export function appMailer(
+  config: Config,
+  mailer: Mailer | undefined,
+  log: (message: string) => void,
+): Mailer | undefined {
+  if (mailer || config.NODE_ENV !== "development") return mailer;
+  return { send: async (mail) => log(`email for ${mail.to}:\n${mail.text}`) };
 }
 
 /**
@@ -74,17 +101,18 @@ export function authSecret(config: Config): string {
  * family, no password at all. The session cookie is `__Secure-` in production and shared by the
  * two hosts through COOKIE_DOMAIN (a `__Host-` cookie cannot carry a Domain).
  */
-export function createAuth({ config, db, mailer, log = () => {}, secret = authSecret(config) }: AuthDeps) {
+export function createAuth({
+  config,
+  db,
+  mailer,
+  log = () => {},
+  now = () => new Date(),
+  secret = authSecret(config),
+}: AuthDeps) {
   const secure = config.APP_ORIGIN.startsWith("https://");
   const rpID = config.COOKIE_DOMAIN?.replace(/^\./, "") ?? new URL(config.APP_ORIGIN).hostname;
 
-  const sendMagicLink =
-    mailer ??
-    (config.NODE_ENV === "development"
-      ? {
-          send: async (mail: { to: string; text: string }) => log(`magic link for ${mail.to}:\n${mail.text}`),
-        }
-      : undefined);
+  const sendMagicLink = appMailer(config, mailer, log);
 
   const plugins: BetterAuthPlugin[] = [
     passkey({
@@ -101,8 +129,14 @@ export function createAuth({ config, db, mailer, log = () => {}, secret = authSe
         expiresIn: MAGIC_LINK_MINUTES * 60,
         allowedAttempts: 1,
         storeToken: "hashed",
-        // Sign-up stays on: the user.create hook below lets the owners in, and nobody else
-        sendMagicLink: async ({ email, url }, ctx) => {
+        // Sign-up stays on: the user.create hook below lets the owners and the invited in, nobody else
+        sendMagicLink: async ({ email, url, metadata }, ctx) => {
+          // Asked by the API itself, for who opened their invitation: that was their email already.
+          // A function never comes through HTTP, whose bodies are JSON
+          if (typeof metadata?.capture === "function") {
+            (metadata.capture as (url: string) => void)(url);
+            return;
+          }
           const headers = ctx?.headers ?? ctx?.request?.headers;
           const locale = await mailLocale(db, config, email, headers?.get("accept-language"));
           await sendMagicLink.send(magicLinkMail(config.APP_NAME, email, url, locale));
@@ -170,10 +204,17 @@ export function createAuth({ config, db, mailer, log = () => {}, secret = authSe
       user: {
         create: {
           before: async (user) => {
-            if (!mayCreateAccount(config, user.email)) {
-              throw new APIError("FORBIDDEN", { message: "invitation only" });
+            const email = user.email.trim().toLowerCase();
+            const invited = await openInvitation(db, email, now());
+            if (!invited && !mayCreateAccount(config, email)) {
+              // With a code, the sign-in goes back to its page, which says it plainly
+              throw new APIError("FORBIDDEN", { code: INVITATION_ONLY, message: "invitation only" });
             }
-            return { data: { ...user, email: user.email.trim().toLowerCase() } };
+            return { data: { ...user, email, name: user.name?.trim() || (invited?.name ?? "") } };
+          },
+          // The invitation has served, however the person came in: its address is kept no longer
+          after: async (user) => {
+            await db.delete(schema.accountInvitations).where(eq(schema.accountInvitations.email, user.email));
           },
         },
       },
@@ -183,3 +224,24 @@ export function createAuth({ config, db, mailer, log = () => {}, secret = authSe
 }
 
 export type Auth = ReturnType<typeof createAuth>;
+
+/**
+ * The address that signs in who holds this mailbox, without sending it: their invitation came to it.
+ * Good once and for a few minutes, like any magic link.
+ */
+export async function signInUrl(
+  auth: Auth,
+  { email, name, headers }: { email: string; name: string; headers: Headers },
+): Promise<string> {
+  let url: string | undefined;
+  // The plugins are a list, so the type does not know their endpoints
+  const api = auth.api as unknown as {
+    signInMagicLink: (input: { headers: Headers; body: object }) => Promise<unknown>;
+  };
+  await api.signInMagicLink({
+    headers,
+    body: { email, name, callbackURL: "/", metadata: { capture: (link: string) => (url = link) } },
+  });
+  if (!url) throw new Error("no sign-in link");
+  return url;
+}

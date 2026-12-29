@@ -27,6 +27,13 @@ export const app = {
     signedOut: "Vous êtes déconnecté. À bientôt !",
     linkFailed:
       "Ce lien de connexion ne fonctionne plus. Il a peut-être déjà servi ou expiré : demandez-en un nouveau.",
+    /** The address has no account here, and nobody invited it (docs/authentication.md). */
+    notInvited: {
+      title: "Cette adresse n'a pas de compte ici.",
+      help: "Vérifiez que c'est bien celle de votre compte. Si vous n'en avez pas encore, demandez une invitation à la personne qui gère l'application.",
+      guest:
+        "Pour voir la liste d'un proche et lui offrir un cadeau, pas besoin de compte : ouvrez le lien qu'il vous a envoyé.",
+    },
     errors: {
       invalid_email:
         "Cette adresse e-mail ne semble pas complète. Vérifiez-la, par exemple marie@exemple.fr.",
@@ -821,6 +828,8 @@ export const app = {
     invite: { label: "Inviter un proche dans l'événement", tip: "Inviter" },
     inviteHelp:
       "Envoyez ce lien à un proche qui a un compte : en l'ouvrant, il rejoint l'événement et peut y rattacher ses listes.",
+    /** For an owner, who may invite people without an account too. */
+    inviteAccount: "Il n'a pas de compte ? Invitez-le d'abord.",
     inviteLink: "Le lien d'invitation",
     inviteCopyNow: "Copiez-le maintenant : il ne sera plus affiché. Un nouveau lien remplace celui-ci.",
     overNobody: "L'événement est passé : on ne peut plus le partager ni y inviter quelqu'un.",
@@ -944,6 +953,59 @@ export const app = {
       not_found: "Ce lien n'existe plus. Rechargez la page.",
     } as Record<string, string>,
     failed: "L'adresse n'a pas pu être enregistrée. Réessayez.",
+  },
+  /** In an owner's settings: an account for someone of the family (docs/authentication.md). */
+  inviteRelative: {
+    title: "Inviter un proche",
+    help: "Il reçoit un e-mail avec un bouton : son compte est prêt en un geste, sans mot de passe. Avec un compte, il fait ses propres listes. Pour voir les vôtres, un lien de partage suffit.",
+    name: "Son prénom ou surnom",
+    namePlaceholder: "Par exemple « Mamie »",
+    email: "Son adresse e-mail",
+    send: "Envoyer l'invitation",
+    sending: "Envoi…",
+    sent: (name: string, email: string) => `L'invitation pour ${name} est partie à ${email}.`,
+    cancelled: (name: string) => `L'invitation pour ${name} est annulée : son lien ne marche plus.`,
+    pending: (n: number) => (n > 1 ? `${n} invitations en attente` : "Une invitation en attente"),
+    until: (day: string) => `valable jusqu'au ${day}`,
+    expired: "expirée",
+    resend: { label: (name: string) => `Renvoyer l'invitation à ${name}`, tip: "Renvoyer" },
+    cancel: { label: (name: string) => `Annuler l'invitation pour ${name}`, tip: "Annuler" },
+    errors: {
+      invalid_name: "Écrivez son prénom ou son surnom, en 80 caractères au plus.",
+      invalid_email:
+        "Cette adresse e-mail ne semble pas complète. Vérifiez-la, par exemple marie@exemple.fr.",
+      has_account: "Cette personne a déjà un compte : elle se connecte avec son adresse e-mail.",
+      email_failed:
+        "L'e-mail n'est pas parti. L'invitation est gardée ci-dessous : renvoyez-la dans un instant.",
+      rate_limited: "Trop d'invitations d'un coup. Attendez une minute.",
+      not_found: "Cette invitation n'est plus en attente. Rechargez la page.",
+    } as Record<string, string>,
+    failed: "L'invitation n'a pas pu être envoyée. Réessayez dans un instant.",
+  },
+  /** The page an invitation's email opens. */
+  accountInvitation: {
+    title: (app: string) => `Bienvenue sur ${app}`,
+    invites: (who: string, app: string) =>
+      `${who} vous invite. Sur ${app}, vous faites vos listes de souhaits et vos proches s'arrangent entre eux, sans gâcher la surprise.`,
+    name: "Votre prénom ou surnom",
+    nameHelp: "C'est ce que voient vos proches.",
+    accept: "Commencer",
+    account: (email: string) =>
+      `Pas de mot de passe : votre compte est lié à ${email}. La prochaine fois, un lien envoyé à cette adresse vous connecte.`,
+    gone: "Cette invitation ne marche plus : elle a déjà servi, ou elle a expiré. Demandez-en une nouvelle à la personne qui vous a invité.",
+    already: "Votre compte existe déjà ? Connectez-vous avec votre adresse e-mail.",
+    signIn: "Me connecter",
+    signedIn: (me: string, who: string) =>
+      `Cet appareil est connecté au compte de ${me}, et cette invitation est pour ${who}. Déconnectez-vous, puis rouvrez le lien.`,
+    signOut: "Me déconnecter",
+    errors: {
+      invalid_name: "Écrivez un prénom ou un surnom, en 80 caractères au plus.",
+      invitation_not_found:
+        "Cette invitation ne marche plus : demandez-en une nouvelle à la personne qui vous a invité.",
+      signed_in: "Un autre compte est connecté sur cet appareil. Rechargez la page.",
+      rate_limited: "Trop d'essais d'un coup. Attendez une minute.",
+    } as Record<string, string>,
+    failed: "Votre compte n'a pas pu être créé. Réessayez dans un instant.",
   },
   settings: {
     title: "Réglages",

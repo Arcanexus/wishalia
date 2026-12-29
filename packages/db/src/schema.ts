@@ -420,6 +420,32 @@ export const apiTokens = pgTable(
   ],
 );
 
+/**
+ * A relative invited to have an account (docs/authentication.md, « Inviting a relative »), by one
+ * of the owners. Its link, sent by email only, is kept as a SHA-256 hash. The row goes when the
+ * account is made, so that no address stays here longer than needed.
+ */
+export const accountInvitations = pgTable(
+  "account_invitations",
+  {
+    id: id(),
+    /** In lower case, as the accounts' are. */
+    email: text("email").notNull(),
+    /** How the inviter calls them, the name their account starts with. */
+    name: text("name").notNull(),
+    tokenHash: text("token_hash").notNull(),
+    inviterId: uuid("inviter_id")
+      .notNull()
+      .references(() => users.id),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+    createdAt: createdAt(),
+  },
+  (table) => [
+    uniqueIndex("account_invitations_email_idx").on(table.email),
+    uniqueIndex("account_invitations_token_idx").on(table.tokenHash),
+  ],
+);
+
 /** A share link. Only the SHA-256 hash of its token is stored: a database leak opens no list. */
 export const shareLinks = pgTable(
   "share_links",
