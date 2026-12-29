@@ -59,6 +59,41 @@ beforeAll(async () => {
   await manage(owner, "POST", "/items", { input: "Lampe", listId });
 });
 
+describe("a share link whose long address was lost", () => {
+  const renew = (cookie: string, id: string) => manage(cookie, "POST", `/share-links/${id}/renew`);
+  const view = async (token: string) =>
+    (await t.app.inject({ method: "GET", url: "/public/view", headers: { "x-share-token": token } }))
+      .statusCode;
+
+  it("gets a new one, on the same link: the former stops, the readable address stays", async () => {
+    const lost = await link(owner, listId, "Tonton");
+    await manage(owner, "PUT", `/share-links/${lost.id}/address`, { address: "pour-tonton" });
+    const renewed = await renew(owner, lost.id);
+    expect(renewed.status).toBe(200);
+    expect(renewed.body).toMatchObject({
+      id: lost.id,
+      audience: "Tonton",
+      active: true,
+      address: "pour-tonton",
+    });
+    expect(renewed.body.url).toMatch(new RegExp(`/s/${renewed.body.token}$`));
+    expect(renewed.body.token).not.toBe(lost.token);
+    expect(await view(lost.token)).toBe(404);
+    expect(await view(renewed.body.token)).toBe(200);
+    expect(JSON.stringify((await manage(owner, "GET", "/share-links")).body)).not.toContain(
+      renewed.body.token,
+    );
+  });
+
+  it("is its owner's only, and never comes back once revoked", async () => {
+    const lost = await link(owner, listId, "Voisins");
+    expect((await renew(cousin, lost.id)).status).toBe(404);
+    expect(await view(lost.token)).toBe(200);
+    await manage(owner, "POST", `/share-links/${lost.id}/revoke`);
+    expect((await renew(owner, lost.id)).status).toBe(404);
+  });
+});
+
 describe("a share link's readable address", () => {
   it("is normalised, listed with the link, and opens what the link opens", async () => {
     const mamie = await link(owner, listId, "Mamie");

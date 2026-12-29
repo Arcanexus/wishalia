@@ -206,6 +206,45 @@ describe("a frozen list", () => {
     expect((await itemsOf(listId)).map((one) => one.title).sort()).toEqual(["Lampe", "Lampes", "Livre"]);
   });
 
+  it("comes with an event that takes nobody and no link any more, and keeps those it has", async () => {
+    const eventId = (await manage("POST", "/events", { name: "Fête", date: "2026-12-25" })).body.id as string;
+    await manage("PATCH", `/events/${eventId}`, { visibility: "public" });
+    const secret = (await manage("POST", "/events", { name: "Noël", date: "2026-12-25" })).body.id as string;
+    const { token } = (await manage("POST", `/events/${secret}/invitation`)).body;
+    const shared = (
+      await manage("POST", "/share-links", { scope: "event", eventId: secret, audience: "Mamie" })
+    ).body;
+    expect((await manage("POST", `/events/${secret}/join`, undefined, other)).status).toBe(404);
+    expect((await manage("POST", "/events/invitation", { token }, other)).body.over).toBe(false);
+
+    clock = AFTER;
+    for (const [method, url, payload, cookie] of [
+      ["POST", "/share-links", { scope: "event", eventId: secret, audience: "Tata" }],
+      ["PUT", `/share-links/${shared.id}/address`, { address: "noel-de-mamie" }],
+      ["POST", `/share-links/${shared.id}/renew`],
+      ["POST", `/events/${secret}/invitation`],
+      ["PATCH", `/events/${secret}`, { visibility: "public" }],
+      ["PUT", `/events/${eventId}/address`, { address: "fete-des-voisins" }],
+      ["POST", "/events/join", { token }, other],
+      ["POST", `/events/${eventId}/join`, undefined, other],
+    ] as [Method, string, object?, string?][]) {
+      expect({ url, ...(await manage(method, url, payload, cookie)) }).toEqual({
+        url,
+        status: 409,
+        body: { error: "event_over" },
+      });
+    }
+    // Whoever opens the invitation learns why, and who is in it still opens the event
+    expect((await manage("POST", "/events/invitation", { token }, other)).body).toMatchObject({
+      over: true,
+      joined: false,
+    });
+    expect((await manage("POST", "/events/join", { token })).status).toBe(200);
+    // The link made before still opens it, and can still be cut
+    expect((await pub(shared.token, "GET", "/view")).status).toBe(200);
+    expect((await manage("POST", `/share-links/${shared.id}/revoke`)).body.active).toBe(false);
+  });
+
   it("still says what was received, and is archived, restored and deleted", async () => {
     const { listId } = await christmas();
     const book = await item(listId, "Livre");

@@ -45,6 +45,8 @@
     {#if invitation.joined}
       <p>{m.already}</p>
       <a class="button" href={resolve("/(app)/evenements/[id]", { id: invitation.id })}>{m.open}</a>
+    {:else if invitation.over}
+      <p class="notice" role="status">{m.over}</p>
     {:else}
       <p>{m.help}</p>
       <form method="POST" action="?/join">
@@ -59,7 +61,11 @@
         {/if}
         {#if error}
           <p class="notice error" role="alert">
-            {error === "invitation_not_found" || error === "not_found" ? gone : m.failed}
+            {error === "invitation_not_found" || error === "not_found"
+              ? gone
+              : error === "event_over"
+                ? m.over
+                : m.failed}
           </p>
         {/if}
         <button type="submit"><Icon name="people" />{m.submit}</button>

@@ -263,6 +263,7 @@ const schemas: Record<string, Schema> = {
       visibility: { enum: ["private", "public"] },
       organizer: { type: "object", properties: { displayName: { type: "string" } } },
       joined: { type: "boolean" },
+      over: { type: "boolean", description: "Its day is over: nobody joins it any more." },
     },
   },
   Event: {
@@ -685,7 +686,11 @@ export function openApiDocument(config: Config) {
         },
         post: {
           summary: "Join a public event, or come back to it",
-          responses: { 200: json(ref("Event")), 404: json(ref("Error"), "Not a public event") },
+          responses: {
+            200: json(ref("Event")),
+            404: json(ref("Error"), "Not a public event"),
+            409: json(ref("Error"), "event_over"),
+          },
         },
       },
       "/events/{eventId}/invitation": {
@@ -695,6 +700,7 @@ export function openApiDocument(config: Config) {
           responses: {
             201: json({ type: "object", properties: { token: { type: "string" } } }, "Created"),
             403: json(ref("Error"), "Not its organiser"),
+            409: json(ref("Error"), "event_over"),
           },
         },
         delete: {
@@ -716,7 +722,11 @@ export function openApiDocument(config: Config) {
         post: {
           summary: "Join the event of an invitation",
           requestBody: body(invitationInput),
-          responses: { 200: json(ref("Event")), 404: json(ref("Error"), "Unknown or replaced invitation") },
+          responses: {
+            200: json(ref("Event")),
+            404: json(ref("Error"), "Unknown or replaced invitation"),
+            409: json(ref("Error"), "event_over"),
+          },
         },
       },
     },
