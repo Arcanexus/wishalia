@@ -418,16 +418,15 @@ export const app = {
     all: "Tout sélectionner",
     selected: (n: number) =>
       n === 0 ? "Aucune envie choisie" : n === 1 ? "1 envie choisie" : `${n} envies choisies`,
-    incomplete: "Les envies dont le cadeau est déjà complet ne sont pas proposées.",
+    missing: (n: number) => (n === 1 ? "Cocher l'envie qui manque" : `Cocher les ${n} qui manquent`),
+    complete: "Complète",
     none: "Aucune envie à transférer dans cette liste.",
     legend: "Vers la liste",
     here: (name: string) => `${name} (cette liste)`,
     newList: "Une nouvelle liste",
     move: "Transférer",
     moveHelp:
-      "Les envies partent avec tout : ce qui a déjà été offert ou réservé, leur historique, leurs images et leurs tomes.",
-    moveFrozenHelp:
-      "Les envies continuent dans l'autre liste avec ce qui a déjà été offert et leur historique. Cette liste les garde telles qu'elles sont, pour archive.",
+      "Les envies continuent dans l'autre liste, avec ce qui a déjà été offert et leur historique, et vous pouvez les y modifier. Ici, elles restent figées, pour archive.",
     copy: "Dupliquer",
     copyHelp:
       "Des copies avec les mêmes informations et images, sans rien d'offert. Les originaux restent ici.",
@@ -443,6 +442,10 @@ export const app = {
     continuedIn: (list: string) => `Continue dans « ${list} »`,
     continues: (list: string) => `Suite de « ${list} »`,
     copiedFrom: (list: string) => `Copiée depuis « ${list} »`,
+    /** Kept for the record on a list that still changes. */
+    gone: (n: number) => `Transférées (${n})`,
+    goneHelp: (list: string) =>
+      `Seule cette archive disparaît : l'envie continue dans « ${list} », avec ce qui a déjà été offert.`,
     errors: {
       no_item: "Choisissez au moins une envie.",
       no_list: "Choisissez la liste où les envoyer.",
@@ -450,8 +453,8 @@ export const app = {
       list_frozen:
         "L'événement de cette liste est passé : elle n'accepte plus d'envie. Choisissez-en une autre.",
       event_over: "Cet événement est déjà passé : choisissez-en un à venir.",
-      not_open: "Une de ces envies est déjà reçue ou archivée : seules les autres se transfèrent.",
-      nothing_to_transfer: "Tous les tomes de cette série sont déjà reçus ou transférés.",
+      not_open: "Une de ces envies est archivée : remettez-la dans la liste pour la transférer.",
+      nothing_to_transfer: "Tous les tomes de cette série sont déjà transférés.",
       changed_meanwhile: "Une de ces envies vient de changer. Vérifiez votre choix, puis réessayez.",
       not_found: "Une de ces envies, la liste ou l'événement n'existe plus. Rechargez la page.",
     } as Record<string, string>,
@@ -461,7 +464,7 @@ export const app = {
   frozen: {
     state: "Liste figée : son événement est passé",
     notice:
-      "Son événement est passé : cette liste est figée et ne change plus. Vous pouvez encore cocher ce que vous avez reçu, et transférer le reste vers une autre liste.",
+      "Son événement est passé : cette liste est figée et ne change plus. Vous pouvez encore cocher ce que vous avez reçu, et transférer des envies vers une autre liste.",
     settings:
       "Son nom, son image, son thème et son partage ne changent plus. Vous pouvez toujours l'archiver, la restaurer ou la supprimer.",
     event: "Cet événement est passé : ses listes sont figées, avec leurs envies.",

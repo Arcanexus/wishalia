@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { sentTo, transferable } from "#lib/server/transfer.ts";
+import { sentTo, settled, transferable } from "#lib/server/transfer.ts";
 import type { HistoryEntry, Item } from "#lib/types.ts";
 
 import { fakeApi, fakeEvent, json, outcome } from "../test/event.ts";
@@ -91,30 +91,29 @@ describe("the wishes that can go to another list", () => {
   };
   const ids = (found: Item[]) => found.map((one) => one.id);
 
-  it("are the open ones, never a volume alone, whatever was given on a list that still changes", () => {
-    expect(ids(transferable({ frozen: false }, wishes, histories, EVENT))).toEqual([
+  it("are all of them but the archived ones, never a volume alone", () => {
+    expect(ids(transferable([...wishes, item({ id: "old", status: "archived" })]))).toEqual([
       "free",
       "part",
       "whole",
       "again",
+      "got",
       "done",
       "going",
       "empty",
     ]);
   });
 
-  it("are those still missing something on a frozen list, once its secret is lifted", () => {
-    expect(ids(transferable({ frozen: true }, wishes, histories, EVENT))).toEqual([
-      "free",
-      "part",
-      "again",
-      "going",
-      "empty",
+  it("say which miss nothing any more, once the secret is lifted", () => {
+    expect([...settled(wishes, histories, EVENT)]).toEqual([
+      ["whole", "complete"],
+      ["got", "received"],
+      ["done", "complete"],
     ]);
   });
 
-  it("are all the open ones on a frozen list whose secret is kept: nothing tells them apart", () => {
-    expect(ids(transferable({ frozen: true }, wishes, null, EVENT))).toHaveLength(7);
+  it("only say what was received while the secret is kept: nothing else tells them apart", () => {
+    expect([...settled(wishes, null, EVENT)]).toEqual([["got", "received"]]);
   });
 });
 
@@ -123,7 +122,11 @@ describe("the page to send wishes to another list", () => {
     const api = fakeApi({
       "GET /manage/lists": () => json([past, next]),
       [`GET /manage/lists/${LIST}/items`]: () =>
-        json([item({ id: id(1) }), item({ id: id(2), continuedIn: { listName: "Anniversaire" } as never })]),
+        json([
+          item({ id: id(1) }),
+          item({ id: id(2), continuedIn: { listName: "Anniversaire" } as never }),
+          item({ id: id(3) }),
+        ]),
       "GET /manage/events": () =>
         json([
           { ...over, secretLifted: lifted },
@@ -138,11 +141,14 @@ describe("the page to send wishes to another list", () => {
     return { api, value: (await run(load, event)).value };
   };
 
-  it("offers what is missing, the lists that still change and the events to come", async () => {
+  it("offers every wish, what is missing first, the lists that still change and the events to come", async () => {
     const { value } = await open(true);
     expect(value).toMatchObject({
-      wishes: [{ id: id(2), continuedIn: "Anniversaire" }],
-      someComplete: true,
+      wishes: [
+        { id: id(3), state: null },
+        { id: id(1), state: "complete" },
+        { id: id(2), state: null, continuedIn: "Anniversaire" },
+      ],
       lists: [{ id: NEXT, name: "Anniversaire" }],
       events: [{ id: "e2", name: "Fête" }],
       ticked: id(2),
@@ -151,7 +157,13 @@ describe("the page to send wishes to another list", () => {
 
   it("says nothing of what was given while the secret is kept", async () => {
     const { api, value } = await open(false);
-    expect(value).toMatchObject({ wishes: [{ id: id(1) }, { id: id(2) }], someComplete: false });
+    expect(value).toMatchObject({
+      wishes: [
+        { id: id(1), state: null },
+        { id: id(3), state: null },
+        { id: id(2), state: null },
+      ],
+    });
     expect(api.calls.some((call) => call.path.endsWith("/histories"))).toBe(false);
   });
 

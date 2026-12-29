@@ -129,6 +129,8 @@ A contribution:
 - nothing is given for an event whose day is over, nor on a list for it (`event_closed`,
   [Frozen lists](frozen-lists.md)): the view says it with `open: false` on the event and `closed: true`
   on the item;
+- nothing is given to an item its owner [transferred](move-copy.md) to another list (`item_closed`): it
+  goes on there;
 - a contribution with an event is withdrawn until the secret of its event is lifted
   (`event_closed`); one without an event while the item is open (`item_closed`) and the secret of
   the list is kept, and that of the list's event if the gift was made before it lifted (`list_closed`);

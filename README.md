@@ -40,7 +40,7 @@ server, not hidden in the page.
 > API v1 (personal access tokens, OpenAPI) are in place and tested. The management app has its
 > screens (signing in, passkeys, lists with their icon or image, quick add, editing, reordering, series of volumes
 > (one card for a manga or book series, each volume given on its own), archiving and deleting lists
-> and items, transferring one or several wishes to another list, or a new one, with what was given, or copying them, lists frozen for the record once their event is over, a list's preview, events (a list for an event ends on its day, an event made from a list,
+> and items, transferring one or several wishes to another list, or a new one, with what was given and a frozen original kept for the record, or copying them, lists frozen for the record once their event is over, a list's preview, events (a list for an event ends on its day, an event made from a list,
 > one event shared by the whole family through an invitation link, or public for anyone to join and leave, each person keeping their own secret; once it lifts, the day after, the owner's list shows the guests' view, with who gave what, and keeps its buttons), sharing, settings (a list's name and sharing at the top, a danger zone at the bottom), all saved as they change, with icons and
 > header menus, a help menu, a text size, a « ⋯ » menu on the cards, a reorder mode, a search, a
 > barcode scan, a QR code and an easy-to-type address such as `wish.example.com/noel-lea` for each link), and the family sees a shared list or event in the public view, where

@@ -326,7 +326,7 @@ export async function moveItem(event: FormEvent, listId: string) {
   try {
     const items = await apiJson<Item[]>(event, `/manage/lists/${encodeURIComponent(listId)}/items`);
     // The list's own wishes: a series moves as one, its volumes stay inside it
-    const open = items.filter((item) => item.status === "open" && !item.parentId);
+    const open = items.filter((item) => item.status === "open" && !item.parentId && !item.continuedIn);
     const from = open.findIndex((item) => item.id === itemId);
     const moving = open[from];
     if (!moving) return fail(409, { move: { error: "order_changed" } });

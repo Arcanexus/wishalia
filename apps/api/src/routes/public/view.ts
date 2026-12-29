@@ -21,7 +21,7 @@ import { HttpError } from "../../http.js";
 import { imagesOf, listPictureOf, type Images } from "../../images.js";
 import { eventLive, listLive } from "../../live.js";
 import { inEvent, type Reveals, revealsOf } from "../../events.js";
-import { originsOf } from "../../origins.js";
+import { continuationsOf, originsOf } from "../../origins.js";
 import { itemSecret, revealState } from "../../secrets.js";
 import type { ShareContext } from "./index.js";
 
@@ -162,7 +162,7 @@ interface ContributionRow {
   createdAt: Date;
   /** The list of the link it came through: the list it was made on (docs/move-copy.md). */
   linkListId: string | null;
-  /** Given on the wish of a frozen list this one goes on from (docs/frozen-lists.md). */
+  /** Given on the wish this one goes on from (docs/move-copy.md). */
   carried: boolean;
 }
 
@@ -198,7 +198,27 @@ interface ViewData {
 
 type ListRow = typeof schema.wishLists.$inferSelect;
 
-async function loadView(db: Database, link: LinkRow): Promise<ViewData> {
+/**
+ * Without the wishes transferred since (docs/move-copy.md): they are given where they went. A
+ * frozen list still shows everything it held.
+ */
+async function withoutTransferred(db: Database, items: WishRow[], now: Date): Promise<WishRow[]> {
+  const goesOn = await continuationsOf(
+    db,
+    items.map((item) => item.id),
+  );
+  if (goesOn.size === 0) return items;
+  const rows = await db
+    .select({ id: schema.wishLists.id, date: schema.events.date })
+    .from(schema.wishLists)
+    .innerJoin(schema.events, eq(schema.events.id, schema.wishLists.eventId))
+    .where(inArray(schema.wishLists.id, [...new Set(items.map((item) => item.listId))]));
+  const frozen = new Set(rows.filter((row) => frozenBy(row, now)).map((row) => row.id));
+  const gone = (id: string | null, listId: string) => id !== null && goesOn.has(id) && !frozen.has(listId);
+  return items.filter((item) => !gone(item.id, item.listId) && !gone(item.parentId, item.listId));
+}
+
+async function loadView(db: Database, link: LinkRow, now: Date): Promise<ViewData> {
   const [owner] = await db
     .select({ displayName: schema.users.displayName })
     .from(schema.users)
@@ -262,6 +282,8 @@ async function loadView(db: Database, link: LinkRow): Promise<ViewData> {
     throw new HttpError(404, "link_not_found");
   }
 
+  items = await withoutTransferred(db, items, now);
+
   const ids = items.map((item) => item.id);
   const listIds = [...new Set(items.map((item) => item.listId))];
   const lists = new Map<string, ListRow>();
@@ -288,7 +310,7 @@ async function loadView(db: Database, link: LinkRow): Promise<ViewData> {
   if (title.kind === "event") eventIds.add(title.event.id);
   for (const events of itemEvents.values()) for (const event of events) eventIds.add(event.id);
   if (ids.length > 0) {
-    // What was given before a wish went on from a frozen list counts for it too
+    // What was given before a wish was transferred counts for it too
     const origins = await originsOf(db, items);
     /** Origin id → the items shown that go on from it, and the list it stays on. */
     const readers = new Map<string, { itemId: string; listId: string }[]>();
@@ -517,7 +539,7 @@ export const viewRoutes: FastifyPluginAsync<{
   app.get("/view", async (request) => {
     const { link, open, viewer: linkViewer, viewerOf, sessionUser } = shareOf(request);
     const at = now();
-    const data = await loadView(db, link);
+    const data = await loadView(db, link, at);
     const pictures = await imagesOf(db, images, data.items);
     const eventId = data.title.kind === "event" ? data.title.event.id : undefined;
     const events = new Map<string, EventRow>();

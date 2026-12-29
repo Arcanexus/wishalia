@@ -292,16 +292,16 @@ describe("editing an item", () => {
   it("moves an item to another list of the owner, never to someone else's", async () => {
     const item = await quickAdd(owner, "Lampe");
     const target = (await as(owner, "POST", "/lists", { name: "Déco" })).body;
-    expect((await as(owner, "PATCH", `/items/${item.id}`, { listId: target.id })).body.listId).toBe(
-      target.id,
-    );
+    // The other fields are saved first: the wish that goes on has them
+    const sent = await as(owner, "PATCH", `/items/${item.id}`, { listId: target.id, priceCents: 1200 });
+    expect(sent.body).toMatchObject({ listId: target.id, priceCents: 1200 });
     expect((await history(owner, item.id)).at(-1)).toMatchObject({
-      type: "moved",
-      payload: { from: item.listId, to: target.id },
+      type: "transferred",
+      payload: { to: sent.body.id, listId: target.id },
     });
 
     const foreign = (await as(other, "POST", "/lists", { name: "Ailleurs" })).body;
-    expect((await as(owner, "PATCH", `/items/${item.id}`, { listId: foreign.id })).status).toBe(404);
+    expect((await as(owner, "PATCH", `/items/${sent.body.id}`, { listId: foreign.id })).status).toBe(404);
   });
 
   it("marks an item received, then archived, then open again", async () => {

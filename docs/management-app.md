@@ -273,12 +273,13 @@ says what it means:
 Only the fields of the kind chosen show, by CSS, so the form works the same without JavaScript.
 Amounts are typed as the person writes them (« 24 », « 12,50 »). A link is cleaned like in the quick
 add, and anything that is not an `http(s)` address is refused. When something is wrong, the field
-keeps what was typed and the line under the form says what to fix. Moving an item to another list takes it off
-the page, and the page says so. The API writes the history: `updated`, `price_changed`, `moved`.
+keeps what was typed and the line under the form says what to fix. Choosing another list transfers the
+item there, and the page says so. The API writes the history: `updated`, `price_changed`, `transferred`.
 
 The card's « ⋯ » menu also has **« Transférer ou dupliquer »**, and the same icon at the top of the
 list sends several wishes at once: to a list there is or to a new one, with everything given to them
-(a pool goes on where it stands), or copied with nothing given. See
+(a pool goes on where it stands), or copied with nothing given. The original of a transferred wish is
+kept at the bottom of the list, under « Transférées », and no longer changes. See
 [Moving and copying wishes](move-copy.md).
 
 ![Editing an item into a pool, on a phone](images/app-edit-item.png)

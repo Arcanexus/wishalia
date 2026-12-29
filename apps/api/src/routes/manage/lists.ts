@@ -14,11 +14,11 @@ import {
 } from "../../addresses.js";
 import { listEventsOf, membershipOf, setListEvent } from "../../events.js";
 import { first, HttpError, notFound, parse, userId } from "../../http.js";
-import { refuseFrozen, refuseOver } from "../../frozen.js";
+import { frozenBy, refuseFrozen, refuseOver } from "../../frozen.js";
 import type { Tx } from "../../history.js";
 import { imagesOf, listPictureOf, removeInBackground } from "../../images.js";
 import { createList, newListInput } from "../../new-list.js";
-import { wishLinksOf } from "../../origins.js";
+import { isTransferred, wishLinksOf } from "../../origins.js";
 import { deleteItems } from "../../removal.js";
 import { createRateLimiter } from "../../rate-limit.js";
 import { hashToken, newToken } from "../../tokens.js";
@@ -175,14 +175,18 @@ export const listRoutes: FastifyPluginAsync<ListDeps> = async (app, { db, now, i
 
   /**
    * The owner's lists, in their order, with the number of open items (the volumes of an open
-   * series count one by one, the series itself does not); with `?archived=true`, the
+   * series count one by one, the series itself does not, nor a wish transferred since); with `?archived=true`, the
    * archived ones instead (never the deleted ones).
    */
   app.get("/lists", async (request) => {
     const ownerId = userId(request);
     const { archived } = parse(listsQuery, request.query);
     const rows = await db
-      .select({ list: schema.wishLists, items: count(schema.wishes.id) })
+      .select({
+        list: schema.wishLists,
+        items: count(schema.wishes.id),
+        transferred: sql<number>`(count(${schema.wishes.id}) FILTER (WHERE ${isTransferred}))::int`,
+      })
       .from(schema.wishLists)
       .leftJoin(
         schema.wishes,
@@ -211,16 +215,12 @@ export const listRoutes: FastifyPluginAsync<ListDeps> = async (app, { db, now, i
         rows.map((row) => row.list.eventId),
       ),
     ]);
-    return rows.map((row) =>
-      ownerList(
-        row.list,
-        row.items,
-        urls.get(row.list.id) ?? null,
-        picture(row.list),
-        (row.list.eventId && events.get(row.list.eventId)) || null,
-        now(),
-      ),
-    );
+    return rows.map((row) => {
+      const event = (row.list.eventId && events.get(row.list.eventId)) || null;
+      // Those transferred are only kept for the record, but on a frozen list, where they all are
+      const items = frozenBy(event, now()) ? row.items : row.items - row.transferred;
+      return ownerList(row.list, items, urls.get(row.list.id) ?? null, picture(row.list), event, now());
+    });
   });
 
   /** A new list, last of the owner's, for an event of theirs, a new one or none. */

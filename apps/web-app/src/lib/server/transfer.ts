@@ -13,19 +13,21 @@ const MAX_TRANSFERRED = 200;
 const SENT = { move: "transferees", copy: "dupliquees" } as const;
 
 /**
- * The wishes of a list that can go to another one (docs/move-copy.md), series whole: the open ones.
- * From a frozen list whose secret is lifted, those already given whole are left out: only what is
- * still missing goes on. While the secret is kept, nothing tells them apart (anti-spoil): `histories`
- * is then null, and every open wish is there.
+ * The wishes of a list that can go to another one (docs/move-copy.md), series whole: any of them,
+ * given in full or received too, but those archived.
  */
-export function transferable(
-  list: Pick<List, "frozen">,
+export const transferable = (items: readonly Item[]): Item[] =>
+  items.filter((item) => item.status !== "archived" && !item.parentId);
+
+/**
+ * Which of them miss nothing any more: received, or given in full as far as the owner may see
+ * it. While the secret is kept, `histories` is null and nothing tells them apart (anti-spoil).
+ */
+export function settled(
   items: readonly Item[],
   histories: Readonly<Record<string, readonly HistoryEntry[]>> | null,
   eventId: string | null,
-): Item[] {
-  const open = items.filter((item) => item.status === "open" && !item.parentId);
-  if (!list.frozen) return open;
+): Map<string, "received" | "complete"> {
   const complete = new Set(
     histories
       ? giftsView(items, histories, eventId)
@@ -35,12 +37,23 @@ export function transferable(
           .map((card) => card.id)
       : [],
   );
-  const left = (item: Item) => item.status === "open" && !complete.has(item.id);
-  return open.filter((item) => {
-    if (item.kind !== "series") return left(item);
-    const volumes = items.filter((volume) => volume.parentId === item.id);
-    return volumes.length === 0 || volumes.some(left);
-  });
+  const own = (item: Item) =>
+    item.status === "received" ? "received" : complete.has(item.id) ? "complete" : null;
+  const found = new Map<string, "received" | "complete">();
+  for (const item of transferable(items)) {
+    if (item.kind !== "series") {
+      const state = own(item);
+      if (state) found.set(item.id, state);
+      continue;
+    }
+    const states = items
+      .filter((volume) => volume.parentId === item.id && volume.status !== "archived")
+      .map(own);
+    if (states.length > 0 && states.every((state) => state !== null)) {
+      found.set(item.id, states.every((state) => state === "received") ? "received" : "complete");
+    }
+  }
+  return found;
 }
 
 /**

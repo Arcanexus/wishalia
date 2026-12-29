@@ -63,21 +63,19 @@ describe("cameAlong", () => {
 });
 
 describe("volumesToTransfer", () => {
-  const volumes = [
-    { id: "open", status: "open" as const },
-    { id: "received", status: "received" as const },
-    { id: "archived", status: "archived" as const },
-    { id: "gone-on", status: "open" as const },
-    { id: "given", status: "open" as const },
-  ];
+  const received = { id: "received", status: "received" as const };
+  const archived = { id: "archived", status: "archived" as const };
+  const goneOn = { id: "gone-on", status: "open" as const };
+  const open = { id: "open", status: "open" as const };
+  const ids = (volumes: { id: string; status: "open" | "received" | "archived" }[]) =>
+    volumesToTransfer(volumes, new Set(["gone-on"])).map(({ id }) => id);
 
   it("keeps the volumes still to be received", () => {
-    const known = { continued: new Set(["gone-on"]), complete: new Set(["given"]) };
-    expect(volumesToTransfer(volumes, known).map(({ id }) => id)).toEqual(["open"]);
+    expect(ids([open, received, archived, goneOn])).toEqual(["open"]);
   });
 
-  it("takes along a volume given in secret: nothing says it was", () => {
-    const known = { continued: new Set<string>(), complete: new Set<string>() };
-    expect(volumesToTransfer(volumes, known).map(({ id }) => id)).toEqual(["open", "gone-on", "given"]);
+  it("takes them all once every one is received", () => {
+    expect(ids([received, archived, goneOn])).toEqual(["received"]);
+    expect(ids([archived, goneOn])).toEqual([]);
   });
 });

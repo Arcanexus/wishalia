@@ -136,7 +136,10 @@ export const contributionRoutes: FastifyPluginAsync<{
         }
       }
 
-      // What was given on a frozen list it goes on from counts too
+      // Transferred since the page was read: it is given where it went (docs/move-copy.md)
+      const sentOn = await continuationsOf(tx, [wish.id, ...(wish.parentId ? [wish.parentId] : [])]);
+      if (sentOn.size > 0) throw new HttpError(409, "item_closed");
+      // What was given on a list it was transferred from counts too
       const before = (await originsOf(tx, [locked])).get(wish.id) ?? [];
       const given = [wish.id, ...before.map((origin) => origin.id)];
       const active = await tx
@@ -259,7 +262,7 @@ export const contributionRoutes: FastifyPluginAsync<{
         : [];
       // An archived item too: the guest may take back what they had pledged to it. And one moved
       // to another list (docs/move-copy.md), from the list they gave on: their gift went with it
-      // Or one that goes on in another list, out of a frozen one deleted or archived since
+      // Or one that goes on in another list, deleted or archived since where it was given
       const goesOn = (await continuationsOf(tx, [contribution.wishId])).get(contribution.wishId);
       const wish =
         (await itemInView(tx, link, contribution.wishId, { archived: true })) ??
@@ -350,11 +353,13 @@ export const contributionRoutes: FastifyPluginAsync<{
         contribution: schema.contributions,
         wish: schema.wishes,
         list: schema.wishLists,
+        eventDate: schema.events.date,
         madeOn: schema.shareLinks.listId,
       })
       .from(schema.contributions)
       .innerJoin(schema.wishes, eq(schema.wishes.id, schema.contributions.wishId))
       .innerJoin(schema.wishLists, eq(schema.wishLists.id, schema.wishes.listId))
+      .leftJoin(schema.events, eq(schema.events.id, schema.wishLists.eventId))
       .leftJoin(schema.shareLinks, eq(schema.shareLinks.id, schema.contributions.shareLinkId))
       .where(and(mine, eq(schema.wishLists.ownerId, link.ownerId)));
     const at = now();
@@ -362,7 +367,7 @@ export const contributionRoutes: FastifyPluginAsync<{
       db,
       rows.map((row) => row.wish.id),
     );
-    return rows.flatMap(({ contribution, wish, list, madeOn }) => {
+    return rows.flatMap(({ contribution, wish, list, eventDate, madeOn }) => {
       const proven =
         (sessionUser !== null && contribution.contributorId === sessionUser.id) ||
         (contribution.withdrawKeyHash !== null && keys.get(contribution.id) === contribution.withdrawKeyHash);
@@ -374,7 +379,12 @@ export const contributionRoutes: FastifyPluginAsync<{
           deletedAt: wish.deletedAt,
           contribution,
           // Given on this link's list, and gone to another one of the owner since
-          movedAway: link.scope === "list" && madeOn === link.listId && wish.listId !== link.listId,
+          // (a frozen list still shows it, with the gift)
+          movedAway:
+            link.scope === "list" &&
+            madeOn === link.listId &&
+            (wish.listId !== link.listId ||
+              (goesOn.has(wish.id) && !frozenBy(eventDate === null ? null : { date: eventDate }, at))),
           continued: goesOn.has(wish.id),
         },
         at,

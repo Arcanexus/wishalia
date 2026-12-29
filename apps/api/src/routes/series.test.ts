@@ -271,14 +271,25 @@ describe("series (docs/series.md)", () => {
     expect((await manage(owner, "PATCH", `/items/${seriesId}`, { parentId: seriesId })).status).toBe(400);
     expect((await manage(owner, "PATCH", `/items/${volumes[3]}`, { parentId: lamp })).status).toBe(404);
 
+    // To another list: it goes on there with its volumes, and stays here for the record
     const other = await newList("Mangas");
-    expect((await manage(owner, "PATCH", `/items/${seriesId}`, { listId: other })).status).toBe(200);
-    const moved = await items(other);
-    expect(moved.filter((row) => row.parentId === seriesId)).toHaveLength(4);
-    // A volume sent to another list leaves its series
-    const left = await manage(owner, "PATCH", `/items/${volumes[3]}`, { listId });
-    expect(left.body).toMatchObject({ listId, parentId: null });
-    expect((await manage(owner, "PATCH", `/items/${seriesId}`, { listId })).status).toBe(200);
+    const sent = await manage(owner, "PATCH", `/items/${seriesId}`, { listId: other });
+    expect(sent.body).toMatchObject({ kind: "series", listId: other });
+    expect((await items(other)).filter((row) => row.parentId === sent.body.id)).toHaveLength(4);
+    expect((await items(listId)).filter((row) => row.parentId === seriesId)).toHaveLength(4);
+    for (const [method, url, payload] of [
+      ["POST", `/items/${seriesId}/ungroup`, undefined],
+      ["POST", "/items", { input: "T9", parentId: seriesId }],
+      ["PATCH", `/items/${volumes[3]}`, { title: "Autre" }],
+    ] as const) {
+      expect((await manage(owner, method, url, payload)).body).toEqual({ error: "goes_on_elsewhere" });
+    }
+    // Deleted there, it lives here again
+    expect((await manage(owner, "DELETE", `/items/${sent.body.id}`)).status).toBe(204);
+    // A volume sent to another list alone is a wish of its own there
+    const alone = await manage(owner, "PATCH", `/items/${volumes[3]}`, { listId: other });
+    expect(alone.body).toMatchObject({ listId: other, parentId: null });
+    expect((await manage(owner, "DELETE", `/items/${alone.body.id}`)).status).toBe(204);
   });
 
   it("undoes a series: its volumes go back where it stood", async () => {
