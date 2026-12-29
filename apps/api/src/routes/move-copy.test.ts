@@ -196,6 +196,24 @@ describe("transferring a wish to another list", () => {
     expect(held.map((item) => item.id)).toEqual([next]);
   });
 
+  it("stays transferred when a copy in the middle of the chain is deleted", async () => {
+    const lists = [await newList("Un"), await newList("Deux"), await newList("Trois")];
+    const first = await newItem("Lampe", lists[0] ?? "");
+    const second = (await manage(owner, "PATCH", `/items/${first}`, { listId: lists[1] })).body.id as string;
+    const third = (await manage(owner, "PATCH", `/items/${second}`, { listId: lists[2] })).body.id as string;
+    const counts = async () => {
+      const all = (await manage(owner, "GET", "/lists")).body as { id: string; itemCount: number }[];
+      return lists.map((id) => all.find((list) => list.id === id)?.itemCount);
+    };
+    expect(await counts()).toEqual([0, 0, 1]);
+
+    expect((await manage(owner, "DELETE", `/items/${second}`)).status).toBeLessThan(300);
+    expect(await counts()).toEqual([0, 0, 1]);
+    // Once the last one is gone too, the first is a wish again
+    expect((await manage(owner, "DELETE", `/items/${third}`)).status).toBeLessThan(300);
+    expect(await counts()).toEqual([1, 0, 0]);
+  });
+
   it("refuses an archived wish, before anything changes", async () => {
     const from = await newList("Ici");
     const to = await newList("Là");
