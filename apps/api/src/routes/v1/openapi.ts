@@ -5,15 +5,9 @@ import type { Config } from "../../config.js";
 import { addressInput } from "../../addresses.js";
 import { eventInput, eventPatch, invitationInput } from "../manage/events.js";
 import { imagePatch } from "../manage/item-images.js";
-import {
-  copyInput,
-  itemPatch,
-  quickAddInput,
-  seriesInput,
-  volumeOrderInput,
-  volumesInput,
-} from "../manage/items.js";
+import { itemPatch, quickAddInput, seriesInput, volumeOrderInput, volumesInput } from "../manage/items.js";
 import { listInput, listPatch } from "../manage/lists.js";
+import { copyInput, transferInput } from "../manage/transfer.js";
 
 type Schema = Record<string, unknown>;
 
@@ -111,6 +105,11 @@ const schemas: Record<string, Schema> = {
         description: "The event the list is for: every item of the list is in it. Null for none.",
       },
       endDate: { ...nullable("string", "date"), description: "The day of its event, null without one." },
+      frozen: {
+        type: "boolean",
+        description:
+          "Its event is over: nothing in it changes any more (409 list_frozen), but whether an item was received, its archiving and its deletion.",
+      },
       createdAt: { type: "string", format: "date-time" },
       archivedAt: nullable("string", "date-time"),
     },
@@ -156,6 +155,33 @@ const schemas: Record<string, Schema> = {
       },
       createdAt: { type: "string", format: "date-time" },
       updatedAt: { type: "string", format: "date-time" },
+    },
+  },
+  ListItem: {
+    allOf: [
+      ref("Item"),
+      {
+        type: "object",
+        properties: {
+          origin: {
+            oneOf: [ref("ItemLink"), { type: "null" }],
+            description: "The item it was copied from (how: copy) or goes on from (how: continues).",
+          },
+          continuedIn: {
+            oneOf: [ref("ItemLink"), { type: "null" }],
+            description: "The item it goes on with in another list, out of this one, frozen.",
+          },
+        },
+      },
+    ],
+  },
+  ItemLink: {
+    type: "object",
+    properties: {
+      itemId: { type: "string", format: "uuid" },
+      listId: { type: "string", format: "uuid" },
+      listName: { type: "string" },
+      how: { enum: ["copy", "continues"], description: "On an origin only." },
     },
   },
   ImageSources: {
@@ -246,6 +272,10 @@ const schemas: Record<string, Schema> = {
       kind: { enum: ["birthday", "christmas", "other"] },
       date: { type: "string", format: "date" },
       revealDelayDays: { type: "integer" },
+      over: {
+        type: "boolean",
+        description: "Its day is over: its lists are frozen, and it takes no other (409 event_over).",
+      },
       revealAvailableAt: {
         type: "string",
         format: "date-time",
@@ -270,7 +300,10 @@ const schemas: Record<string, Schema> = {
         enum: ["organizer", "member"],
         description: "organizer: changes the event and invites; member: joined it, may leave it.",
       },
-      dateFrozen: { type: "boolean", description: "Someone's secret is lifted: the date and delay stay." },
+      dateFrozen: {
+        type: "boolean",
+        description: "Its day is over, or someone's secret is lifted: the date and delay stay.",
+      },
       people: {
         type: "array",
         items: {
@@ -408,7 +441,7 @@ export function openApiDocument(config: Config) {
       },
       "/lists/{listId}/items": {
         parameters: [uuidParam("listId")],
-        get: { summary: "The items of a list", responses: { 200: json(list("Item")) } },
+        get: { summary: "The items of a list", responses: { 200: json(list("ListItem")) } },
       },
       "/lists/{listId}/reveal": {
         parameters: [uuidParam("listId")],
@@ -478,6 +511,27 @@ export function openApiDocument(config: Config) {
             "Copy an item to a list (the same one or another): its words, link, images and volumes, nothing given to it. To move it with everything, PATCH its listId",
           requestBody: body(copyInput),
           responses: { 201: json(ref("Item"), "The copy"), 404: json(ref("Error"), "No such item or list") },
+        },
+      },
+      "/items/transfer": {
+        post: {
+          summary:
+            "Send items to a list, one of the owner's or a new one, all of them or none. move: with everything given to them; from a list whose event is over, the items stay there and go on in the other list. copy: the same items again, nothing given",
+          requestBody: body(transferInput),
+          responses: {
+            201: json(
+              {
+                type: "object",
+                properties: { listId: { type: "string", format: "uuid" }, items: list("Item") },
+              },
+              "The items, on that list",
+            ),
+            404: json(ref("Error"), "An item, a list or an event is missing"),
+            409: json(
+              ref("Error"),
+              "list_frozen or event_over (the target), not_open or nothing_to_transfer (an item of a frozen list), changed_meanwhile",
+            ),
+          },
         },
       },
       "/items": {

@@ -6,6 +6,7 @@ import { sniffImage } from "@wishalia/storage";
 import type { FastifyPluginAsync } from "fastify";
 
 import { listEventsOf } from "../../events.js";
+import { refuseFrozen } from "../../frozen.js";
 import { first, HttpError, notFound, parse, userId } from "../../http.js";
 import { listPictureOf, warmImage, type Images } from "../../images.js";
 import type { ListDeps } from "./index.js";
@@ -24,7 +25,10 @@ function enabled(images: Images | null): Images {
  * SVG, 10 MB and 50 megapixels at most; imgproxy re-encodes it for every screen. The list's picture
  * says nothing about a gift: no history entry.
  */
-export const listImageRoutes: FastifyPluginAsync<ListDeps> = async (app, { db, images, publicOrigin }) => {
+export const listImageRoutes: FastifyPluginAsync<ListDeps> = async (
+  app,
+  { db, now, images, publicOrigin },
+) => {
   const answer = async (row: typeof schema.wishLists.$inferSelect) => {
     const urls = row.visibility === "public" ? await openUrlsOf(db, publicOrigin, [row.id]) : null;
     const events = await listEventsOf(db, [row.eventId]);
@@ -34,6 +38,7 @@ export const listImageRoutes: FastifyPluginAsync<ListDeps> = async (app, { db, i
       urls?.get(row.id) ?? null,
       listPictureOf(images, row),
       (row.eventId && events.get(row.eventId)) || null,
+      now(),
     );
   };
 
@@ -51,6 +56,7 @@ export const listImageRoutes: FastifyPluginAsync<ListDeps> = async (app, { db, i
     const mine = ownedList(listId, userId(request));
     const [list] = await db.select({ id: schema.wishLists.id }).from(schema.wishLists).where(mine);
     if (!list) throw notFound();
+    await refuseFrozen(db, listId, now());
     const body = request.body;
     if (!Buffer.isBuffer(body) || body.length === 0) throw new HttpError(415, "not_an_image");
     const sniffed = sniffImage(body);
@@ -100,6 +106,7 @@ export const listImageRoutes: FastifyPluginAsync<ListDeps> = async (app, { db, i
         .where(mine)
         .for("update");
       if (!before) throw notFound();
+      await refuseFrozen(tx, listId, now());
       if (!before.imageKey) throw new HttpError(404, "no_image");
       removed = before.imageKey;
       return first(await tx.update(schema.wishLists).set({ imageKey: null }).where(mine).returning());

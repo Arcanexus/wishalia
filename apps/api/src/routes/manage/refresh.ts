@@ -4,12 +4,13 @@ import { and, eq, inArray, isNotNull, isNull, or, sql } from "drizzle-orm";
 import type { FastifyPluginAsync } from "fastify";
 import { z } from "zod";
 
+import { refuseFrozen } from "../../frozen.js";
 import { recordHistory } from "../../history.js";
 import { first, HttpError, notFound, parse, userId } from "../../http.js";
 import { imageOf } from "../../images.js";
 import { createRateLimiter } from "../../rate-limit.js";
 import type { ManageDeps } from "./index.js";
-import { ownedItem } from "./items.js";
+import { editableItem } from "./items.js";
 import { ownerItem } from "./serialize.js";
 
 /** How many items one owner may have read again per minute, one by one. */
@@ -37,7 +38,7 @@ export const refreshRoutes: FastifyPluginAsync<ManageDeps> = async (app, { db, n
     const { itemId } = parse(itemParams, request.params);
     const ownerId = userId(request);
     const item = await db.transaction(async (tx) => {
-      const before = await ownedItem(tx, ownerId, itemId);
+      const before = await editableItem(tx, ownerId, itemId, now());
       if (!before.url) throw new HttpError(409, "no_link");
       if (reading(before.enrichment)) return before;
       if (!items.hit(ownerId, now()).allowed) throw new HttpError(429, "rate_limited");
@@ -71,6 +72,7 @@ export const refreshRoutes: FastifyPluginAsync<ManageDeps> = async (app, { db, n
         ),
       );
     if (!list) throw notFound();
+    await refuseFrozen(db, list.id, now());
     if (!lists.hit(ownerId, now()).allowed) throw new HttpError(429, "rate_limited");
 
     const queued = await db.transaction(async (tx) => {

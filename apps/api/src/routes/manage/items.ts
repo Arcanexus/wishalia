@@ -1,7 +1,6 @@
 import { schema } from "@wishalia/db";
 import {
   cleanUrl,
-  copiedWish,
   diffWish,
   type EditableWish,
   inReadingOrder,
@@ -13,20 +12,22 @@ import {
 } from "@wishalia/domain";
 import type { Locale } from "@wishalia/i18n";
 import { apiMessages } from "@wishalia/i18n/messages/api";
-import { randomUUID } from "node:crypto";
 
 import { and, asc, eq, inArray, isNull, ne, notInArray, sql } from "drizzle-orm";
 import type { FastifyPluginAsync } from "fastify";
 import { z } from "zod";
 
+import { frozenBy, isFrozen, refuseFrozen } from "../../frozen.js";
 import { type HistoryEntry, recordHistory, type Tx } from "../../history.js";
 import { first, HttpError, notFound, parse, userId } from "../../http.js";
+import { continuationsOf } from "../../origins.js";
 import { historiesOf } from "./histories.js";
 import type { ManageDeps } from "./index.js";
 import { imageOf, removeInBackground } from "../../images.js";
 import { deleteItems } from "../../removal.js";
 import { itemImageRoutes } from "./item-images.js";
 import { ownerItem } from "./serialize.js";
+import { transferRoutes } from "./transfer.js";
 
 const cents = z.number().int().min(0).max(100_000_000);
 
@@ -76,17 +77,14 @@ export const itemPatch = z
   .partial()
   .strict();
 
-/** The list a wish is copied to (docs/move-copy.md): another one, or its own. */
-export const copyInput = z.object({ listId: z.uuid() }).strict();
-
 const itemParams = z.object({ itemId: z.uuid() });
 const listParams = z.object({ listId: z.uuid() });
 
 type WishRow = typeof schema.wishes.$inferSelect;
 
-/** A series of the owner, or 404: never a wish of another kind. */
-async function ownedSeries(tx: Tx, ownerId: string, itemId: string): Promise<WishRow> {
-  const series = await ownedItem(tx, ownerId, itemId);
+/** A series of the owner to change, or 404: never a wish of another kind, nor on a frozen list (409). */
+async function ownedSeries(tx: Tx, ownerId: string, itemId: string, at: Date): Promise<WishRow> {
+  const series = await editableItem(tx, ownerId, itemId, at);
   if (series.kind !== "series") throw notFound();
   return series;
 }
@@ -176,12 +174,23 @@ export async function ownedItem(tx: Tx, ownerId: string, itemId: string) {
   return row.wish;
 }
 
-/** A list of the owner (404 otherwise), or their first one, created on the very first add. */
-async function targetList(
+/** An item of the owner whose list still changes: 409 on a frozen one (docs/frozen-lists.md). */
+export async function editableItem(tx: Tx, ownerId: string, itemId: string, at: Date) {
+  const wish = await ownedItem(tx, ownerId, itemId);
+  await refuseFrozen(tx, wish.listId, at);
+  return wish;
+}
+
+/**
+ * A list of the owner to put wishes on: the one asked for (404 when it is not theirs, 409 when it is
+ * frozen), or their first one that still changes, created when they have none.
+ */
+export async function targetList(
   tx: Tx,
   ownerId: string,
   listId: string | undefined,
   locale: Locale,
+  at: Date,
 ): Promise<string> {
   if (listId) {
     const [list] = await tx
@@ -195,14 +204,16 @@ async function targetList(
         ),
       );
     if (!list) throw notFound();
+    await refuseFrozen(tx, list.id, at);
     return list.id;
   }
-  const [existing] = await tx
-    .select({ id: schema.wishLists.id })
+  const lists = await tx
+    .select({ id: schema.wishLists.id, date: schema.events.date })
     .from(schema.wishLists)
-    .where(and(eq(schema.wishLists.ownerId, ownerId), sql`${schema.wishLists.archivedAt} IS NULL`))
-    .orderBy(asc(schema.wishLists.position), asc(schema.wishLists.createdAt))
-    .limit(1);
+    .leftJoin(schema.events, eq(schema.events.id, schema.wishLists.eventId))
+    .where(and(eq(schema.wishLists.ownerId, ownerId), isNull(schema.wishLists.archivedAt)))
+    .orderBy(asc(schema.wishLists.position), asc(schema.wishLists.createdAt));
+  const existing = lists.find(({ date }) => !frozenBy(date === null ? null : { date }, at));
   if (existing) return existing.id;
   const created = first(
     await tx
@@ -213,8 +224,29 @@ async function targetList(
   return created.id;
 }
 
+/**
+ * What still changes on a frozen list (docs/frozen-lists.md): whether a wish was received, and
+ * nothing else; not even that once the wish goes on in another list, where it is now received.
+ */
+async function refuseFrozenPatch(
+  tx: Tx,
+  wish: WishRow,
+  patch: z.output<typeof itemPatch>,
+  at: Date,
+): Promise<void> {
+  const changed = Object.entries(patch).filter(([, value]) => value !== undefined);
+  if (changed.length === 0 || !(await isFrozen(tx, wish.listId, at))) return;
+  const ticked =
+    changed.every(([field]) => field === "status") &&
+    patch.status !== "archived" &&
+    wish.status !== "archived";
+  if (!ticked) throw new HttpError(409, "list_frozen");
+  if ((await continuationsOf(tx, [wish.id])).size > 0) throw new HttpError(409, "goes_on_elsewhere");
+}
+
 export const itemRoutes: FastifyPluginAsync<ManageDeps> = async (app, { db, now, images }) => {
   await app.register(itemImageRoutes, { db, now, images });
+  await app.register(transferRoutes, { db, now, images });
 
   /**
    * Adds an item at once, with what the input gives (spec §5.2: optimistic add). The worker
@@ -229,8 +261,10 @@ export const itemRoutes: FastifyPluginAsync<ManageDeps> = async (app, { db, now,
     const ownerId = userId(request);
 
     const { item, duplicates } = await db.transaction(async (tx) => {
-      const series = body.parentId ? await ownedSeries(tx, ownerId, body.parentId) : null;
-      const listId = series ? series.listId : await targetList(tx, ownerId, body.listId, request.locale);
+      const series = body.parentId ? await ownedSeries(tx, ownerId, body.parentId, now()) : null;
+      const listId = series
+        ? series.listId
+        : await targetList(tx, ownerId, body.listId, request.locale, now());
       const item = first(
         await tx
           .insert(schema.wishes)
@@ -294,6 +328,7 @@ export const itemRoutes: FastifyPluginAsync<ManageDeps> = async (app, { db, now,
     const updated = await db.transaction(async (tx) => {
       const before = await ownedItem(tx, ownerId, itemId);
       const { status, listId, position, url, parentId, ...fields } = patch;
+      await refuseFrozenPatch(tx, before, patch, now());
       // A series has a name and notes; prices, links and kinds belong to its volumes
       if (before.kind === "series") {
         const wrong = Object.keys(patch).filter(
@@ -366,7 +401,7 @@ export const itemRoutes: FastifyPluginAsync<ManageDeps> = async (app, { db, now,
             visibility: "owner",
           });
         } else {
-          const joined = await ownedSeries(tx, ownerId, parentId);
+          const joined = await ownedSeries(tx, ownerId, parentId, now());
           const refusal = refuseVolume({ ...before, listId: joined.listId }, joined);
           if (refusal) throw new HttpError(409, refusal);
           targetListId = joined.listId;
@@ -392,7 +427,7 @@ export const itemRoutes: FastifyPluginAsync<ManageDeps> = async (app, { db, now,
       }
       const movedVolumes: string[] = [];
       if (targetListId !== undefined && targetListId !== before.listId) {
-        await targetList(tx, ownerId, targetListId, request.locale);
+        await targetList(tx, ownerId, targetListId, request.locale, now());
         // Moved with everything it has (docs/move-copy.md), first in its new list
         if (parent.position === undefined && position === undefined) {
           parent = { ...parent, position: beforeFirst(targetListId) };
@@ -483,7 +518,7 @@ export const itemRoutes: FastifyPluginAsync<ManageDeps> = async (app, { db, now,
     const { itemId } = parse(itemParams, request.params);
     const ownerId = userId(request);
     const files = await db.transaction(async (tx) => {
-      const item = await ownedItem(tx, ownerId, itemId);
+      const item = await editableItem(tx, ownerId, itemId, now());
       // A series goes with every one of its volumes
       const volumes = item.kind === "series" ? await volumesOf(tx, [itemId]) : [];
       return deleteItems(tx, [itemId, ...volumes.map((volume) => volume.id)], ownerId, now());
@@ -491,129 +526,6 @@ export const itemRoutes: FastifyPluginAsync<ManageDeps> = async (app, { db, now,
     // The files go after the answer: the person does not wait for the bucket
     void removeInBackground(images, files, request.log);
     return reply.code(204).send();
-  });
-
-  /**
-   * Copies a wish to a list (docs/move-copy.md), the same one or another: what describes it (words,
-   * link, price, kind, its images, a series' volumes), never what was given to it. The copy comes
-   * first in the list and is in no event. The answer is the same whatever was given (anti-spoil).
-   */
-  app.post("/items/:itemId/copy", async (request, reply) => {
-    const { itemId } = parse(itemParams, request.params);
-    const { listId } = parse(copyInput, request.body);
-    const ownerId = userId(request);
-
-    // What is copied, read first: the files are copied before the rows that name them
-    const { original, volumes } = await db.transaction(async (tx) => {
-      const original = await ownedItem(tx, ownerId, itemId);
-      await targetList(tx, ownerId, listId, request.locale);
-      const volumes = original.kind === "series" ? await volumesOf(tx, [itemId]) : [];
-      return { original, volumes };
-    });
-    const sources = [original, ...volumes];
-    const newIds = new Map(sources.map((wish) => [wish.id, randomUUID()]));
-    const imageRows = images
-      ? await db
-          .select()
-          .from(schema.wishImages)
-          .where(
-            inArray(
-              schema.wishImages.wishId,
-              sources.map((wish) => wish.id),
-            ),
-          )
-          .orderBy(asc(schema.wishImages.position))
-      : [];
-    // A file that cannot be copied leaves that image out of the copy, not the copy itself
-    const copiedImages = (
-      await Promise.all(
-        imageRows.map(async (image) => {
-          const wishId = newIds.get(image.wishId) ?? "";
-          const key = `wishes/${wishId}/${randomUUID()}`;
-          try {
-            await images?.storage.copy(image.key, key);
-            return [{ image, wishId, key }];
-          } catch (error) {
-            request.log.warn({ err: error, key: image.key }, "image not copied");
-            return [];
-          }
-        }),
-      )
-    ).flat();
-
-    const copy = await db.transaction(async (tx) => {
-      // Still there, still the owner's: it may have been deleted while the files were copied
-      await ownedItem(tx, ownerId, itemId);
-      const rows = sources.map((wish) => {
-        const fields = copiedWish(wish);
-        const isOriginal = wish.id === original.id;
-        return {
-          ...fields,
-          id: newIds.get(wish.id) ?? randomUUID(),
-          listId,
-          // A volume keeps where it stands in its series (received: already on the shelf)
-          status: isOriginal ? fields.status : wish.status,
-          parentId: isOriginal ? null : (newIds.get(wish.parentId ?? "") ?? null),
-          position: isOriginal ? beforeFirst(listId) : wish.position,
-          enrichmentStep: null,
-          createdAt: now(),
-          updatedAt: now(),
-        };
-      });
-      const inserted = await tx.insert(schema.wishes).values(rows).returning();
-      const imageIds = new Map<string, string>();
-      if (copiedImages.length > 0) {
-        const saved = await tx
-          .insert(schema.wishImages)
-          .values(
-            copiedImages.map(({ image, wishId, key }) => ({
-              wishId,
-              source: image.source,
-              key,
-              contentType: image.contentType,
-              bytes: image.bytes,
-              width: image.width,
-              height: image.height,
-              position: image.position,
-            })),
-          )
-          .returning({ id: schema.wishImages.id, key: schema.wishImages.key });
-        const byKey = new Map(saved.map((row) => [row.key, row.id]));
-        for (const { image, key } of copiedImages) imageIds.set(image.id, byKey.get(key) ?? "");
-      }
-      // Each copy shows the copy of the image its original shows
-      for (const wish of sources) {
-        const shown = wish.imageId ? imageIds.get(wish.imageId) : undefined;
-        if (shown) {
-          await tx
-            .update(schema.wishes)
-            .set({ imageId: shown })
-            .where(eq(schema.wishes.id, newIds.get(wish.id) ?? ""));
-        }
-      }
-      await recordHistory(tx, [
-        ...sources.map((wish) => ({
-          wishId: newIds.get(wish.id) ?? "",
-          type: "created" as const,
-          actorId: ownerId,
-          payload: { title: wish.title, url: wish.url, copyOf: wish.id },
-          visibility: "owner" as const,
-        })),
-        {
-          wishId: original.id,
-          type: "copied" as const,
-          actorId: ownerId,
-          payload: { to: newIds.get(original.id), listId },
-          visibility: "owner" as const,
-        },
-      ]);
-      const [row] = await tx
-        .select()
-        .from(schema.wishes)
-        .where(eq(schema.wishes.id, newIds.get(original.id) ?? ""));
-      return first(row ? [row] : inserted);
-    });
-    return reply.status(201).send(ownerItem(copy, await imageOf(db, images, copy)));
   });
 
   /**
@@ -625,7 +537,7 @@ export const itemRoutes: FastifyPluginAsync<ManageDeps> = async (app, { db, now,
     const body = parse(seriesInput, request.body);
     const ownerId = userId(request);
     const series = await db.transaction(async (tx) => {
-      await targetList(tx, ownerId, listId, request.locale);
+      await targetList(tx, ownerId, listId, request.locale, now());
       const rows = await tx
         .select()
         .from(schema.wishes)
@@ -667,7 +579,7 @@ export const itemRoutes: FastifyPluginAsync<ManageDeps> = async (app, { db, now,
     const { itemIds } = parse(volumesInput, request.body);
     const ownerId = userId(request);
     const added = await db.transaction(async (tx) => {
-      const series = await ownedSeries(tx, ownerId, itemId);
+      const series = await ownedSeries(tx, ownerId, itemId, now());
       return groupInto(tx, ownerId, series, itemIds);
     });
     return { added };
@@ -681,7 +593,7 @@ export const itemRoutes: FastifyPluginAsync<ManageDeps> = async (app, { db, now,
     const { itemId } = parse(itemParams, request.params);
     const { itemIds } = parse(volumeOrderInput, request.body);
     await db.transaction(async (tx) => {
-      await ownedSeries(tx, userId(request), itemId);
+      await ownedSeries(tx, userId(request), itemId, now());
       const open = (await volumesOf(tx, [itemId])).filter((volume) => volume.status === "open");
       const ids = new Set(open.map((volume) => volume.id));
       const given = new Set(itemIds);
@@ -703,7 +615,7 @@ export const itemRoutes: FastifyPluginAsync<ManageDeps> = async (app, { db, now,
     const { itemId } = parse(itemParams, request.params);
     const ownerId = userId(request);
     await db.transaction(async (tx) => {
-      const series = await ownedSeries(tx, ownerId, itemId);
+      const series = await ownedSeries(tx, ownerId, itemId, now());
       const volumes = await volumesOf(tx, [itemId]);
       // The list's own wishes, in their order, the volumes where the series was
       const own = await tx

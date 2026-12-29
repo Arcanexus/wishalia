@@ -92,6 +92,23 @@ export function isListEnded(endDate: string | null, today: string): boolean {
   return endDate !== null && endDate < today;
 }
 
+/**
+ * Whether an event is over: from the midnight that ends its day. It then takes no new gift and no
+ * new list, and its date no longer moves, whatever delay still keeps its secret.
+ */
+export function isEventOver(date: string, now: Date, timeZone = "UTC"): boolean {
+  return canRevealSecret({ eventDate: date, timeZone }, now);
+}
+
+/**
+ * Whether a list is frozen (docs/frozen-lists.md): the event it is for is over. Its content no
+ * longer changes; its wishes can still be ticked off as received, copied or transferred. A list for
+ * no event never freezes.
+ */
+export function isListFrozen(eventDate: string | null, now: Date, timeZone = "UTC"): boolean {
+  return eventDate !== null && isEventOver(eventDate, now, timeZone);
+}
+
 export type GiftEventChoice = { eventId: string | null } | { refused: "not_found" };
 
 /**

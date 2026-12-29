@@ -25,6 +25,11 @@ export interface GoneSignals {
    * their gift went along with it.
    */
   movedAway?: boolean;
+  /**
+   * The item was transferred out of a frozen list (docs/frozen-lists.md): it goes on in another
+   * list, with the gift, even once archived or deleted where it was given.
+   */
+  continued?: boolean;
 }
 
 /**
@@ -40,6 +45,9 @@ export interface GoneSignals {
  */
 export function goneGift(signals: GoneSignals, now: Date): GoneState | null {
   const { status, deletedAt, contribution } = signals;
+  if (signals.continued && contribution.status === "active" && (deletedAt || status === "archived")) {
+    return "moved";
+  }
   if (deletedAt) {
     // Only a gift the deletion cancelled: one taken back before stays the guest's own doing
     const cancelledByDeletion =

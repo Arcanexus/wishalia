@@ -14,8 +14,11 @@ import {
 } from "../../addresses.js";
 import { listEventsOf, membershipOf, setListEvent } from "../../events.js";
 import { first, HttpError, notFound, parse, userId } from "../../http.js";
+import { refuseFrozen, refuseOver } from "../../frozen.js";
 import type { Tx } from "../../history.js";
 import { imagesOf, listPictureOf, removeInBackground } from "../../images.js";
+import { createList, newListInput } from "../../new-list.js";
+import { wishLinksOf } from "../../origins.js";
 import { deleteItems } from "../../removal.js";
 import { createRateLimiter } from "../../rate-limit.js";
 import { hashToken, newToken } from "../../tokens.js";
@@ -23,7 +26,8 @@ import type { ListDeps } from "./index.js";
 import { listImageRoutes } from "./list-images.js";
 import { type OpenLink, ownerItem, ownerList } from "./serialize.js";
 
-export const listInput = z.object({ name: z.string().trim().min(1).max(100) });
+/** A new list, for an event or none (docs/events.md). */
+export const listInput = newListInput;
 export const listPatch = z
   .object({
     name: z.string().trim().min(1).max(100),
@@ -48,6 +52,8 @@ export const listPatch = z
   })
   .partial()
   .strict();
+/** What a frozen list may still be told (docs/frozen-lists.md). */
+const KEPT_WHEN_FROZEN = new Set(["archived", "position"]);
 export const idParams = z.object({ listId: z.uuid() });
 /** `?archived=true` gives the archived lists, to restore or delete them. */
 const listsQuery = z.object({ archived: z.enum(["true", "false"]).optional() });
@@ -161,7 +167,7 @@ export const listRoutes: FastifyPluginAsync<ListDeps> = async (app, { db, now, i
   /** A list as its owner sees it, with its event (docs/events.md). */
   const describeList = async (row: typeof schema.wishLists.$inferSelect, open: OpenLink | null) => {
     const events = await listEventsOf(db, [row.eventId]);
-    return ownerList(row, 0, open, picture(row), (row.eventId && events.get(row.eventId)) || null);
+    return ownerList(row, 0, open, picture(row), (row.eventId && events.get(row.eventId)) || null, now());
   };
 
   const openUrls = (listIds: string[]) => openUrlsOf(db, publicOrigin, listIds);
@@ -212,24 +218,17 @@ export const listRoutes: FastifyPluginAsync<ListDeps> = async (app, { db, now, i
         urls.get(row.list.id) ?? null,
         picture(row.list),
         (row.list.eventId && events.get(row.list.eventId)) || null,
+        now(),
       ),
     );
   });
 
+  /** A new list, last of the owner's, for an event of theirs, a new one or none. */
   app.post("/lists", async (request, reply) => {
-    const { name } = parse(listInput, request.body);
+    const input = parse(listInput, request.body);
     const ownerId = userId(request);
-    const list = first(
-      await db
-        .insert(schema.wishLists)
-        .values({
-          ownerId,
-          name,
-          position: sql`(SELECT coalesce(max(${schema.wishLists.position}) + 1, 0) FROM ${schema.wishLists} WHERE ${schema.wishLists.ownerId} = ${ownerId})`,
-        })
-        .returning(),
-    );
-    return reply.status(201).send(ownerList(list, 0, null, picture(list)));
+    const { list, event } = await db.transaction((tx) => createList(tx, ownerId, input, now()));
+    return reply.status(201).send(ownerList(list, 0, null, picture(list), event, now()));
   });
 
   app.patch("/lists/:listId", async (request) => {
@@ -246,11 +245,21 @@ export const listRoutes: FastifyPluginAsync<ListDeps> = async (app, { db, now, i
     let replaced: string | null = null;
     const me = userId(request);
     const list = await db.transaction(async (tx) => {
+      // A frozen list is only archived, restored or put elsewhere among the others
+      if (
+        Object.entries(patch).some(([field, value]) => value !== undefined && !KEPT_WHEN_FROZEN.has(field))
+      ) {
+        const [own] = await tx.select({ id: schema.wishLists.id }).from(schema.wishLists).where(mine);
+        if (!own) throw notFound();
+        await refuseFrozen(tx, own.id, now());
+      }
       // Only into an event of its owner's, organised or joined (404 otherwise, like a missing one)
-      if (patch.eventId) await membershipOf(tx, me, patch.eventId);
+      const joined = patch.eventId ? await membershipOf(tx, me, patch.eventId) : null;
       if (patch.eventId !== undefined) {
         const [before] = await tx.select().from(schema.wishLists).where(mine).for("update");
         if (!before) throw notFound();
+        // An event that is over takes no list (docs/frozen-lists.md)
+        if (joined && before.eventId !== patch.eventId) refuseOver(joined.event, now());
         await setListEvent(tx, before, patch.eventId, me, now());
       }
       // An icon chosen takes the place of the image the owner had sent: its file goes
@@ -302,6 +311,7 @@ export const listRoutes: FastifyPluginAsync<ListDeps> = async (app, { db, now, i
         .from(schema.wishLists)
         .where(ownedList(listId, userId(request)));
       if (!list) throw notFound();
+      await refuseFrozen(tx, listId, now());
       const open = await tx
         .select({ id: schema.wishes.id })
         .from(schema.wishes)
@@ -360,6 +370,7 @@ export const listRoutes: FastifyPluginAsync<ListDeps> = async (app, { db, now, i
     const list = await db.transaction(async (tx) => {
       const [row] = await tx.select().from(schema.wishLists).where(ownedList(listId, ownerId));
       if (!row) throw notFound();
+      await refuseFrozen(tx, listId, at);
       const [open] = await tx
         .select({ id: schema.shareLinks.id })
         .from(schema.shareLinks)
@@ -380,6 +391,7 @@ export const listRoutes: FastifyPluginAsync<ListDeps> = async (app, { db, now, i
       .from(schema.wishLists)
       .where(ownedList(listId, userId(request)));
     if (!list) throw notFound();
+    await refuseFrozen(db, listId, now());
     const open = await db
       .select({ id: schema.shareLinks.id })
       .from(schema.shareLinks)
@@ -405,8 +417,13 @@ export const listRoutes: FastifyPluginAsync<ListDeps> = async (app, { db, now, i
         asc(schema.wishes.position),
         asc(schema.wishes.createdAt),
       );
-    const pictures = await imagesOf(db, images, rows);
-    return rows.map((row) => ownerItem(row, pictures.get(row.id) ?? null));
+    const [pictures, links] = await Promise.all([imagesOf(db, images, rows), wishLinksOf(db, rows)]);
+    return rows.map((row) => ({
+      ...ownerItem(row, pictures.get(row.id) ?? null),
+      /** The wish it was copied or goes on from, and the one it goes on with (docs/frozen-lists.md). */
+      origin: links.origins.get(row.id) ?? null,
+      continuedIn: links.continuations.get(row.id) ?? null,
+    }));
   });
 
   /**

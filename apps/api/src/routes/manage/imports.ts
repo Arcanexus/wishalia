@@ -17,6 +17,7 @@ import { and, eq, inArray, sql } from "drizzle-orm";
 import type { FastifyPluginAsync } from "fastify";
 import { z } from "zod";
 
+import { refuseFrozen } from "../../frozen.js";
 import { recordHistory } from "../../history.js";
 import { first, HttpError, notFound, parse, userId } from "../../http.js";
 import { createRateLimiter } from "../../rate-limit.js";
@@ -117,6 +118,7 @@ export const importRoutes: FastifyPluginAsync<ImportDeps> = async (app, { db, no
             ),
           );
         if (!list) throw notFound();
+        await refuseFrozen(tx, list.id, now());
         listId = list.id;
       } else {
         const created = first(

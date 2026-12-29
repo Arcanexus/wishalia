@@ -264,6 +264,13 @@ export const wishes = pgTable(
      * « series ». Null for a wish of its own. A series has no parent.
      */
     parentId: uuid("parent_id").references((): AnyPgColumn => wishes.id),
+    /**
+     * The wish this one comes from (docs/move-copy.md): the original of a copy, or the wish of a
+     * frozen list it goes on from (docs/frozen-lists.md), which stays there as it was.
+     */
+    originId: uuid("origin_id").references((): AnyPgColumn => wishes.id),
+    /** It goes on from its origin: what was given to the origin counts for it too. */
+    carriesGifts: boolean("carries_gifts").notNull().default(false),
     seriesId: uuid("series_id").references(() => series.id),
     seriesNumber: integer("series_number"),
     seriesState: seriesVolumeState("series_state"),
@@ -290,6 +297,10 @@ export const wishes = pgTable(
     index("wishes_enrichment_idx").on(table.enrichment, table.createdAt),
     index("wishes_series_idx").on(table.seriesId, table.seriesNumber),
     index("wishes_parent_idx").on(table.parentId, table.position),
+    index("wishes_origin_idx")
+      .on(table.originId)
+      .where(sql`${table.originId} IS NOT NULL`),
+    check("wishes_origin", sql`NOT ${table.carriesGifts} OR ${table.originId} IS NOT NULL`),
     check("wishes_parent_self", sql`${table.parentId} IS NULL OR ${table.parentId} <> ${table.id}`),
     check(
       "wishes_pool_target",
@@ -590,5 +601,7 @@ export const ITEM_EVENT_TYPES = [
   "ungrouped",
   /** Copied to a list (docs/move-copy.md): on the original, payload the copy and its list. */
   "copied",
+  /** Goes on in another list, out of a frozen one (docs/frozen-lists.md): payload like copied. */
+  "transferred",
 ] as const;
 export type ItemEventType = (typeof ITEM_EVENT_TYPES)[number];

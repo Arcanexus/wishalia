@@ -1,3 +1,5 @@
+import { schema } from "@wishalia/db";
+import { eq } from "drizzle-orm";
 import type { InjectOptions } from "fastify";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
@@ -46,6 +48,19 @@ async function give(token: string, itemId: string, guestName: string) {
   });
   expect(given.status).toBe(201);
   return given.body as { contribution: { id: string; eventId: string | null }; withdrawKey: string };
+}
+
+/** Does something while the list is for no event, as if its event had not frozen it. */
+async function outOfEvent<T>(listId: string, act: () => Promise<T>): Promise<T> {
+  const mine = eq(schema.wishLists.id, listId);
+  const [list] = await t.db.select().from(schema.wishLists).where(mine);
+  await t.db.update(schema.wishLists).set({ eventId: null }).where(mine);
+  const result = await act();
+  await t.db
+    .update(schema.wishLists)
+    .set({ eventId: list?.eventId ?? null })
+    .where(mine);
+  return result;
 }
 
 /** Who the owner sees gave this item. */
@@ -104,7 +119,15 @@ describe("a gift made before the list was for its event", () => {
   });
 
   it("keeps a gift made after the secret was lifted, and tells nothing of which wish has one", async () => {
-    const next = await give(token, clockItem, "Léa");
+    // Refused since a list freezes with its event (docs/frozen-lists.md); older ones may hold one
+    const refused = await send({
+      method: "POST",
+      url: `/public/items/${clockItem}/contributions`,
+      headers: { "x-share-token": token },
+      payload: { guestName: "Léa" },
+    });
+    expect(refused).toEqual({ status: 409, body: { error: "event_closed" } });
+    const next = await outOfEvent(listId, () => give(token, clockItem, "Léa"));
     expect(next.contribution.eventId).toBeNull();
     clock = new Date("2026-12-27T12:00:00Z");
     expect(await givers(clockItem)).toEqual([]);
@@ -122,7 +145,12 @@ describe("a list put into an event already over", () => {
     clock = new Date("2026-12-28T12:00:00Z");
     const events = (await manage("GET", "/events")).body as { id: string }[];
     const attached = await manage("PATCH", `/lists/${listId}`, { eventId: events[0]?.id });
-    expect(attached.status).toBe(200);
+    expect(attached).toEqual({ status: 409, body: { error: "event_over" } });
+    // As an older release let it be
+    await t.db
+      .update(schema.wishLists)
+      .set({ eventId: events[0]?.id ?? null, eventSince: clock })
+      .where(eq(schema.wishLists.id, listId));
     clock = new Date("2026-12-29T12:00:00Z");
     expect(await givers(book)).toEqual([]);
   });

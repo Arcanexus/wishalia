@@ -13,6 +13,7 @@ import {
   setAddress,
 } from "../../addresses.js";
 import { membershipOf } from "../../events.js";
+import { refuseFrozen } from "../../frozen.js";
 import { first, HttpError, notFound, parse, userId } from "../../http.js";
 import { createRateLimiter } from "../../rate-limit.js";
 import {
@@ -122,6 +123,7 @@ export const shareLinkRoutes: FastifyPluginAsync<ShareDeps> = async (app, { conf
           ),
         );
       if (!list) throw notFound();
+      await refuseFrozen(db, list.id, at);
     } else {
       // Any of the event's people may share it: the link shows everyone's lists (docs/events.md)
       await membershipOf(db, ownerId, input.eventId);
@@ -200,6 +202,7 @@ export const shareLinkRoutes: FastifyPluginAsync<ShareDeps> = async (app, { conf
     const at = now();
     if (!addressLimiter.hit(userId(request), at).allowed) throw new HttpError(429, "rate_limited");
     const link = await activeLink(request);
+    if (link.listId) await refuseFrozen(db, link.listId, at);
     const address = await db.transaction((tx) => setAddress(tx, link, typed, at));
     return ownerShareLink(link, at, address, origin);
   });
