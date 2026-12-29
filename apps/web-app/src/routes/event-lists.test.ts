@@ -210,7 +210,7 @@ describe("a public event, and leaving one", () => {
     expect((await run(eventActions.address, at({ address: "Fête des voisins" }))).value).toEqual({
       address: { id: EVENT, saved: "fete-des-voisins" },
     });
-    expect((await run(eventActions.removeAddress, at())).value).toEqual({
+    expect((await run(eventActions.removeAddress, at({ address: "fete-des-voisins" }))).value).toEqual({
       address: { id: EVENT, removed: true },
     });
     expect(api.calls.map((call) => call.method)).toEqual(["PUT", "DELETE"]);

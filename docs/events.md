@@ -72,11 +72,11 @@ In the event's settings, the organiser chooses who may join it (padlock or globe
 
 - **Private** (the default): only the people who get its invitation link.
 - **Public**: like a public list, the event gets an **open link** that the home page's search finds
-  (« Événements publics à venir », while its day is to come), and that takes an **easy-to-type
-  address** like a list's (`/fete-des-voisins`, [Addresses](addresses.md)). The open link shows the
+  (« Événements publics à venir », while its day is to come), and that takes **easy-to-type
+  addresses** like a list's (`/fete-des-voisins`, [Addresses](addresses.md)). The open link shows the
   lists of the event to anyone, and « Rejoindre l'événement » sends a person with an account to the
   app (`/evenements/<id>/rejoindre`), where they join it in one click, with one of their lists if
-  they want. Turned private again, the open link stops at once (its address is kept for when it
+  they want. Turned private again, the open link stops at once (its addresses are kept for when it
   turns public again).
 
 ![A public event: its open link and its easy-to-type address](images/app-event-public.png)
@@ -177,8 +177,8 @@ de Léa »), in the order the people joined, each list in its owner's order:
 | `POST /manage/events/invitation`          | `token`                                         | What it is for: `id`, `name`, `kind`, `date`, `organizer`, `joined`.          |
 | `POST /manage/events/join`                | `token`                                         | The event; joining twice changes nothing. `404 invitation_not_found` if gone. |
 | `PATCH /manage/events/:id`                | `visibility` (`private` or `public`), …         | The event, with `openUrl` once public; organiser only.                        |
-| `PUT /manage/events/:id/address`          | `address`                                       | The event, with `openAddress`; `409 event_not_public` while private.          |
-| `DELETE /manage/events/:id/address`       |                                                 | The event; its open link keeps its long address only.                         |
+| `PUT /manage/events/:id/address`          | `address`, `replaces`?                          | The event, with `openAddresses`; `409 event_not_public` while private.        |
+| `DELETE /manage/events/:id/address`       |                                                 | The event, without the one in `?address=`, or without any.                    |
 | `GET /manage/events/:id/join`             |                                                 | A public event before joining (like the invitation's); `404` if private.      |
 | `POST /manage/events/:id/join`            |                                                 | Joins a public event, or comes back to it; `404` if private.                  |
 | `POST /manage/events/:id/leave`           |                                                 | The event, `left: true`; `403 organizer_cannot_leave` for its organiser.      |
@@ -186,7 +186,7 @@ de Léa »), in the order the people joined, each list in its owner's order:
 | `DELETE /manage/events/:id/items/:itemId` |                                                 | `409 in_through_list` for an item of an attached list.                        |
 
 An event (`GET /manage/events`, those the person left included) also says the person's `role`
-(`organizer` or `member`), `left`, `visibility`, `openUrl`, `openAddress` and `openAddressUrl`,
+(`organizer` or `member`), `left`, `visibility`, `openUrl`, `openAddress`, `openAddressUrl` and `openAddresses`,
 `dateFrozen`, `over` (its day is over), its `people` (`displayName`, `organizer`, `me`; never who left) and the person's own
 `lists` for it; `secretLifted`, `canReveal`, `revealAvailableAt` (by hand, from the end of the
 event's day) and `autoRevealOn` (the day at whose midnight it lifts by itself, `null` for who left)

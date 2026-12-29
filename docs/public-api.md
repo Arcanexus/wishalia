@@ -13,7 +13,7 @@ app, for a list or for an event (see [Management API](api.md#share-links)). The 
 
 A link with an [easy-to-type address](addresses.md) is also opened at `https://<public host>/<address>`:
 the public view then sends `X-Share-Address` instead. A former address of a link answers
-`404 link_moved` with the link's current `address`, for 30 days, and the page goes there. Ten
+`404 link_moved` with the `address` that took its place, for 30 days, and the page goes there. Ten
 addresses that open nothing in a minute, from one client address, and every address answers
 `429 rate_limited` to it for the rest of the minute.
 

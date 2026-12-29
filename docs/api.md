@@ -173,18 +173,18 @@ An event says where the person's own secret stands: `revealAvailableAt` (from wh
 by hand: the end of the event day, midnight in `TIME_ZONE`), `autoRevealOn` (the day at whose
 midnight it lifts by itself, `null` for who left), `canReveal` and `secretLifted`. Lifting the secret
 is final, and lifts it for that person only. It also gives the person's `role` (`organizer` or
-`member`), `left`, `visibility` (`private` or `public`), `openUrl`, `openAddress` and
-`openAddressUrl` (a public event's open link), `dateFrozen`, its `people` (`displayName`,
+`member`), `left`, `visibility` (`private` or `public`), `openUrl`, `openAddress`,
+`openAddressUrl` and `openAddresses` (a public event's open link), `dateFrozen`, its `people` (`displayName`,
 `organizer`, `me`) and the person's own `lists` for it (`id`, `name`).
 
-| Route                               | Body         | Answer                                                                                     |
-| ----------------------------------- | ------------ | ------------------------------------------------------------------------------------------ |
-| `PATCH /manage/events/:id`          | `visibility` | Public: an open link (the home page's search gives it); private: it stops. Organiser only. |
-| `PUT /manage/events/:id/address`    | `address`    | Its open link's easy-to-type address; `409 event_not_public` while private.                |
-| `DELETE /manage/events/:id/address` |              | The open link keeps its long address only.                                                 |
-| `GET /manage/events/:id/join`       |              | A public event before joining it; `404` for a private one.                                 |
-| `POST /manage/events/:id/join`      |              | Joins a public event, or comes back to it.                                                 |
-| `POST /manage/events/:id/leave`     |              | Leaves it: `left: true`, the secret then lifts by hand only. `403 organizer_cannot_leave`. |
+| Route                               | Body                   | Answer                                                                                     |
+| ----------------------------------- | ---------------------- | ------------------------------------------------------------------------------------------ |
+| `PATCH /manage/events/:id`          | `visibility`           | Public: an open link (the home page's search gives it); private: it stops. Organiser only. |
+| `PUT /manage/events/:id/address`    | `address`, `replaces`? | An easy-to-type address of its open link; `409 event_not_public` while private.            |
+| `DELETE /manage/events/:id/address` |                        | Without the one in `?address=`, or without any.                                            |
+| `GET /manage/events/:id/join`       |                        | A public event before joining it; `404` for a private one.                                 |
+| `POST /manage/events/:id/join`      |                        | Joins a public event, or comes back to it.                                                 |
+| `POST /manage/events/:id/leave`     |                        | Leaves it: `left: true`, the secret then lifts by hand only. `403 organizer_cannot_leave`. |
 
 ## Share links
 
@@ -194,8 +194,8 @@ is final, and lifts it for that person only. It also gives the person's `role` (
 | `POST /manage/share-links`               | `scope` (`list` or `event`), `listId` or `eventId`, `audience`, `expiresAt`? | `201`, the link with its `token` and `url`, given once. A past `expiresAt` is a `400`. Any of an event's people may share it.  |
 | `POST /manage/share-links/:id/renew`     |                                                                              | The same link with a new `token` and `url`, given once; the former ones stop. `409` once its list is frozen or its event over. |
 | `POST /manage/share-links/:id/revoke`    |                                                                              | The link, revoked for good. Revoking twice changes nothing.                                                                    |
-| `PUT /manage/share-links/:id/address`    | `address`                                                                    | The link with its easy-to-type `address` and `addressUrl`. See below.                                                          |
-| `DELETE /manage/share-links/:id/address` |                                                                              | The link without one: its long address keeps working.                                                                          |
+| `PUT /manage/share-links/:id/address`    | `address`, `replaces`?                                                       | The link with its easy-to-type `addresses`. See below.                                                                         |
+| `DELETE /manage/share-links/:id/address` |                                                                              | The link without the one in `?address=`, or without any: its long address keeps working.                                       |
 | `POST /manage/device-marker`             |                                                                              | `204`. For the "copy the link" button.                                                                                         |
 
 A link is made for one guest or one group (`audience`, such as « Mamie »), for one list or one
@@ -207,11 +207,14 @@ then shows no contribution. What the guests get is in [Public view API](public-a
 ### Easy-to-type addresses
 
 A link, and a public list's open link (`PUT`/`DELETE /manage/lists/:id/address`, also in the REST
-API v1), may have an **easy-to-type address**, « /noel-de-lea » on the public host
+API v1), may have **easy-to-type addresses**, « /noel-de-lea » on the public host, up to five for a list
 ([Easy-to-type addresses](addresses.md)). The `address` sent is normalised (lowercase, no accents,
-hyphens between words); the links carry `address` and `addressUrl`, the lists `openAddress` and
-`openAddressUrl`, null without one. `GET /manage/me` gives `publicOrigin`, the host written before it.
+hyphens between words); the links carry `addresses` (each with `address` and `url`), and the first one
+as `address` and `addressUrl`, null without any; the lists and events `openAddresses`, `openAddress` and
+`openAddressUrl`. `replaces` names the address whose place the new one takes, null adds one, and left out
+it is the first one's. `GET /manage/me` gives `publicOrigin`, the host written before it.
 
+- `409 too_many_addresses`, with `max`: the list or event has five already, all its links together.
 - `400 address_invalid`, with `reason`: `too_short` (under 4 characters), `too_long` (over 40),
   `invalid` or `reserved` (a word of the host's pages).
 - `409 address_taken`, with up to three free `suggestions`; `409 list_not_public` for a private list.

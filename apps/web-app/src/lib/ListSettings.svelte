@@ -11,7 +11,7 @@
   import { autosave, type SaveState } from "./autosave.ts";
   import { DEFAULT_REVEAL_DELAY_DAYS, suggestAddress } from "@wishalia/domain";
 
-  import AddressEditor from "./AddressEditor.svelte";
+  import AddressList from "./AddressList.svelte";
   import ConfirmDelete from "./ConfirmDelete.svelte";
   import EventFields from "./EventFields.svelte";
   import IconButton from "./IconButton.svelte";
@@ -19,7 +19,7 @@
   import ListPictureSetting from "./ListPictureSetting.svelte";
   import SaveStatus from "./SaveStatus.svelte";
   import { resolve } from "$app/paths";
-  import type { EventKind, List, ShareLink } from "./types.ts";
+  import type { AddressAnswer, EventKind, List, ShareLink } from "./types.ts";
 
   /**
    * A list's settings, on their own page (docs/management-app.md, « List settings »). At the top, what
@@ -37,7 +37,7 @@
     list: List;
     /** The events the list may be for: those its owner organises or joined (docs/events.md). */
     events?: { id: string; name: string; kind: EventKind; date: string }[];
-    /** Its active share links, each with its easy-to-type address (docs/addresses.md). */
+    /** Its active share links, each with its easy-to-type addresses (docs/addresses.md). */
     shareLinks?: ShareLink[];
     form: {
       listEvent?: { error?: string; saved?: boolean };
@@ -53,14 +53,7 @@
       archive?: { error?: string };
       revoke?: { error?: string; audience?: string };
       remove?: { error?: string; itemId?: string; title?: string };
-      address?: {
-        id?: string;
-        error?: string;
-        typed?: string;
-        suggestions?: string[];
-        saved?: string;
-        removed?: boolean;
-      };
+      address?: AddressAnswer;
     } | null;
   } = $props();
 
@@ -101,22 +94,13 @@
       : "";
   // The guide, for the « ? » next to a setting
   const help = $derived(String(page.data.help ?? ""));
-  // The easy-to-type address of the public list (docs/addresses.md)
   const me = $derived(page.data.me as { displayName: string; publicOrigin?: string } | undefined);
   // What an address form answered, for the list's open link (its id) or one of its share links
-  const addressForm = $derived(form?.address ?? null);
-  const addressFailure = $derived(
-    addressForm?.error
-      ? {
-          error: addressForm.error,
-          typed: addressForm.typed ?? "",
-          suggestions: addressForm.suggestions ?? [],
-        }
-      : null,
+  const answerFor = (id: string) => (form?.address?.id === id ? form.address : null);
+  /** How many the list has, all its links together (docs/addresses.md). */
+  const usedAddresses = $derived(
+    shareLinks.reduce((total, link) => total + link.addresses.length, list.openAddresses.length),
   );
-  const failureFor = (id: string) => (addressForm?.id === id ? addressFailure : null);
-  const savedFor = (id: string) => addressForm?.id === id && Boolean(addressForm.saved);
-  const removedFor = (id: string) => addressForm?.id === id && Boolean(addressForm.removed);
   const suggestion = $derived(suggestAddress(list.name, me?.displayName ?? "") ?? "");
   const sh = $derived(appMessages(i18n.locale).share);
 </script>
@@ -263,28 +247,24 @@
     </form>
 
     {#if list.visibility === "public" && list.openUrl}
-      <!-- The public list's own address, and its easy-to-type one (docs/addresses.md) -->
+      <!-- The public list's own address, and its easy-to-type ones (docs/addresses.md) -->
       <div class="sub">
         <h3>{m.address}</h3>
         <label for="liste-adresse" class="visually-hidden">{m.address}</label>
         <input id="liste-adresse" class="address" readonly value={list.openUrl} />
         <p class="muted help">{m.addressHelp}</p>
-        {#key `${list.openAddress}`}
-          <AddressEditor
-            uid="liste-{list.id}"
-            current={list.openAddress}
-            currentUrl={list.openAddressUrl}
-            {suggestion}
-            origin={me?.publicOrigin ?? ""}
-            failure={failureFor(list.id)}
-            saved={savedFor(list.id)}
-            removed={removedFor(list.id)}
-          />
-        {/key}
+        <AddressList
+          uid="liste-{list.id}"
+          addresses={list.openAddresses}
+          used={usedAddresses}
+          {suggestion}
+          origin={me?.publicOrigin ?? ""}
+          answer={answerFor(list.id)}
+        />
       </div>
     {/if}
 
-    <!-- Its share links, one per relative or group, each with its readable address -->
+    <!-- Its share links, one per relative or group, each with its readable addresses -->
     <div class="sub">
       <h3>{m.shareLinks}</h3>
       <p class="muted help">{m.shareLinksHelp}</p>
@@ -298,19 +278,15 @@
               {#if link.expiresAt}
                 <p class="muted until"><Icon name="clock" />{sh.expires(i18n.fmt.date(link.expiresAt))}</p>
               {/if}
-              {#key `${link.id}:${link.address}`}
-                <AddressEditor
-                  uid="lien-{link.id}"
-                  linkId={link.id}
-                  current={link.address}
-                  currentUrl={link.addressUrl}
-                  {suggestion}
-                  origin={me?.publicOrigin ?? ""}
-                  failure={failureFor(link.id)}
-                  saved={savedFor(link.id)}
-                  removed={removedFor(link.id)}
-                />
-              {/key}
+              <AddressList
+                uid="lien-{link.id}"
+                linkId={link.id}
+                addresses={link.addresses}
+                used={usedAddresses}
+                {suggestion}
+                origin={me?.publicOrigin ?? ""}
+                answer={answerFor(link.id)}
+              />
             </li>
           {/each}
         </ul>

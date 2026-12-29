@@ -11,7 +11,13 @@ import { and, asc, eq, inArray, isNotNull, isNull } from "drizzle-orm";
 import type { FastifyPluginAsync } from "fastify";
 import { z } from "zod";
 
-import { ADDRESS_CHANGES_PER_MINUTE, addressInput, releaseAddress, setAddress } from "../../addresses.js";
+import {
+  ADDRESS_CHANGES_PER_MINUTE,
+  addressInput,
+  addressQuery,
+  removeAddress,
+  setAddress,
+} from "../../addresses.js";
 import {
   inEvent,
   leaveEvent,
@@ -195,7 +201,7 @@ export const eventRoutes: FastifyPluginAsync<ListDeps> = async (app, { db, now, 
    */
   app.put("/events/:eventId/address", async (request) => {
     const { eventId } = parse(eventParams, request.params);
-    const { address: typed } = parse(addressInput, request.body);
+    const input = parse(addressInput, request.body);
     const me = userId(request);
     const at = now();
     if (!addressLimiter.hit(me, at).allowed) throw new HttpError(429, "rate_limited");
@@ -208,14 +214,15 @@ export const eventRoutes: FastifyPluginAsync<ListDeps> = async (app, { db, now, 
         .from(schema.shareLinks)
         .where(openEventLinkOf(eventId));
       if (membership.event.visibility !== "public" || !open) throw new HttpError(409, "event_not_public");
-      await setAddress(tx, { id: open.id, ownerId: me }, typed, at);
+      await setAddress(tx, { id: open.id, ownerId: me, listId: null, eventId }, input, at);
       return describeOne(tx, me, membership);
     });
   });
 
-  /** The open link keeps working by its long address only. */
+  /** Without the address named, or without any: the open link keeps working by its long address. */
   app.delete("/events/:eventId/address", async (request) => {
     const { eventId } = parse(eventParams, request.params);
+    const { address } = parse(addressQuery, request.query);
     const me = userId(request);
     return db.transaction(async (tx) => {
       const membership = await membershipOf(tx, me, eventId);
@@ -224,7 +231,12 @@ export const eventRoutes: FastifyPluginAsync<ListDeps> = async (app, { db, now, 
         .select({ id: schema.shareLinks.id })
         .from(schema.shareLinks)
         .where(and(eq(schema.shareLinks.eventId, eventId), isNotNull(schema.shareLinks.openToken)));
-      for (const row of open) await releaseAddress(tx, row.id, now());
+      await removeAddress(
+        tx,
+        open.map((row) => row.id),
+        address,
+        now(),
+      );
       return describeOne(tx, me, membership);
     });
   });

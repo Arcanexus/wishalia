@@ -169,6 +169,13 @@
       "when": 1798548377564,
       "tag": "0023_account_invitations",
       "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1798550005036,
+      "tag": "0024_several_addresses",
+      "breakpoints": true
     }
   ]
 }

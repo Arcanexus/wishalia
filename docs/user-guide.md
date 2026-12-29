@@ -195,8 +195,8 @@ A link can also get an **easy-to-type address** (the chain button): `wish.exampl
 instead of a long string of letters, easy to read out on the phone or to write on a card. Wishalia
 suggests one from the list's name and your first name; accents and spaces are sorted out for you.
 Such an address is easier to guess: put nothing secret in it. You can change it (the old one leads to
-the new one for 30 days) or remove it whenever you like. A public list can have one too, in its
-settings.
+the new one for 30 days) or remove it whenever you like. « Add another address » gives one more:
+up to five for a list, all its links together. A public list can have some too, in its settings.
 
 A list's **settings** (the cog) start with what you use most: its name, who can see it, its share
 links and their easy-to-type addresses, all in one place. What cannot be undone waits at the bottom,

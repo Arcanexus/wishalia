@@ -8,8 +8,8 @@ All notable changes to this project are documented here. The format follows
 
 Once an event is over, its lists are frozen for the record, and what is missing goes on in another
 list, as any wish can. An owner invites a relative from the app, a lost share link gets a new one, and
-the wishes come first on a list's page. Migrations 0022 and 0023 run by themselves; nothing to change
-in the settings.
+the wishes come first on a list's page. A list has up to five easy-to-type addresses.
+Migrations 0022 to 0024 run by themselves; nothing to change in the settings.
 
 ### Added
 
@@ -22,8 +22,13 @@ in the settings.
 - An owner (`auth.ownerEmails`) invites a relative from the settings, « Inviter un proche »: a name, an
   address, one email whose button makes the account and signs in, without a second email. The invitation
   is good for 14 days, and can be sent again or cancelled (migration 0023).
+- Up to five easy-to-type addresses for a list, on top of the long address of each link: all on one link,
+  or spread over its links. Each is copied, changed and removed on its own; a changed one leads to the one
+  that took its place for 30 days, a removed one leads nowhere. With the API, `replaces` on
+  `PUT …/address`, `?address=` on `DELETE …/address`, `addresses` on the links and `openAddresses` on the
+  lists and events; past five, `409 too_many_addresses` (migration 0024).
 - « Lien perdu ? » on an active share link gives it a new long address, shown once. The link stays the
-  same otherwise, with its easy-to-type address and its gifts; the former address stops working.
+  same otherwise, with its easy-to-type addresses and its gifts; the former address stops working.
 - API: `POST /items/transfer`, `eventId` and `event` when making a list, `frozen` on lists, `over` on
   events, `origin` and `continuedIn` on the items of a list (management API and REST API v1).
 

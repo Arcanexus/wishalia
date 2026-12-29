@@ -6,10 +6,12 @@ import { z } from "zod";
 
 import {
   ADDRESS_CHANGES_PER_MINUTE,
+  addressFields,
   addressInput,
-  addressUrl,
+  addressQuery,
   currentAddresses,
   releaseAddress,
+  removeAddress,
   setAddress,
 } from "../../addresses.js";
 import { membershipOf } from "../../events.js";
@@ -48,9 +50,9 @@ const shareLinkParams = z.object({ shareLinkId: z.uuid() });
 
 /**
  * A share link as its owner sees it. The token is never stored, so never listed again; its
- * readable address (docs/addresses.md) is, since it is meant to be read.
+ * readable addresses (docs/addresses.md) are, since they are meant to be read.
  */
-function ownerShareLink(row: ShareLinkRow, now: Date, address: string | null, publicOrigin: string) {
+function ownerShareLink(row: ShareLinkRow, now: Date, addresses: string[] | undefined, publicOrigin: string) {
   return {
     id: row.id,
     scope: row.scope,
@@ -61,8 +63,7 @@ function ownerShareLink(row: ShareLinkRow, now: Date, address: string | null, pu
     revokedAt: row.revokedAt?.toISOString() ?? null,
     active: isShareLinkActive(row, now),
     createdAt: row.createdAt.toISOString(),
-    address,
-    addressUrl: address ? addressUrl(publicOrigin, address) : null,
+    ...addressFields(publicOrigin, addresses),
   };
 }
 
@@ -97,7 +98,7 @@ export const shareLinkRoutes: FastifyPluginAsync<ShareDeps> = async (app, { conf
       db,
       rows.map((row) => row.id),
     );
-    return rows.map((row) => ownerShareLink(row, at, addresses.get(row.id) ?? null, origin));
+    return rows.map((row) => ownerShareLink(row, at, addresses.get(row.id), origin));
   });
 
   /** The token is in the answer, once: the owner copies or sends the URL. */
@@ -147,7 +148,7 @@ export const shareLinkRoutes: FastifyPluginAsync<ShareDeps> = async (app, { conf
     );
     markDevice(request, reply);
     return reply.status(201).send({
-      ...ownerShareLink(row, at, null, origin),
+      ...ownerShareLink(row, at, [], origin),
       token,
       url: new URL(`${SHARE_PATH}${token}`, config.PUBLIC_ORIGIN).toString(),
     });
@@ -169,13 +170,13 @@ export const shareLinkRoutes: FastifyPluginAsync<ShareDeps> = async (app, { conf
         .set({ revokedAt: at })
         .where(and(mine, isNull(schema.shareLinks.revokedAt)))
         .returning({ id: schema.shareLinks.id });
-      // Its readable address stops with it, held for the owner a while (docs/addresses.md)
+      // Its readable addresses stop with it, held for the owner a while (docs/addresses.md)
       if (revoked[0]) await releaseAddress(tx, revoked[0].id, at);
       const [found] = await tx.select().from(schema.shareLinks).where(mine);
       return found;
     });
     if (!row) throw notFound();
-    return ownerShareLink(row, at, null, origin);
+    return ownerShareLink(row, at, [], origin);
   });
 
   /** The link of the owner that is still active, for its address; anything else is a 404. */
@@ -194,6 +195,9 @@ export const shareLinkRoutes: FastifyPluginAsync<ShareDeps> = async (app, { conf
     if (!row || !isShareLinkActive(row, now())) throw notFound();
     return row;
   };
+
+  const describeLink = async (row: ShareLinkRow, at: Date) =>
+    ownerShareLink(row, at, (await currentAddresses(db, [row.id])).get(row.id), origin);
 
   /** Refuses (409) what only a list or an event that still takes gifts gets: a new way in. */
   const refuseEnded = async (link: ShareLinkRow, at: Date) => {
@@ -219,9 +223,8 @@ export const shareLinkRoutes: FastifyPluginAsync<ShareDeps> = async (app, { conf
       .returning();
     if (!row) throw notFound();
     markDevice(request, reply);
-    const address = (await currentAddresses(db, [row.id])).get(row.id) ?? null;
     return {
-      ...ownerShareLink(row, at, address, origin),
+      ...(await describeLink(row, at)),
       token,
       url: new URL(`${SHARE_PATH}${token}`, config.PUBLIC_ORIGIN).toString(),
     };
@@ -229,24 +232,25 @@ export const shareLinkRoutes: FastifyPluginAsync<ShareDeps> = async (app, { conf
 
   /**
    * A readable address for the link (docs/addresses.md): « /noel-de-lea » opens what the link
-   * opens. Changing it keeps the former one leading to it for a while.
+   * opens. One more, or in the place of another, which then leads to it for a while.
    */
   app.put("/share-links/:shareLinkId/address", async (request) => {
-    const { address: typed } = parse(addressInput, request.body);
+    const input = parse(addressInput, request.body);
     const at = now();
     if (!addressLimiter.hit(userId(request), at).allowed) throw new HttpError(429, "rate_limited");
     const link = await activeLink(request);
     await refuseEnded(link, at);
-    const address = await db.transaction((tx) => setAddress(tx, link, typed, at));
-    return ownerShareLink(link, at, address, origin);
+    await db.transaction((tx) => setAddress(tx, link, input, at));
+    return describeLink(link, at);
   });
 
-  /** The link keeps working by its long address only. */
+  /** Without the address named, or without any: the link keeps working by its long address. */
   app.delete("/share-links/:shareLinkId/address", async (request) => {
+    const { address } = parse(addressQuery, request.query);
     const link = await activeLink(request);
     const at = now();
-    await releaseAddress(db, link.id, at);
-    return ownerShareLink(link, at, null, origin);
+    await removeAddress(db, [link.id], address, at);
+    return describeLink(link, at);
   });
 
   /** The owner copied a link from the app: mark this device too (spec §3, owner detection). */

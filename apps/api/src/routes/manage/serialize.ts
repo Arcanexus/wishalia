@@ -9,6 +9,7 @@ import {
   stageOf,
 } from "@wishalia/domain";
 
+import type { ReadableAddress } from "../../addresses.js";
 import type { ListEvent } from "../../events.js";
 import { frozenBy } from "../../frozen.js";
 import { eventSecret } from "../../secrets.js";
@@ -56,16 +57,17 @@ export function ownerItem(row: WishRow, image: ItemImage | null = null) {
   };
 }
 
-/** A public list's open link: its long address, and its readable one (docs/addresses.md). */
+/** A public list's open link: its long address, and its readable ones (docs/addresses.md). */
 export interface OpenLink {
   url: string;
   address: string | null;
   addressUrl: string | null;
+  addresses: ReadableAddress[];
 }
 
 /**
- * A list as its owner sees it; open is a public list's open link (openUrl, and openAddress when it
- * has a readable one), picture its icon and image (listPictureOf).
+ * A list as its owner sees it; open is a public list's open link (openUrl, and openAddresses when it
+ * has readable ones), picture its icon and image (listPictureOf).
  */
 export function ownerList(
   row: ListRow,
@@ -89,6 +91,7 @@ export function ownerList(
     openUrl: shown?.url ?? null,
     openAddress: shown?.address ?? null,
     openAddressUrl: shown?.addressUrl ?? null,
+    openAddresses: shown?.addresses ?? [],
     itemCount,
     /** The event the list is for (docs/events.md); its day is the list's end date. */
     event: event ? { id: event.id, name: event.name, kind: event.kind, date: event.date } : null,
@@ -141,10 +144,11 @@ export function ownerEvent(
     secretLifted: isSecretLifted(state, now),
     /** Private: joined through its invitation link. Public: anyone signed in may join and leave. */
     visibility: row.visibility,
-    /** The open link of a public event, its readable address and that address whole. */
+    /** The open link of a public event, its first readable address (alone, then whole), and all of them. */
     openUrl: extra.open?.url ?? null,
     openAddress: extra.open?.address ?? null,
     openAddressUrl: extra.open?.addressUrl ?? null,
+    openAddresses: extra.open?.addresses ?? [],
     /** This person left it: they still see it, to lift their secret by hand. */
     left,
     /** organizer: changes the name, type, date and delay; member: joined it, may leave it. */

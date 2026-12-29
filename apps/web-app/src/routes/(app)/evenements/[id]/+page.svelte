@@ -11,14 +11,14 @@
   import { suggestAddress } from "@wishalia/domain";
   import { page } from "$app/state";
 
-  import AddressEditor from "#lib/AddressEditor.svelte";
+  import AddressList from "#lib/AddressList.svelte";
   import { autosave, type SaveState } from "#lib/autosave.ts";
   import EventFields from "#lib/EventFields.svelte";
   import IconButton from "#lib/IconButton.svelte";
   import SaveStatus from "#lib/SaveStatus.svelte";
   import Icon from "@wishalia/ui/Icon.svelte";
 
-  import type { Item } from "#lib/types.ts";
+  import type { AddressAnswer, Item } from "#lib/types.ts";
 
   import type { PageProps } from "./$types";
 
@@ -78,23 +78,7 @@
 
   // The easy-to-type address of a public event's open link (docs/addresses.md)
   const me = $derived(page.data.me as { displayName: string; publicOrigin?: string } | undefined);
-  type AddressAnswer = {
-    error?: string;
-    typed?: string;
-    suggestions?: string[];
-    saved?: string;
-    removed?: boolean;
-  };
-  const addressForm = $derived((form?.address ?? null) as AddressAnswer | null);
-  const addressFailure = $derived(
-    addressForm?.error
-      ? {
-          error: addressForm.error,
-          typed: addressForm.typed ?? "",
-          suggestions: addressForm.suggestions ?? [],
-        }
-      : null,
-  );
+  const addressAnswer = $derived((form?.address ?? null) as AddressAnswer | null);
   const ra = $derived(all.readableAddress);
 </script>
 
@@ -408,18 +392,15 @@
           <p class="muted small">{m.openLinkHelp}</p>
           {#if !event.over}
             <h4>{ra.title}</h4>
-            {#key `${event.openAddress}`}
-              <AddressEditor
-                uid="evenement-{event.id}"
-                current={event.openAddress}
-                currentUrl={event.openAddressUrl}
-                suggestion={suggestAddress(event.name, me?.displayName ?? "") ?? ""}
-                origin={me?.publicOrigin ?? ""}
-                failure={addressFailure}
-                saved={Boolean(addressForm && "saved" in addressForm && addressForm.saved)}
-                removed={Boolean(addressForm && "removed" in addressForm && addressForm.removed)}
-              />
-            {/key}
+            <AddressList
+              uid="evenement-{event.id}"
+              addresses={event.openAddresses}
+              used={event.openAddresses.length}
+              kind="event"
+              suggestion={suggestAddress(event.name, me?.displayName ?? "") ?? ""}
+              origin={me?.publicOrigin ?? ""}
+              answer={addressAnswer}
+            />
           {/if}
         </section>
       {/if}

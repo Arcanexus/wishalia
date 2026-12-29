@@ -17,16 +17,20 @@ const run = (handler: unknown, event: unknown) =>
 describe("the share page", () => {
   it("lists the links and what can be shared, with the list or event it comes from chosen", async () => {
     fakeApi({
-      "GET /manage/share-links": () => json([{ id: LINK }]),
+      "GET /manage/share-links": () =>
+        json([
+          { id: LINK, scope: "list", listId: LIST, active: true, addresses: [{}, {}] },
+          { id: "gone", scope: "list", listId: LIST, active: false, addresses: [] },
+        ]),
       "GET /manage/lists": () =>
         json([
-          { id: LIST, name: "Mes envies" },
-          { id: "past", name: "Noël dernier", frozen: true },
+          { id: LIST, name: "Mes envies", openAddresses: [{}] },
+          { id: "past", name: "Noël dernier", frozen: true, openAddresses: [] },
         ]),
       "GET /manage/events": () =>
         json([
-          { id: EVENT, name: "Noël", over: false },
-          { id: "old", name: "Pâques", over: true },
+          { id: EVENT, name: "Noël", over: false, role: "organizer", openAddresses: [{}] },
+          { id: "old", name: "Pâques", over: true, role: "member", openAddresses: [{}] },
         ]),
     });
     const targets = [
@@ -36,7 +40,9 @@ describe("the share page", () => {
     expect(
       (await run(load, fakeEvent({ url: `https://app.test/partage?liste=${LIST}` }).event)).value,
     ).toEqual({
-      links: [{ id: LINK }],
+      links: [expect.objectContaining({ id: LINK }), expect.objectContaining({ id: "gone" })],
+      // All the links of a list or event together: it has 5 addresses at most (docs/addresses.md)
+      usedAddresses: { [`list:${LIST}`]: 3, "list:past": 0, [`event:${EVENT}`]: 1, "event:old": 0 },
       // A frozen list takes no new link, but the ones it has keep their name (docs/frozen-lists.md)
       targets,
       labels: {
@@ -212,7 +218,7 @@ describe("easy-to-type addresses (docs/addresses.md)", () => {
         addressError: null,
       },
     });
-    expect(api.calls[1]?.body).toEqual({ address: "Noël Léa" });
+    expect(api.calls[1]?.body).toEqual({ address: "Noël Léa", replaces: null });
   });
 
   it("keeps the new link when its address is taken, and says why", async () => {
@@ -253,6 +259,23 @@ describe("easy-to-type addresses (docs/addresses.md)", () => {
     expect(api.calls).toHaveLength(1);
   });
 
+  it("changes the address named, and tells which one failed", async () => {
+    const api = fakeApi({
+      [`PUT /manage/share-links/${LINK}/address`]: () => json({ error: "too_many_addresses", max: 5 }, 409),
+    });
+    const form = { id: LINK, address: "Pour Mamie", replaces: "mamie" };
+    expect((await run(actions.address, fakeEvent({ form }).event)).value).toMatchObject({
+      status: 409,
+      data: { address: { id: LINK, error: "too_many_addresses", replaces: "mamie" } },
+    });
+    expect(api.calls[0]?.body).toEqual({ address: "Pour Mamie", replaces: "mamie" });
+    // Without the address to remove, nothing is sent
+    expect((await run(actions.removeAddress, fakeEvent({ form: { id: LINK } }).event)).value).toMatchObject({
+      status: 400,
+    });
+    expect(api.calls).toHaveLength(1);
+  });
+
   it("says why the API refused, and removes an address", async () => {
     fakeApi({
       [`PUT /manage/share-links/${LINK}/address`]: () =>
@@ -262,7 +285,10 @@ describe("easy-to-type addresses (docs/addresses.md)", () => {
     expect(
       (await run(actions.address, fakeEvent({ form: { id: LINK, address: "salut-toi" } }).event)).value,
     ).toMatchObject({ status: 400, data: { address: { error: "reserved" } } });
-    expect((await run(actions.removeAddress, fakeEvent({ form: { id: LINK } }).event)).value).toEqual({
+    expect(
+      (await run(actions.removeAddress, fakeEvent({ form: { id: LINK, address: "pour-mamie" } }).event))
+        .value,
+    ).toEqual({
       address: { id: LINK, removed: true },
     });
   });
@@ -272,7 +298,10 @@ describe("easy-to-type addresses (docs/addresses.md)", () => {
       [`DELETE /manage/share-links/${LINK}/address`]: () => json({ error: "not_found" }, 404),
       [`PUT /manage/share-links/${LINK}/address`]: () => json({ error: "unauthenticated" }, 401),
     });
-    expect((await run(actions.removeAddress, fakeEvent({ form: { id: LINK } }).event)).value).toMatchObject({
+    expect(
+      (await run(actions.removeAddress, fakeEvent({ form: { id: LINK, address: "pour-mamie" } }).event))
+        .value,
+    ).toMatchObject({
       status: 404,
       data: { address: { error: "not_found" } },
     });
@@ -298,7 +327,7 @@ describe("easy-to-type addresses (docs/addresses.md)", () => {
     expect((await run(() => saveAddress(event as never, "lists", LIST), null)).value).toEqual({
       address: { id: LIST, saved: "livres-lea" },
     });
-    const removal = fakeEvent({ form: {} }).event;
+    const removal = fakeEvent({ form: { address: "livres-lea" } }).event;
     expect((await run(() => removeAddress(removal as never, "lists", LIST), null)).value).toEqual({
       address: { id: LIST, removed: true },
     });

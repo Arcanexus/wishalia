@@ -3,12 +3,18 @@ import { vi } from "vitest";
 
 /** A fake API: answers by "METHOD /path", records every call. */
 export function fakeApi(routes: Record<string, (body: unknown) => Response>) {
-  const calls: { method: string; path: string; headers: Headers; body: unknown }[] = [];
+  const calls: { method: string; path: string; query: string; headers: Headers; body: unknown }[] = [];
   const fetch = vi.fn(async (url: URL | string, init: RequestInit = {}) => {
     const target = new URL(url);
     const method = init.method ?? "GET";
     const body = typeof init.body === "string" ? JSON.parse(init.body) : (init.body ?? undefined);
-    calls.push({ method, path: target.pathname, headers: new Headers(init.headers), body });
+    calls.push({
+      method,
+      path: target.pathname,
+      query: target.search,
+      headers: new Headers(init.headers),
+      body,
+    });
     const route = routes[`${method} ${target.pathname}`];
     return route ? route(body) : json({ error: "not_found" }, 404);
   });

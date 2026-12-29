@@ -503,11 +503,10 @@ export const shareAddresses = pgTable(
     createdAt: createdAt(),
     /** When it stopped being the link's address (changed, removed, link revoked); null while it is. */
     releasedAt: timestamp("released_at", { withTimezone: true }),
+    /** The address that took its place, where its guests go while it is held; null when removed. */
+    replacedBy: text("replaced_by"),
   },
   (table) => [
-    uniqueIndex("share_addresses_current_idx")
-      .on(table.shareLinkId)
-      .where(sql`${table.releasedAt} IS NULL`),
     index("share_addresses_link_idx").on(table.shareLinkId),
     check(
       "share_addresses_form",

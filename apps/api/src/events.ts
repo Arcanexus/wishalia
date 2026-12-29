@@ -2,7 +2,7 @@ import { schema } from "@wishalia/db";
 import type { EventMemberSecret, EventRole } from "@wishalia/domain";
 import { and, eq, inArray, isNotNull, isNull, ne, or, sql } from "drizzle-orm";
 
-import { addressUrl, currentAddresses } from "./addresses.js";
+import { addressFields, currentAddresses, type ReadableAddress, restoreAddresses } from "./addresses.js";
 import { recordHistory, type Tx } from "./history.js";
 import { notFound } from "./http.js";
 import { hashToken, newToken } from "./tokens.js";
@@ -158,8 +158,8 @@ export const openEventLinkOf = (eventId: string) =>
 
 /**
  * Turns an event public or private, like a list (docs/events.md). Public: it gets an open link,
- * the one the home page's search gives, made by its organiser (and its readable address comes back
- * if it had one). Private: that link is revoked at once; the links of each person stay.
+ * the one the home page's search gives, made by its organiser (and its readable addresses come back
+ * if it had some). Private: that link is revoked at once; the links of each person stay.
  */
 export async function setEventVisibility(
   tx: Tx,
@@ -189,23 +189,33 @@ export async function setEventVisibility(
     })
     .returning({ id: schema.shareLinks.id });
   if (!created) return;
-  const former = tx
+  const former = await tx
     .select({ id: schema.shareLinks.id })
     .from(schema.shareLinks)
     .where(and(eq(schema.shareLinks.eventId, event.id), isNotNull(schema.shareLinks.openToken)));
-  await tx
-    .update(schema.shareAddresses)
-    .set({ shareLinkId: created.id })
-    .where(and(inArray(schema.shareAddresses.shareLinkId, former), isNull(schema.shareAddresses.releasedAt)));
+  await restoreAddresses(
+    tx,
+    { id: created.id, ownerId: event.ownerId, listId: null, eventId: event.id },
+    former.map((row) => row.id),
+    at,
+  );
 }
 
-/** Event id → its open link, for the public ones among them: its address, and its readable one. */
+/** A public event's open link: its long address, and its readable ones (docs/addresses.md). */
+export interface OpenEventLink {
+  url: string;
+  address: string | null;
+  addressUrl: string | null;
+  addresses: ReadableAddress[];
+}
+
+/** Event id → its open link, for the public ones among them. */
 export async function openEventUrlsOf(
   tx: Tx,
   publicOrigin: string,
   eventIds: readonly string[],
-): Promise<Map<string, { url: string; address: string | null; addressUrl: string | null }>> {
-  const urls = new Map<string, { url: string; address: string | null; addressUrl: string | null }>();
+): Promise<Map<string, OpenEventLink>> {
+  const urls = new Map<string, OpenEventLink>();
   if (eventIds.length === 0) return urls;
   const rows = await tx
     .select({
@@ -227,11 +237,9 @@ export async function openEventUrlsOf(
   );
   for (const row of rows) {
     if (!row.eventId || !row.token) continue;
-    const address = addresses.get(row.id) ?? null;
     urls.set(row.eventId, {
       url: new URL(`/s/${row.token}`, publicOrigin).toString(),
-      address,
-      addressUrl: address ? addressUrl(publicOrigin, address) : null,
+      ...addressFields(publicOrigin, addresses.get(row.id)),
     });
   }
   return urls;

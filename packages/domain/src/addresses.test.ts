@@ -5,6 +5,7 @@ import {
   addressAlternatives,
   addressProblem,
   claimAddress,
+  hasAddressRoom,
   isAddressHeld,
   isWellFormedAddress,
   MAX_ADDRESS_LENGTH,
@@ -104,5 +105,11 @@ describe("claimAddress", () => {
     const old = new Date(now.getTime() - ADDRESS_HOLD_DAYS * DAY);
     expect(claimAddress({ ...theirs, releasedAt: old }, mine, now)).toBe("free");
     expect(isAddressHeld(old, now)).toBe(false);
+  });
+});
+
+describe("hasAddressRoom", () => {
+  it("lets a list have five", () => {
+    expect([0, 4, 5, 6].map(hasAddressRoom)).toEqual([true, true, false, false]);
   });
 });

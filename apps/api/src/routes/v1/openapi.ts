@@ -32,6 +32,14 @@ const uuidParam = (name: string): Schema => ({
   schema: { type: "string", format: "uuid" },
 });
 
+/** The readable address a DELETE is about (docs/addresses.md). */
+const addressToRemove: Schema = {
+  name: "address",
+  in: "query",
+  description: "The one to remove; left out, all of them.",
+  schema: { type: "string" },
+};
+
 const nullable = (type: string, format?: string): Schema => ({
   type: [type, "null"],
   ...(format ? { format } : {}),
@@ -82,11 +90,21 @@ const schemas: Record<string, Schema> = {
       openUrl: { ...nullable("string"), description: "The open link of a public list; null when private." },
       openAddress: {
         ...nullable("string"),
-        description: "Its readable address (« livres-de-lea »), when the owner chose one; null otherwise.",
+        description: "Its first readable address (« livres-de-lea »); null without one.",
       },
       openAddressUrl: {
         ...nullable("string"),
-        description: "The open link by its readable address, on the public host.",
+        description: "The open link by its first readable address, on the public host.",
+      },
+      openAddresses: {
+        type: "array",
+        items: {
+          type: "object",
+          required: ["address", "url"],
+          properties: { address: { type: "string" }, url: { type: "string", format: "uri" } },
+        },
+        description:
+          "All its readable addresses, whole too. A list has 5 at most, those of its share links included.",
       },
       itemCount: { type: "integer", description: "Open items." },
       event: {
@@ -297,6 +315,15 @@ const schemas: Record<string, Schema> = {
       openUrl: { ...nullable("string", "uri"), description: "The open link of a public event." },
       openAddress: nullable("string"),
       openAddressUrl: nullable("string", "uri"),
+      openAddresses: {
+        type: "array",
+        items: {
+          type: "object",
+          required: ["address", "url"],
+          properties: { address: { type: "string" }, url: { type: "string", format: "uri" } },
+        },
+        description: "All its readable addresses, whole too: 5 at most for an event, share links included.",
+      },
       left: { type: "boolean", description: "The token's owner left it: they may still lift their secret." },
       role: {
         enum: ["organizer", "member"],
@@ -424,21 +451,25 @@ export function openApiDocument(config: Config) {
           summary:
             "Give a public list's open link a readable address (« /livres-de-lea » on the public host). " +
             "What is sent is normalised: lowercase, no accents, hyphens between words, 4 to 40 characters. " +
-            "The former address leads to the new one for 30 days",
+            "replaces names the address it takes the place of, which leads to the new one for 30 days; " +
+            "null adds one, up to 5 for the list; left out, it takes the place of the first one",
           requestBody: body(addressInput),
           responses: {
             200: json(ref("List")),
             400: json(ref("Error"), "Not an address: reason is too_short, too_long, invalid or reserved"),
             409: json(
               ref("Error"),
-              "Taken (address_taken, with suggestions), or the list is private (list_not_public)",
+              "Taken (address_taken, with suggestions), one too many (too_many_addresses), " +
+                "or the list is private (list_not_public)",
             ),
             429: json(ref("Error"), "Too many tries in a minute"),
           },
         },
         delete: {
-          summary: "Remove the readable address: the open link keeps working by its long address",
-          responses: { 200: json(ref("List")) },
+          summary:
+            "Remove the readable address named, or all of them: the open link keeps working by its long address",
+          parameters: [addressToRemove],
+          responses: { 200: json(ref("List")), 404: json(ref("Error"), "Not an address of this list") },
         },
       },
       "/lists/{listId}/items": {
@@ -658,17 +689,18 @@ export function openApiDocument(config: Config) {
       "/events/{eventId}/address": {
         parameters: [uuidParam("eventId")],
         put: {
-          summary: "A readable address for a public event's open link (organiser only)",
+          summary: "A readable address for a public event's open link (organiser only), like a list's",
           requestBody: body(addressInput),
           responses: {
             200: json(ref("Event")),
             400: json(ref("Error"), "Not an address"),
-            409: json(ref("Error"), "Taken, or the event is not public"),
+            409: json(ref("Error"), "Taken, one too many, or the event is not public"),
           },
         },
         delete: {
-          summary: "The open link keeps its long address only",
-          responses: { 200: json(ref("Event")) },
+          summary: "Remove the readable address named, or all of them",
+          parameters: [addressToRemove],
+          responses: { 200: json(ref("Event")), 404: json(ref("Error"), "Not an address of this event") },
         },
       },
       "/events/{eventId}/leave": {
