@@ -141,11 +141,6 @@ jobs:
           claim=$(helm template t charts/wishalia --set postgresql.persistence.existingClaim=pgdata --show-only templates/postgresql.yaml)
           echo "$claim" | yq -e 'select(.kind == "StatefulSet") | .spec.template.spec.volumes[] | select(.name == "data") | .persistentVolumeClaim.claimName == "pgdata"' > /dev/null
           echo "$claim" | yq -e 'select(.kind == "StatefulSet") | .spec.volumeClaimTemplates == null' > /dev/null
-          # MCP: its paths next to /v1 on the API's host, and only there
-          mcp=$(helm template t charts/wishalia --set ingress.enabled=true --set hosts.api=api.example.com --show-only templates/ingress.yaml)
-          test "$(yq '.spec.rules[] | select(.host == "api.example.com") | .http.paths[].path' <<< "$mcp" | xargs)" = "/v1 /mcp /oauth /.well-known/oauth-protected-resource"
-          mcp=$(helm template t charts/wishalia --set ingress.enabled=true --set hosts.api=api.example.com --set mcp.enabled=false --show-only templates/ingress.yaml)
-          test "$(yq '.spec.rules[] | select(.host == "api.example.com") | .http.paths[].path' <<< "$mcp" | xargs)" = "/v1"
           # The worker's sweep of the unused image files: on by default, and its settings pass through
           helm template t charts/wishalia --set images.enabled=true --set existingSecret=s --show-only templates/configmap.yaml \
             | yq -e '.data.IMAGE_CLEANUP_INTERVAL_HOURS == "6" and .data.IMAGE_CLEANUP_GRACE_HOURS == "24"' > /dev/null
@@ -356,7 +351,7 @@ jobs:
           echo "$out" | yq -e 'select(.kind == "ServiceMonitor") | .spec.endpoints[0].port == "metrics"' > /dev/null
           echo "$out" | yq -e 'select(.kind == "NetworkPolicy" and .metadata.name == "t-wishalia-worker") | .spec.ingress[0].ports[0].port == "metrics"' > /dev/null
 
-      - name: The API v1 host only forwards /v1
+      - name: The API v1 host only forwards /v1, and what MCP needs when it is on
         run: |
           if helm template t charts/wishalia --set existingSecret=s --set ingress.enabled=true \
             --set hosts.api=app.wishalia.example.com; then
@@ -367,9 +362,12 @@ jobs:
           render="helm template t charts/wishalia --set existingSecret=s --set ingress.enabled=true"
           $render --show-only templates/ingress.yaml | yq -e '.spec.rules | length == 2' > /dev/null
           api="--set hosts.api=api.wishalia.example.com"
-          rule='.spec.rules[] | select(.host == "api.wishalia.example.com") | .http.paths'
-          $render $api --show-only templates/ingress.yaml | yq -e "($rule | length) == 1" > /dev/null
-          $render $api --show-only templates/ingress.yaml | yq -e "$rule | .[0].path == \"/v1\"" > /dev/null
+          # The whole list, in order: any other path is a mistake
+          rule='.spec.rules[] | select(.host == "api.wishalia.example.com") | .http.paths[].path'
+          paths=$($render $api --show-only templates/ingress.yaml | yq "$rule" | xargs)
+          test "$paths" = "/v1 /mcp /oauth /.well-known/oauth-protected-resource"
+          paths=$($render $api --set mcp.enabled=false --show-only templates/ingress.yaml | yq "$rule" | xargs)
+          test "$paths" = "/v1"
           $render $api --show-only templates/configmap.yaml \
             | yq -e '.data.API_ORIGIN == "https://api.wishalia.example.com"' > /dev/null
 
