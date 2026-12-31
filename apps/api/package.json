@@ -1,6 +1,6 @@
 {
   "name": "@wishalia/api",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "private": true,
   "type": "module",
   "description": "Fastify API: /manage/* for the owner, /public/* for the share links.",

@@ -6,6 +6,12 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [1.2.0] - 2026-12-31
+
+Assistants such as Claude and ChatGPT read and fill the lists, once their owner agrees, and never learn
+who gives what. Migration 0025 runs by itself. Where `hosts.api` is set, the MCP server is on:
+`mcp.enabled: false` leaves it off.
+
 ### Added
 
 - Assistants (Claude, ChatGPT, Le Chat…) read and fill the lists through an MCP server, at `/mcp` on
