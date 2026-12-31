@@ -45,6 +45,8 @@ export const oauthIssuer = (config: Config) => new URL("/auth", config.APP_ORIGI
 /** The provider plugin. Its tokens are opaque and stored hashed: disconnecting takes effect at once. */
 export function oauthPlugin(resource: string) {
   return oauthProvider({
+    // /oauth/register counts by itself (oauthRoutes); the plugin limits the other routes per address
+    rateLimit: { register: false },
     loginPage: LOGIN_PAGE,
     consentPage: CONSENT_PAGE,
     scopes: OAUTH_SCOPES,
