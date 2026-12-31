@@ -31,13 +31,15 @@ const FORWARDED = ["accept", "content-type", "mcp-protocol-version", "mcp-method
 const MAX_SUBSCRIPTIONS = 20;
 
 /**
- * The MCP server (docs/mcp.md), for assistants such as Claude, on the API v1's host. A tool runs a
+ * The MCP server (docs/mcp.md), for assistants such as Claude, next to the API v1. A tool runs a
  * route of /v1 as its caller: an assistant can do nothing a script could not, and never sees
  * contribution data. It takes a personal access token, or one an application got through OAuth.
  */
 export const mcpRoutes: FastifyPluginAsync<McpDeps> = async (app, { config, db, now, resource }) => {
   const authenticate = createTokenAuth({ config, db, now });
-  const metadataUrl = new URL(`${METADATA_PATH}/mcp`, resource).toString();
+  // RFC 9728: the path of the resource after the well-known one, at the root of its host
+  const metadataPath = `${METADATA_PATH}${new URL(resource).pathname}`;
+  const metadataUrl = new URL(metadataPath, resource).toString();
   const challenge = (hasToken: boolean) =>
     `Bearer realm="wishalia"${hasToken ? ', error="invalid_token"' : ""}, resource_metadata="${metadataUrl}", scope="${READ_SCOPE} ${WRITE_SCOPE}"`;
 
@@ -84,7 +86,7 @@ export const mcpRoutes: FastifyPluginAsync<McpDeps> = async (app, { config, db, 
   );
   app.addHook("onClose", () => handler.close());
 
-  for (const path of [METADATA_PATH, `${METADATA_PATH}/mcp`]) {
+  for (const path of [METADATA_PATH, metadataPath]) {
     app.get(path, async () => protectedResourceMetadata(config, resource));
   }
 

@@ -49,7 +49,7 @@ export const authRoutes: FastifyPluginAsync<AuthRoutesDeps> = async (
     });
   }
   if (config.API_ORIGIN && mcpAddress(config)) {
-    const metadata = authorizationServerMetadata(config, new URL(config.API_ORIGIN).origin);
+    const metadata = authorizationServerMetadata(config, config.API_ORIGIN);
     app.get("/.well-known/oauth-authorization-server", async () => metadata);
     app.post("/oauth2/consent", async (request, reply) => sendWebResponse(reply, await answer(request)));
     app.get("/oauth2/authorize", async (request, reply) => {

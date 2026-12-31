@@ -49,11 +49,12 @@ the owner gets no notification of a contribution, and no Prometheus metric descr
 (`GET /manage/participations`): never one on their own lists, never anybody else's
 ([My participations](participations.md)).
 
-The [REST API v1](rest-api.md), when on, has its own host (`hosts.api`): the ingress only forwards
-`/v1` and what MCP needs there, and the API refuses any other route on that host. It authenticates by personal access
-token only, never by cookie, and has the rights of the management app: no contribution data.
+The [REST API v1](rest-api.md), when on, has its own host (`hosts.api`), or `/api` on the management app's
+(`apiV1.onAppHost`): the ingress only forwards `/v1` and what MCP needs there, and the API refuses any
+other route. It authenticates by personal access token only, never by the session's cookie, even on the
+management app's host, and has the rights of the management app: no contribution data.
 
-The [MCP server](mcp.md) shares that host (`/mcp`, `/oauth/*` and its discovery page) and those
+The [MCP server](mcp.md) shares that address (`/mcp`, `/oauth/*` and its discovery page) and those
 rights, less what can't be undone: an assistant neither deletes nor lifts a secret, since the pages of
 shops it reads could carry orders for it. It takes the same tokens, or an access the person allows on
 a page of the management app: PKCE, an exact return address, the site that asks shown on the page, an

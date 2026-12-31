@@ -50,7 +50,7 @@ brings back the shared link once signed in.
 
 ### Without opening anything
 
-When the [REST API v1](rest-api.md) is on (`hosts.api`), a shortcut can add the wish in the
+When the [REST API v1](rest-api.md) is on, a shortcut can add the wish in the
 background, without opening a page:
 
 1. In « Réglages », create a token named « Raccourci iPhone » (not read-only), and copy it.

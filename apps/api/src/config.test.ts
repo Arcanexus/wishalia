@@ -56,6 +56,16 @@ describe("loadConfig: auth", () => {
       120,
     );
     expect(() => loadConfig({ ...production, API_ORIGIN: production.APP_ORIGIN })).toThrow(/its own host/);
+    for (const address of [
+      `${production.PUBLIC_ORIGIN}/api`,
+      `${production.APP_ORIGIN}/manage`,
+      "https://api.wishalia.example/api",
+    ]) {
+      expect(() => loadConfig({ ...production, API_ORIGIN: address })).toThrow(/its own host/);
+    }
+    expect(loadConfig({ ...production, API_ORIGIN: `${production.APP_ORIGIN}/api/` }).API_ORIGIN).toBe(
+      `${production.APP_ORIGIN}/api`,
+    );
     expect(() => loadConfig({ ...production, API_ORIGIN: "http://api.wishalia.example" })).toThrow(
       /API_ORIGIN/,
     );

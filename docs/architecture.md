@@ -35,7 +35,7 @@ Prometheus ──> :9464/metrics of each component (inside the cluster only)
 ```
 
 The [REST API v1](rest-api.md), for scripts and home automation, is served by the API on its own
-host when `hosts.api` is set: personal access tokens the owner creates and revokes, the same rights
+host (`hosts.api`), or under `/api` of the management app's (`apiV1.onAppHost`): personal access tokens the owner creates and revokes, the same rights
 as `/manage` (the same routes) and never any contribution data. The ingress forwards `/v1` and what
 MCP needs, and `/manage` and `/public` stay internal.
 

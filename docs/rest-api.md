@@ -1,13 +1,19 @@
 # REST API v1
 
 A REST API for scripts and home automation (Home Assistant, a shortcut that adds an item, a
-dashboard). It serves the lists, items and events of the owner of a token, on its own host, and
+dashboard). It serves the lists, items and events of the owner of a token, at an address of its own, and
 **never any contribution data**: it has the rights of the management app, through the same routes
 (see [Management API](api.md)).
 
-The API v1 is off until `hosts.api` is set in the chart (see [Chart values](chart-values.md)). The
-ingress then forwards `/v1` only on that host (and what [MCP](mcp.md) needs, when it is on), and the API refuses everything else there:
-`/manage`, `/public` and `/auth` stay internal.
+The API v1 is off until the chart gives it an address (see [Chart values](chart-values.md)), one of:
+
+- **its own host**, `hosts.api: api.wishalia.example.com`: `https://api.wishalia.example.com/v1`;
+- **the management app's host**, `apiV1.onAppHost: true`: `https://app.wishalia.example.com/api/v1`,
+  with no other DNS name nor certificate.
+
+The ingress then forwards `/v1` only there (and what [MCP](mcp.md) needs, when it is on), and the API
+refuses everything else: `/manage`, `/public` and `/auth` stay internal. The examples below use a host
+of its own.
 
 An assistant (Claude, ChatGPT…) goes through [MCP](mcp.md), with the same tokens or by signing in.
 

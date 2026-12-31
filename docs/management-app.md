@@ -446,7 +446,7 @@ iPhone and iPad, computer; every set of steps without JavaScript), an « Install
 where the browser offers one, and the address an iPhone Shortcut opens, with « Copier l'adresse ».
 See [Install the app](install-app.md).
 
-When the REST API v1 is on (`hosts.api`), the page also manages the **API tokens**: a name, a
+When the REST API v1 is on, the page also manages the **API tokens**: a name, a
 lifetime of 1 to 365 days (90 by default) and an optional read-only mode. A new token is shown once,
 with « Copier le jeton »; the list shows each one's first characters, its end and when it was last
 used, and « Révoquer » (the bin) ends it for good. See [REST API v1](rest-api.md).

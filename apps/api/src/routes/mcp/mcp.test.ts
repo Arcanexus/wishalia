@@ -434,3 +434,73 @@ describe("without the MCP server", () => {
     await off.close();
   }, 30_000);
 });
+
+describe("under /api of the management app's host", () => {
+  const ROOT = `${APP}/api`;
+  let under: TestApp;
+  beforeAll(async () => {
+    under = await createTestApp({ OWNER_EMAILS: OWNER_EMAIL, API_ORIGIN: ROOT });
+  }, 30_000);
+  afterAll(() => under.close());
+
+  const outside = (method: "GET" | "POST", url: string, headers: object = {}, payload?: object | string) =>
+    under.app.inject({
+      method,
+      url,
+      headers: { host: new URL(APP).host, ...headers },
+      ...(payload ? { payload } : {}),
+    });
+
+  it("says where everything is, from /mcp on", async () => {
+    const refused = await outside("POST", "/api/mcp");
+    expect(refused.statusCode).toBe(401);
+    // At the root of the host, as RFC 9728 has it: an assistant may look there without being told
+    const metadata = "/.well-known/oauth-protected-resource/api/mcp";
+    expect(refused.headers["www-authenticate"]).toContain(`resource_metadata="${APP}${metadata}"`);
+    expect((await outside("GET", metadata)).json()).toMatchObject({
+      resource: `${ROOT}/mcp`,
+      authorization_servers: [`${APP}/auth`],
+    });
+    const server = await under.app.inject({ url: "/auth/.well-known/oauth-authorization-server" });
+    expect(server.json()).toMatchObject({
+      issuer: `${APP}/auth`,
+      token_endpoint: `${ROOT}/oauth/token`,
+      registration_endpoint: `${ROOT}/oauth/register`,
+    });
+    expect((await outside("POST", "/api/oauth/token", form, "grant_type=x")).statusCode).toBe(400);
+    expect((await outside("GET", "/api/v1/openapi.json")).json().servers).toEqual([{ url: `${ROOT}/v1` }]);
+  });
+
+  it("takes a token, never the session's cookie", async () => {
+    const cookie = await signIn(under, OWNER_EMAIL);
+    const made = await under.app.inject({
+      method: "POST",
+      url: "/manage/api-tokens",
+      headers: { cookie },
+      payload: { name: "Script" },
+    });
+    const authorization = `Bearer ${made.json().token}`;
+    expect((await outside("GET", "/api/v1/lists?archived=true", { authorization })).statusCode).toBe(200);
+    expect((await outside("GET", "/api/v1/lists", { cookie })).statusCode).toBe(401);
+    expect((await outside("POST", "/api/mcp", { cookie })).statusCode).toBe(401);
+  });
+
+  it("opens nothing else", async () => {
+    const cookie = await signIn(under, OWNER_EMAIL);
+    for (const path of [
+      "/manage/me",
+      "/public/home",
+      "/auth/get-session",
+      "/healthz",
+      "/v1/../manage/me",
+      "",
+    ]) {
+      expect((await outside("GET", `/api${path}`, { cookie })).statusCode, path).toBe(404);
+      // Whatever host the request says it is for
+      const inside = await under.app.inject({ url: `/api${path}`, headers: { cookie } });
+      expect(inside.statusCode, path).toBe(404);
+    }
+    expect((await outside("GET", "/manage/me", { cookie })).statusCode).toBe(404);
+    expect((await under.app.inject({ url: "/manage/me", headers: { cookie } })).statusCode).toBe(200);
+  });
+});
