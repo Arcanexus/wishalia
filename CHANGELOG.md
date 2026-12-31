@@ -6,6 +6,11 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [1.3.0] - 2026-12-31
+
+The REST API and the MCP server can live under `/api` of the management app's host: no other DNS name
+nor certificate. No migration, and nothing changes without `apiV1.onAppHost`.
+
 ### Added
 
 - Chart: `apiV1.onAppHost: true` serves the REST API v1 and the MCP server under `/api` of the management
