@@ -6,7 +6,7 @@ import { ApiError, apiJson } from "#lib/server/api.ts";
 import { cancelInvitation, inviteRelative, resendInvitation } from "#lib/server/invitations.ts";
 import { deletePasskey, listPasskeys, PASSKEY_NAME_MAX, renamePasskey } from "#lib/server/passkeys.ts";
 import { LOCALE_COOKIE, MODE_COOKIE, THEME_COOKIE, writePreference } from "#lib/server/preferences.ts";
-import type { AccountInvitation, ApiToken, Me } from "#lib/types.ts";
+import type { AccountInvitation, ApiToken, ConnectedApp, Me } from "#lib/types.ts";
 
 import type { Actions, PageServerLoad } from "./$types";
 
@@ -18,13 +18,16 @@ const apiOrigin = () => process.env.API_ORIGIN ?? null;
 export const load: PageServerLoad = async (event) => {
   const origin = apiOrigin();
   const { me } = await event.parent();
-  const [passkeys, tokens, invitations] = await Promise.all([
+  const [passkeys, tokens, invitations, assistants] = await Promise.all([
     listPasskeys(event),
     origin ? apiJson<ApiToken[]>(event, "/manage/api-tokens") : [],
     // Only an owner of the server invites (docs/authentication.md)
     me.features?.invitations ? apiJson<AccountInvitation[]>(event, "/manage/invitations") : null,
+    me.features?.mcp
+      ? apiJson<{ address: string; apps: ConnectedApp[] }>(event, "/manage/connected-apps")
+      : null,
   ]);
-  return { apiOrigin: origin, passkeys, tokens, invitations };
+  return { apiOrigin: origin, passkeys, tokens, invitations, assistants };
 };
 
 export const actions: Actions = {
@@ -92,6 +95,21 @@ export const actions: Actions = {
       return { revoke: { name: token.name } };
     } catch (failure) {
       if (failure instanceof ApiError) return fail(failure.status, { revoke: { error: failure.code } });
+      throw failure;
+    }
+  },
+
+  /** An assistant loses its access at once (docs/mcp.md). */
+  disconnectApp: async (event) => {
+    const form = await event.request.formData();
+    const id = String(form.get("id") ?? "");
+    const name = String(form.get("name") ?? "").slice(0, 80);
+    if (!UUID.test(id)) return fail(400, { app: { error: "invalid_request" } });
+    try {
+      await apiJson(event, `/manage/connected-apps/${id}`, { method: "DELETE" });
+      return { app: { disconnected: name } };
+    } catch (failure) {
+      if (failure instanceof ApiError) return fail(failure.status, { app: { error: failure.code } });
       throw failure;
     }
   },

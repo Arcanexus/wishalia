@@ -54,6 +54,12 @@ domain of the two hosts. A `__Host-` cookie cannot carry a Domain, so the shared
 `__Secure-`; `__Host-` stays for the cookies of one host (CSRF). The chart sets the domain to
 `hosts.public` when `hosts.app` is a subdomain of it.
 
+## Assistants
+
+An assistant (Claude, ChatGPT…) can ask for access to a person's lists: they sign in as usual, then
+answer on `/autoriser`. The session is never given to it: it gets tokens of its own, which only open the
+MCP server. See [MCP](mcp.md).
+
 ## How a request flows
 
 The API is internal. The management app proxies `/auth/*` to it, server side, so that the cookies

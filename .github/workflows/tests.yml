@@ -141,6 +141,11 @@ jobs:
           claim=$(helm template t charts/wishalia --set postgresql.persistence.existingClaim=pgdata --show-only templates/postgresql.yaml)
           echo "$claim" | yq -e 'select(.kind == "StatefulSet") | .spec.template.spec.volumes[] | select(.name == "data") | .persistentVolumeClaim.claimName == "pgdata"' > /dev/null
           echo "$claim" | yq -e 'select(.kind == "StatefulSet") | .spec.volumeClaimTemplates == null' > /dev/null
+          # MCP: its paths next to /v1 on the API's host, and only there
+          mcp=$(helm template t charts/wishalia --set ingress.enabled=true --set hosts.api=api.example.com --show-only templates/ingress.yaml)
+          test "$(yq '.spec.rules[] | select(.host == "api.example.com") | .http.paths[].path' <<< "$mcp" | xargs)" = "/v1 /mcp /oauth /.well-known/oauth-protected-resource"
+          mcp=$(helm template t charts/wishalia --set ingress.enabled=true --set hosts.api=api.example.com --set mcp.enabled=false --show-only templates/ingress.yaml)
+          test "$(yq '.spec.rules[] | select(.host == "api.example.com") | .http.paths[].path' <<< "$mcp" | xargs)" = "/v1"
           # The worker's sweep of the unused image files: on by default, and its settings pass through
           helm template t charts/wishalia --set images.enabled=true --set existingSecret=s --show-only templates/configmap.yaml \
             | yq -e '.data.IMAGE_CLEANUP_INTERVAL_HOURS == "6" and .data.IMAGE_CLEANUP_GRACE_HOURS == "24"' > /dev/null

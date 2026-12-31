@@ -48,6 +48,7 @@ PAGES: list[tuple[str, list[tuple[str, str]]]] = [
         ("archive-delete.md", "Archive-and-delete"),
         ("move-copy.md", "Move-and-copy"),
         ("participations.md", "My-participations"),
+        ("mcp.md", "Assistants-MCP"),
     ]),
     ("Reference", [
         ("configuration.md", "Configuration"),

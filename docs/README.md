@@ -18,6 +18,7 @@ list never sees who gave what, until they choose to lift the secret after the ev
 | Move wishes to another list     | [Moving and copying](move-copy.md)                                 |
 | Know what a past event freezes  | [Frozen lists](frozen-lists.md)                                    |
 | See what my family sees         | [Public view](public-view.md)                                      |
+| Use my lists from an assistant  | [MCP](mcp.md)                                                      |
 | Deploy it on Kubernetes         | [Installation](installation.md)                                    |
 | Set a variable or a chart value | [Configuration](configuration.md), [Chart values](chart-values.md) |
 | Understand the security model   | [Security](security.md)                                            |
@@ -27,7 +28,7 @@ list never sees who gave what, until they choose to lift the secret after the ev
 | Contribute                      | [Development](development.md)                                      |
 
 The project is under way: the four components ship as images and a Helm chart, the APIs (management,
-public view, REST v1) and the business rules (funding, anti-spoil) are in place, and the management
+public view, REST v1, MCP for assistants) and the business rules (funding, anti-spoil) are in place, and the management
 app has its first screens: signing in, the lists, the quick add, editing items, the events, sharing and the
 settings, with passkeys, and imports lists from Wishlistr, a CSV or JSON file or pasted text. It installs on a phone, and the share menu adds a wish. The public view shows a shared list or event to the family, who reserve,
 chip in and withdraw from it. Everything speaks French and English, in the reader's language.

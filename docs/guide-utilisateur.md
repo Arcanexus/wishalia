@@ -249,6 +249,17 @@ Touchez la carte pour rouvrir la liste. Un cadenas veut dire que le lien de part
 
 ![Mes participations](images/app-participations.png)
 
+## Avec un assistant (Claude, ChatGPT…)
+
+« Ajoute cette lampe à ma liste de Noël » : un assistant sait le faire, si la personne qui a installé
+Wishalia l'a activé. Dans les réglages, « Assistants » donne une adresse à copier dans l'assistant, comme
+connecteur personnalisé. Une page vous demande alors si vous êtes d'accord, et « Lecture seule » le
+laisse voir sans rien modifier. Il ne sait jamais qui vous offre quoi, et ne peut rien supprimer. Les
+réglages montrent les applications connectées, et les déconnectent en un geste. Voir
+[MCP](mcp.md) (en anglais).
+
+![La page qui vous demande votre accord avant de connecter un assistant](images/app-authorize.png)
+
 ## Affichage, langue et application
 
 - Le bouton d'**affichage** (soleil, lune ou écran), en haut à droite, règle le mode clair ou sombre, le thème (Neutre, Noël)

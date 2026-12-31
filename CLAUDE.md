@@ -14,6 +14,8 @@ metrics (`wishalia_`). Branding (logo, palettes, fonts, themes): `docs/branding.
    (`/manage`, `/public`). These scopes are internal, only the frontends call them. The one
    exception: the public REST API v1 (`/v1`) on its own host, authenticated by personal access
    tokens (hash stored, expiry, rate limit), with `/manage` rights and never any contribution data.
+   The MCP server (`/mcp`, `docs/mcp.md`) shares that host, those tokens (or OAuth) and those limits:
+   its tools only run `/v1` routes, and never delete, lift a secret or show participations.
    Prometheus `/metrics` is on its own port, never on the ingress, and no metric describes
    contributions.
 3. **History**: every action on an item writes an append-only `item_events` row with a visibility

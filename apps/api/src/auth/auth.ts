@@ -13,6 +13,7 @@ import { and, eq, gt } from "drizzle-orm";
 
 import type { Config } from "../config.js";
 import { magicLinkMail, type Mailer } from "./mailer.js";
+import { mcpAddress, oauthPlugin } from "./oauth.js";
 
 /** Where Better Auth answers, on the API and behind the management app (/auth/* is proxied). */
 export const AUTH_BASE_PATH = "/auth";
@@ -161,6 +162,10 @@ export function createAuth({
     );
   }
 
+  // Assistants connecting to /mcp (docs/mcp.md), when it is on
+  const resource = mcpAddress(config);
+  if (resource) plugins.push(oauthPlugin(resource));
+
   return betterAuth({
     appName: config.APP_NAME,
     baseURL: config.APP_ORIGIN,
@@ -175,6 +180,13 @@ export function createAuth({
         account: schema.authAccounts,
         verification: schema.authVerifications,
         passkey: schema.authPasskeys,
+        oauthClient: schema.oauthClients,
+        oauthResource: schema.oauthResources,
+        oauthClientResource: schema.oauthClientResources,
+        oauthClientAssertion: schema.oauthClientAssertions,
+        oauthAccessToken: schema.oauthAccessTokens,
+        oauthRefreshToken: schema.oauthRefreshTokens,
+        oauthConsent: schema.oauthConsents,
       },
     }),
     user: { fields: { name: "displayName" } },

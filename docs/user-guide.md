@@ -234,6 +234,16 @@ to open the list again. A padlock means the share link no longer opens.
 
 ![My participations](images/app-participations.png)
 
+## With an assistant (Claude, ChatGPT…)
+
+« Add this lamp to my Christmas list »: an assistant can do it, if whoever installed Wishalia turned it
+on. In the settings, « Assistants » gives an address to copy into the assistant, as a custom connector.
+A page then asks whether you agree, and « Read only » lets it see without changing anything. It never
+knows who gives you what, and can't delete anything. The settings show the connected applications,
+and disconnect them in one tap. See [MCP](mcp.md).
+
+![The page that asks before an assistant connects](images/app-authorize.png)
+
 ## Display, language and app
 
 - The **display** button (sun, moon or screen), at the top right, sets light or dark mode, the theme

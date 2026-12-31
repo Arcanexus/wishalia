@@ -4,10 +4,12 @@ import type { FastifyPluginAsync } from "fastify";
 import { mayCreateAccount, type Auth } from "../../auth/auth.js";
 import { toHeaders } from "../../auth/fastify.js";
 import type { Mailer } from "../../auth/mailer.js";
+import { mcpAddress } from "../../auth/oauth.js";
 import type { Config } from "../../config.js";
 import type { Images } from "../../images.js";
 import type { FetchPage } from "../../remote.js";
 import { apiTokenRoutes } from "./api-tokens.js";
+import { connectedAppRoutes } from "./connected-apps.js";
 import { eventRoutes } from "./events.js";
 import { accountInvitationRoutes } from "./invitations.js";
 import { historyRoutes } from "./histories.js";
@@ -82,11 +84,14 @@ export const manageRoutes: FastifyPluginAsync<ManageRoutesDeps> = async (
 
   app.get("/ping", async (request) => ({ scope: request.scope }));
 
+  // Assistants connect to /mcp (docs/mcp.md), when it is on
+  const address = mcpAddress(config);
   await app.register(meRoutes, {
     db,
     now,
     images,
     publicOrigin: config.PUBLIC_ORIGIN,
+    mcp: address !== null,
     invites: (email) => mailer !== undefined && mayCreateAccount(config, email),
   });
   await app.register(accountInvitationRoutes, { config, db, now, images, mailer });
@@ -99,5 +104,6 @@ export const manageRoutes: FastifyPluginAsync<ManageRoutesDeps> = async (
   await app.register(participationRoutes, { db, now, images, publicOrigin: config.PUBLIC_ORIGIN });
   await app.register(shareLinkRoutes, { config, db, now, secret, images });
   await app.register(apiTokenRoutes, { db, now, images });
+  if (address) await app.register(connectedAppRoutes, { db, now, images, secret, address });
   await app.register(importRoutes, { db, now, images, fetchPage });
 };

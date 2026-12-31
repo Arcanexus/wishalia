@@ -451,6 +451,14 @@ lifetime of 1 to 365 days (90 by default) and an optional read-only mode. A new 
 with « Copier le jeton »; the list shows each one's first characters, its end and when it was last
 used, and « Révoquer » (the bin) ends it for good. See [REST API v1](rest-api.md).
 
+« Assistants (Claude, ChatGPT…) », on when the server has its [MCP](mcp.md) address, gives that address
+to copy and lists the applications connected, each with its site, since when, « lecture seule » and when
+it was last used; the broken link disconnects one at once. An assistant that connects opens
+« Connecter Claude ? »: the site that asks, what it will be able to do and what it never will, « Lecture
+seule », « Autoriser » and « Refuser ».
+
+![The page that asks before an assistant connects, in dark mode](images/app-authorize-dark.png)
+
 ![The settings](images/app-settings.png)
 
 ## Themes and accessibility

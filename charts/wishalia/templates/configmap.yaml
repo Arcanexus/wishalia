@@ -27,6 +27,8 @@ data:
   # The REST API v1, on its own host
   API_ORIGIN: {{ printf "https://%s" . | quote }}
   API_RATE_LIMIT: {{ $.Values.apiV1.rateLimit | quote }}
+  # The MCP server for assistants, on the same host (docs/mcp.md)
+  MCP_ENABLED: {{ $.Values.mcp.enabled | quote }}
   {{- end }}
   {{- with include "wishalia.cookieDomain" . }}
   # One session for both hosts (__Secure- cookie with a Domain)

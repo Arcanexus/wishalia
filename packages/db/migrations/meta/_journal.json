@@ -176,6 +176,13 @@
       "when": 1798550005036,
       "tag": "0024_several_addresses",
       "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "7",
+      "when": 1798729013734,
+      "tag": "0025_oauth_provider",
+      "breakpoints": true
     }
   ]
 }

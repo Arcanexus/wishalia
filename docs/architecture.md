@@ -36,8 +36,12 @@ Prometheus ──> :9464/metrics of each component (inside the cluster only)
 
 The [REST API v1](rest-api.md), for scripts and home automation, is served by the API on its own
 host when `hosts.api` is set: personal access tokens the owner creates and revokes, the same rights
-as `/manage` (the same routes) and never any contribution data. The ingress forwards `/v1` only, and
-`/manage` and `/public` stay internal.
+as `/manage` (the same routes) and never any contribution data. The ingress forwards `/v1` and what
+MCP needs, and `/manage` and `/public` stay internal.
+
+The [MCP server](mcp.md), for assistants, sits next to it (`/mcp`): each tool runs a route of the API
+v1 in the API itself. It takes the same tokens or an OAuth access, which Better Auth grants
+(`@better-auth/oauth-provider`) and the management app asks the person for.
 
 ## Choices
 

@@ -50,8 +50,15 @@ the owner gets no notification of a contribution, and no Prometheus metric descr
 ([My participations](participations.md)).
 
 The [REST API v1](rest-api.md), when on, has its own host (`hosts.api`): the ingress only forwards
-`/v1` there, and the API refuses any other route on that host. It authenticates by personal access
+`/v1` and what MCP needs there, and the API refuses any other route on that host. It authenticates by personal access
 token only, never by cookie, and has the rights of the management app: no contribution data.
+
+The [MCP server](mcp.md) shares that host (`/mcp`, `/oauth/*` and its discovery page) and those
+rights, less what can't be undone: an assistant neither deletes nor lifts a secret, since the pages of
+shops it reads could carry orders for it. It takes the same tokens, or an access the person allows on
+a page of the management app: PKCE, an exact return address, the site that asks shown on the page, an
+hour of life renewed by a single-use token, all stored hashed, and one tap to end it. Registering is
+open, as assistants need, limited per address, and gives no access by itself.
 
 The API is internal: only the two frontends reach it, server side, and a NetworkPolicy enforces it.
 The frontends, the only pods on the Internet side, hold no secret: the chart gives `existingSecret`
