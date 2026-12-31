@@ -368,6 +368,21 @@ jobs:
           test "$paths" = "/v1 /mcp /oauth /.well-known/oauth-protected-resource"
           paths=$($render $api --set mcp.enabled=false --show-only templates/ingress.yaml | yq "$rule" | xargs)
           test "$paths" = "/v1"
+          # Under /api of the management app's host: no third host, and the same list
+          rule='.spec.rules[] | select(.host == "app.wishalia.example.com") | .http.paths[].path'
+          under="--set apiV1.onAppHost=true"
+          test "$($render --show-only templates/ingress.yaml | yq "$rule" | xargs)" = "/"
+          $render $under --show-only templates/ingress.yaml | yq -e '.spec.rules | length == 2' > /dev/null
+          paths=$($render $under --show-only templates/ingress.yaml | yq "$rule" | xargs)
+          test "$paths" = "/api/v1 /api/mcp /api/oauth /.well-known/oauth-protected-resource /"
+          paths=$($render $under --set mcp.enabled=false --show-only templates/ingress.yaml | yq "$rule" | xargs)
+          test "$paths" = "/api/v1 /"
+          $render $under --show-only templates/configmap.yaml \
+            | yq -e '.data.API_ORIGIN == "https://app.wishalia.example.com/api"' > /dev/null
+          if $render $api $under; then
+            echo "::error::the chart gave the API v1 two addresses"
+            exit 1
+          fi
           $render $api --show-only templates/configmap.yaml \
             | yq -e '.data.API_ORIGIN == "https://api.wishalia.example.com"' > /dev/null
 

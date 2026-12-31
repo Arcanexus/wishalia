@@ -23,11 +23,11 @@ data:
   API_URL: {{ include "wishalia.apiUrl" . | quote }}
   PUBLIC_ORIGIN: {{ printf "https://%s" .Values.hosts.public | quote }}
   APP_ORIGIN: {{ printf "https://%s" .Values.hosts.app | quote }}
-  {{- with .Values.hosts.api }}
-  # The REST API v1, on its own host
-  API_ORIGIN: {{ printf "https://%s" . | quote }}
+  {{- with include "wishalia.apiOrigin" . }}
+  # The REST API v1, on its own host or under /api of the management app's
+  API_ORIGIN: {{ . | quote }}
   API_RATE_LIMIT: {{ $.Values.apiV1.rateLimit | quote }}
-  # The MCP server for assistants, on the same host (docs/mcp.md)
+  # The MCP server for assistants, next to it (docs/mcp.md)
   MCP_ENABLED: {{ $.Values.mcp.enabled | quote }}
   {{- end }}
   {{- with include "wishalia.cookieDomain" . }}

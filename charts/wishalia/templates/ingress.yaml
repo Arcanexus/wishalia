@@ -24,18 +24,44 @@ spec:
     {{- toYaml . | nindent 4 }}
   {{- end }}
   rules:
-    {{- range $host, $component := dict .Values.hosts.public "web-public" .Values.hosts.app "web-app" }}
-    - host: {{ $host | quote }}
+    {{- $service := include "wishalia.fullname" . }}
+    - host: {{ .Values.hosts.app | quote }}
+      http:
+        paths:
+          {{- if .Values.apiV1.onAppHost }}
+          # The API v1 and MCP only, under /api: /manage, /public and /auth stay internal (the API
+          # refuses them there too). The longest path wins over the management app's
+          {{- $paths := list "/api/v1" }}
+          {{- if .Values.mcp.enabled }}
+          {{- $paths = list "/api/v1" "/api/mcp" "/api/oauth" "/.well-known/oauth-protected-resource" }}
+          {{- end }}
+          {{- range $paths }}
+          - path: {{ . }}
+            pathType: Prefix
+            backend:
+              service:
+                name: {{ $service }}-api
+                port:
+                  name: http
+          {{- end }}
+          {{- end }}
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: {{ $service }}-web-app
+                port:
+                  name: http
+    - host: {{ .Values.hosts.public | quote }}
       http:
         paths:
           - path: /
             pathType: Prefix
             backend:
               service:
-                name: {{ include "wishalia.fullname" $ }}-{{ $component }}
+                name: {{ $service }}-web-public
                 port:
                   name: http
-    {{- end }}
     {{- with .Values.hosts.api }}
     # The API v1 and MCP only: /manage, /public and /auth stay internal (the API refuses them on this host too)
     - host: {{ . | quote }}

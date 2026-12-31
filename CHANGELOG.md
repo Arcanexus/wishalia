@@ -6,6 +6,12 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- Chart: `apiV1.onAppHost: true` serves the REST API v1 and the MCP server under `/api` of the management
+  app's host (`https://<hosts.app>/api/v1`, `/api/mcp`), with no other DNS name nor certificate.
+  `hosts.api`, a host of their own, works as before; choose one.
+
 ## [1.2.0] - 2026-12-31
 
 Assistants such as Claude and ChatGPT read and fill the lists, once their owner agrees, and never learn

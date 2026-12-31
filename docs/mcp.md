@@ -2,11 +2,16 @@
 
 An assistant such as Claude, ChatGPT or Le Chat can read your lists and add wishes to them: « add
 this lamp to my Christmas list », « what is on my list under 30 euros? ». Wishalia is an
-[MCP](https://modelcontextprotocol.io) server for that, at `https://<hosts.api>/mcp`, next to the
-[REST API v1](rest-api.md), with the same rights: **never any contribution data**.
+[MCP](https://modelcontextprotocol.io) server for that, next to the [REST API v1](rest-api.md),
+with the same rights: **never any contribution data**.
 
-It is on as soon as the API has its own host (`hosts.api`, see [Chart values](chart-values.md)), and
-off with `mcp.enabled: false`.
+It is on as soon as the API v1 has an address (see [Chart values](chart-values.md)), and off with
+`mcp.enabled: false`:
+
+| Chart value                           | Address of the MCP server                  |
+| ------------------------------------- | ------------------------------------------ |
+| `hosts.api: api.wishalia.example.com` | `https://api.wishalia.example.com/mcp`     |
+| `apiV1.onAppHost: true`               | `https://app.wishalia.example.com/api/mcp` |
 
 ## Connecting an assistant
 
@@ -35,8 +40,8 @@ site is what counts. If you asked for nothing, refuse.
 The settings list the connected applications, with their site, since when, whether they only read and
 when they were last used. « Déconnecter » ends the access at once, for good.
 
-> An assistant on the web calls Wishalia from its own servers: `hosts.api` and `hosts.app` must then
-> be reachable from the Internet. On a private network, use an assistant that runs on your computer.
+> An assistant on the web calls Wishalia from its own servers: that address and `hosts.app` must
+> then be reachable from the Internet. On a private network, use an assistant that runs on your computer.
 
 ## What it can do
 
@@ -72,19 +77,19 @@ ones. Each tool runs a route of the API v1 inside the API: same checks, same err
 rule, no second code path.
 
 An access is refused with `401` and the address of `/.well-known/oauth-protected-resource`, from which
-an application finds the rest by itself:
+an application finds the rest by itself. `<api>` is `https://<hosts.api>`, or `https://<hosts.app>/api`:
 
-| Address                                                   | What                                                                   |
-| --------------------------------------------------------- | ---------------------------------------------------------------------- |
-| `<hosts.api>/mcp`                                         | The MCP server.                                                        |
-| `<hosts.api>/.well-known/oauth-protected-resource`        | What protects it, and by whom (RFC 9728).                              |
-| `<hosts.app>/.well-known/oauth-authorization-server/auth` | The addresses below (RFC 8414).                                        |
-| `<hosts.api>/oauth/register`                              | An application makes itself known (RFC 7591), 20 a minute per address. |
-| `<hosts.app>/auth/oauth2/authorize`, then `/autoriser`    | The person signs in and answers, on the management app.                |
-| `<hosts.api>/oauth/token`, `/oauth/revoke`                | The application gets, renews and gives back its tokens.                |
+| Address                                                                         | What                                                                   |
+| ------------------------------------------------------------------------------- | ---------------------------------------------------------------------- |
+| `<api>/mcp`                                                                     | The MCP server.                                                        |
+| `/.well-known/oauth-protected-resource`, then `/mcp` or `/api/mcp`, on its host | What protects it, and by whom (RFC 9728).                              |
+| `<hosts.app>/.well-known/oauth-authorization-server/auth`                       | The addresses below (RFC 8414).                                        |
+| `<api>/oauth/register`                                                          | An application makes itself known (RFC 7591), 20 a minute per address. |
+| `<hosts.app>/auth/oauth2/authorize`, then `/autoriser`                          | The person signs in and answers, on the management app.                |
+| `<api>/oauth/token`, `/oauth/revoke`                                            | The application gets, renews and gives back its tokens.                |
 
 - Scopes: `wishes:read`, `wishes:write`, `offline_access` (to renew).
-- PKCE (S256) is required, and an access is only good for `<hosts.api>/mcp`: neither the REST API nor
+- PKCE (S256) is required, and an access is only good for `<api>/mcp`: neither the REST API nor
   the management app takes it.
 - An access token (`wso_…`) lasts an hour, its renewal (`wsr_…`) 30 days and works once. Only their
   SHA-256 are stored.

@@ -49,6 +49,17 @@ web-app: { values: webApp, exposed: true, secrets: false }
 web-public: { values: webPublic, exposed: true, secrets: false }
 {{- end }}
 
+{{- /* Public address of the REST API v1 and of MCP: their own host, or /api of the app's (empty when off) */ -}}
+{{- define "wishalia.apiOrigin" -}}
+{{- if and .Values.hosts.api .Values.apiV1.onAppHost }}
+{{- fail "hosts.api and apiV1.onAppHost: choose one address for the API v1 and MCP" }}
+{{- else if .Values.hosts.api }}
+{{- printf "https://%s" .Values.hosts.api }}
+{{- else if .Values.apiV1.onAppHost }}
+{{- printf "https://%s/api" .Values.hosts.app }}
+{{- end }}
+{{- end }}
+
 {{- define "wishalia.apiUrl" -}}
 {{- printf "http://%s-api:%v" (include "wishalia.fullname" .) .Values.api.port }}
 {{- end }}

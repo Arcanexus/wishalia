@@ -41,11 +41,15 @@ hosts:
   # Management app, e.g. app.wishalia.example.com
   app: app.wishalia.example.com
   # REST API v1 for scripts and home automation, e.g. api.wishalia.example.com. Empty: the API v1
-  # and MCP are off. The ingress only forwards /v1, and what MCP needs, on this host.
+  # and MCP are off, unless apiV1.onAppHost is true. The ingress only forwards /v1, and what MCP needs, on this host.
   api: ""
 
-# REST API v1 (personal access tokens, made in the management app). On only when hosts.api is set.
+# REST API v1 (personal access tokens, made in the management app). On when hosts.api is
+# set, or with apiV1.onAppHost.
 apiV1:
+  # Without a host of its own: https://<hosts.app>/api/v1, and https://<hosts.app>/api/mcp. No other
+  # DNS name nor certificate. Not with hosts.api
+  onAppHost: false
   # Requests per minute and per token (MCP included), counted by each API replica
   rateLimit: 120
   # Who may reach the API pods on its HTTP port when networkPolicy.enabled, besides the two
@@ -55,9 +59,9 @@ apiV1:
         matchLabels:
           kubernetes.io/metadata.name: ingress-nginx
 
-# MCP server for assistants (Claude, ChatGPT...): /mcp on hosts.api, by personal token or by signing
-# in (docs/mcp.md). Nothing without hosts.api. An assistant on the web needs hosts.api and hosts.app
-# reachable from the Internet.
+# MCP server for assistants (Claude, ChatGPT...): /mcp next to the API v1, by personal token or by
+# signing in (docs/mcp.md). Nothing when the API v1 is off. An assistant on the web needs its address
+# and hosts.app reachable from the Internet.
 mcp:
   enabled: true
 
@@ -349,7 +353,7 @@ ingress:
   #    hosts: [wishalia.example.com, app.wishalia.example.com, api.wishalia.example.com]
 
 # The API is internal: only the two frontends call it (server side). Only the frontends are exposed,
-# and the API v1 and MCP when hosts.api is set (apiV1.allowFrom).
+# and the API v1 and MCP when they are on (apiV1.allowFrom).
 networkPolicy:
   enabled: true
 

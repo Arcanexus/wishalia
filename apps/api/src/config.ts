@@ -68,18 +68,28 @@ const base = z.object({
   MAIL_FROM: optional,
 
   /**
-   * Public URL of the REST API v1 (https://api.wishalia.example.com), on its own host. Unset: the
-   * API v1 is off. Set by the chart from hosts.api.
+   * Public URL of the REST API v1 and of /mcp: on its own host (https://api.wishalia.example.com), or
+   * under /api of the management app's host (https://app.wishalia.example.com/api). Unset: both are
+   * off. Set by the chart from hosts.api or apiV1.onAppHost.
    */
-  API_ORIGIN: z.url().optional(),
+  API_ORIGIN: z
+    .url()
+    .transform((url) => url.replace(/\/+$/, ""))
+    .optional(),
   /** Requests per minute and per token, on the API v1 and on /mcp. */
   API_RATE_LIMIT: z.coerce.number().int().min(1).max(100_000).default(120),
-  /** The MCP server for assistants (docs/mcp.md), on the API v1's host: off without API_ORIGIN. */
+  /** The MCP server for assistants (docs/mcp.md), next to the API v1: off without API_ORIGIN. */
   MCP_ENABLED: z
     .enum(["true", "false"])
     .default("true")
     .transform((value) => value === "true"),
 });
+
+/** Where the API v1 and /mcp live on the management app's host, when they have no host of their own. */
+export const API_PATH = "/api";
+
+/** The path before /v1 and /mcp in their public address: « » on a host of their own. */
+export const apiPath = (apiOrigin: string) => new URL(apiOrigin).pathname.replace(/\/+$/, "");
 
 const schema = base.superRefine((config, context) => {
   const oidc = [config.OIDC_ISSUER, config.OIDC_CLIENT_ID, config.OIDC_CLIENT_SECRET].filter(Boolean);
@@ -123,12 +133,17 @@ const schema = base.superRefine((config, context) => {
       }
     }
   }
-  if (config.API_ORIGIN && [config.APP_ORIGIN, config.PUBLIC_ORIGIN].includes(config.API_ORIGIN)) {
-    context.addIssue({
-      code: "custom",
-      path: ["API_ORIGIN"],
-      message: "the API v1 needs its own host, apart from the two frontends",
-    });
+  if (config.API_ORIGIN) {
+    const { host } = new URL(config.API_ORIGIN);
+    const path = apiPath(config.API_ORIGIN);
+    const onApp = host === new URL(config.APP_ORIGIN).host;
+    if (host === new URL(config.PUBLIC_ORIGIN).host || path !== (onApp ? API_PATH : "")) {
+      context.addIssue({
+        code: "custom",
+        path: ["API_ORIGIN"],
+        message: `the API v1 needs its own host, or ${API_PATH} on the management app's`,
+      });
+    }
   }
   if (config.APP_ORIGIN === config.PUBLIC_ORIGIN) {
     context.addIssue({

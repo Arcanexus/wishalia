@@ -7,7 +7,7 @@ import Fastify, { type FastifyInstance } from "fastify";
 import { appMailer, authSecret, createAuth } from "./auth/auth.js";
 import type { Mailer } from "./auth/mailer.js";
 import { mcpAddress } from "./auth/oauth.js";
-import type { Config } from "./config.js";
+import { apiPath, type Config } from "./config.js";
 import type { Images } from "./images.js";
 import { createPageFetcher, type FetchPage } from "./remote.js";
 import { useEventTimeZone } from "./secrets.js";
@@ -48,12 +48,23 @@ export async function buildApp(
   config: Config,
   { db, metrics, mailer, now = () => new Date(), images = null, fetchPage = createPageFetcher() }: AppDeps,
 ): Promise<FastifyInstance> {
+  const resource = mcpAddress(config);
+  // All the outside may reach here. The ingress only forwards these paths; the API checks it too, so
+  // that the internal routes (/manage, /public, /auth) never answer there
+  const open = resource ? /^\/(v1\/|oauth\/|mcp$|mcp\?|\.well-known\/oauth-protected-resource)/ : /^\/v1\//;
+  const prefix = config.API_ORIGIN ? apiPath(config.API_ORIGIN) : "";
+
   const app = Fastify({
     logger: config.NODE_ENV === "test" ? false : { level: config.LOG_LEVEL },
     // Behind the ingress controller, which terminates TLS
     trustProxy: true,
     // Ids are generated, never taken from the request
     genReqId: () => crypto.randomUUID(),
+    // /api/v1/lists is /v1/lists. Any other path under /api stays as it is: no route, so 404
+    rewriteUrl: ({ url = "/" }) => {
+      const inner = prefix && url.startsWith(`${prefix}/`) ? url.slice(prefix.length) : url;
+      return open.test(inner) ? inner : url;
+    },
   });
 
   useEventTimeZone(config.TIME_ZONE);
@@ -106,10 +117,6 @@ export async function buildApp(
   await app.register(publicRoutes, { prefix: "/public", auth, config, db, now, secret, images });
   if (config.API_ORIGIN) {
     const apiHost = new URL(config.API_ORIGIN).host;
-    const resource = mcpAddress(config);
-    const open = resource ? /^\/(v1\/|oauth\/|mcp$|mcp\?|\.well-known\/oauth-protected-resource)/ : /^\/v1\//;
-    // The ingress only forwards these paths on the API host; the API checks it too, so that the
-    // internal routes never answer there
     app.addHook("onRequest", async (request, reply) => {
       if (request.host === apiHost && !open.test(request.url)) {
         return reply.status(404).send({ error: "not_found" });

@@ -34,9 +34,9 @@ const UNUSED_CLIENT_MS = 7 * 24 * 3600 * 1000;
 const LOGIN_PAGE = "/autoriser/connexion";
 export const CONSENT_PAGE = "/autoriser";
 
-/** The address of the MCP server, on the API's own host; null when it is off. */
+/** The address of the MCP server, next to the API v1; null when it is off. */
 export function mcpAddress(config: Config): string | null {
-  return config.API_ORIGIN && config.MCP_ENABLED ? new URL("/mcp", config.API_ORIGIN).toString() : null;
+  return config.API_ORIGIN && config.MCP_ENABLED ? `${config.API_ORIGIN}/mcp` : null;
 }
 
 /** Who issues the tokens, as OAuth names it: Better Auth, behind the management app. */
@@ -70,7 +70,7 @@ export function oauthPlugin(resource: string) {
 
 /**
  * The description of the authorization server (RFC 8414), written here rather than by the plugin:
- * applications register and get their tokens on the API's host, and only what is open is listed.
+ * applications register and get their tokens next to /mcp, and only what is open is listed.
  */
 export function authorizationServerMetadata(config: Config, apiOrigin: string) {
   const issuer = oauthIssuer(config);
