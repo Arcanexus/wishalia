@@ -41,7 +41,7 @@ async function pgError(query: Promise<unknown>): Promise<string> {
 }
 
 describe("migrations", () => {
-  it("create the tables of the spec, the four of the sign-in, the API tokens and the images", async () => {
+  it("create the tables of the spec, the four of the sign-in, the API tokens, OAuth and the images", async () => {
     const result = await client.query<{ table_name: string }>(
       "SELECT table_name FROM information_schema.tables WHERE table_schema = 'public' ORDER BY table_name",
     );
@@ -57,6 +57,13 @@ describe("migrations", () => {
       "event_wishes",
       "events",
       "item_events",
+      "oauth_access_tokens",
+      "oauth_client_assertions",
+      "oauth_client_resources",
+      "oauth_clients",
+      "oauth_consents",
+      "oauth_refresh_tokens",
+      "oauth_resources",
       "series",
       "share_addresses",
       "share_links",

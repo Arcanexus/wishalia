@@ -6,6 +6,7 @@ import Fastify, { type FastifyInstance } from "fastify";
 
 import { appMailer, authSecret, createAuth } from "./auth/auth.js";
 import type { Mailer } from "./auth/mailer.js";
+import { mcpAddress } from "./auth/oauth.js";
 import type { Config } from "./config.js";
 import type { Images } from "./images.js";
 import { createPageFetcher, type FetchPage } from "./remote.js";
@@ -14,6 +15,8 @@ import { registerErrorHandler } from "./http.js";
 import { authRoutes } from "./routes/auth.js";
 import { healthRoutes } from "./routes/health.js";
 import { manageRoutes } from "./routes/manage/index.js";
+import { mcpRoutes } from "./routes/mcp/index.js";
+import { oauthRoutes } from "./routes/oauth.js";
 import { publicRoutes } from "./routes/public/index.js";
 import { v1Routes } from "./routes/v1/index.js";
 
@@ -103,14 +106,20 @@ export async function buildApp(
   await app.register(publicRoutes, { prefix: "/public", auth, config, db, now, secret, images });
   if (config.API_ORIGIN) {
     const apiHost = new URL(config.API_ORIGIN).host;
-    // The ingress only forwards /v1 on the API host; the API checks it too, so that the internal
-    // routes never answer there
+    const resource = mcpAddress(config);
+    const open = resource ? /^\/(v1\/|oauth\/|mcp$|mcp\?|\.well-known\/oauth-protected-resource)/ : /^\/v1\//;
+    // The ingress only forwards these paths on the API host; the API checks it too, so that the
+    // internal routes never answer there
     app.addHook("onRequest", async (request, reply) => {
-      if (request.host === apiHost && !request.url.startsWith("/v1/")) {
+      if (request.host === apiHost && !open.test(request.url)) {
         return reply.status(404).send({ error: "not_found" });
       }
     });
     await app.register(v1Routes, { prefix: "/v1", config, db, now, images });
+    if (resource) {
+      await app.register(mcpRoutes, { config, db, now, resource });
+      await app.register(oauthRoutes, { prefix: "/oauth", auth, config, db, now });
+    }
   }
 
   return app;

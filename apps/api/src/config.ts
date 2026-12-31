@@ -72,8 +72,13 @@ const base = z.object({
    * API v1 is off. Set by the chart from hosts.api.
    */
   API_ORIGIN: z.url().optional(),
-  /** Requests per minute and per personal access token on the API v1. */
+  /** Requests per minute and per token, on the API v1 and on /mcp. */
   API_RATE_LIMIT: z.coerce.number().int().min(1).max(100_000).default(120),
+  /** The MCP server for assistants (docs/mcp.md), on the API v1's host: off without API_ORIGIN. */
+  MCP_ENABLED: z
+    .enum(["true", "false"])
+    .default("true")
+    .transform((value) => value === "true"),
 });
 
 const schema = base.superRefine((config, context) => {

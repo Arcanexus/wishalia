@@ -21,7 +21,13 @@ export const mePatch = z
 
 type UserRow = typeof schema.users.$inferSelect;
 
-const me = (row: UserRow, features: { images: boolean; invitations: boolean }, publicOrigin: string) => ({
+interface Features {
+  images: boolean;
+  invitations: boolean;
+  mcp: boolean;
+}
+
+const me = (row: UserRow, features: Features, publicOrigin: string) => ({
   id: row.id,
   displayName: row.displayName,
   email: row.email,
@@ -29,8 +35,8 @@ const me = (row: UserRow, features: { images: boolean; invitations: boolean }, p
   mode: row.mode,
   locale: parseLocale(row.locale) ?? "auto",
   /**
-   * What this server offers them: images need the S3 bucket and imgproxy (docs/images.md), and only
-   * an owner invites (docs/authentication.md).
+   * What this server offers them: images need the S3 bucket and imgproxy (docs/images.md), only an
+   * owner invites (docs/authentication.md), and assistants need the API's host (docs/mcp.md).
    */
   features,
   /** The guests' host, before a readable address (docs/addresses.md): « https://wish.example.com ». */
@@ -38,11 +44,11 @@ const me = (row: UserRow, features: { images: boolean; invitations: boolean }, p
 });
 
 export const meRoutes: FastifyPluginAsync<
-  ManageDeps & { publicOrigin: string; invites: (email: string | null) => boolean }
-> = async (app, { db, images, publicOrigin, invites }) => {
+  ManageDeps & { publicOrigin: string; mcp: boolean; invites: (email: string | null) => boolean }
+> = async (app, { db, images, publicOrigin, mcp, invites }) => {
   const origin = new URL(publicOrigin).origin;
   const answer = (row: UserRow) =>
-    me(row, { images: images !== null, invitations: invites(row.email) }, origin);
+    me(row, { images: images !== null, invitations: invites(row.email), mcp }, origin);
   /** The signed-in person and their display settings: what the app shows in its header. */
   app.get("/me", async (request) => {
     return answer(

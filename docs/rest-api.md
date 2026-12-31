@@ -6,8 +6,10 @@ dashboard). It serves the lists, items and events of the owner of a token, on it
 (see [Management API](api.md)).
 
 The API v1 is off until `hosts.api` is set in the chart (see [Chart values](chart-values.md)). The
-ingress then forwards `/v1` only on that host, and the API refuses everything else there:
+ingress then forwards `/v1` only on that host (and what [MCP](mcp.md) needs, when it is on), and the API refuses everything else there:
 `/manage`, `/public` and `/auth` stay internal.
+
+An assistant (Claude, ChatGPT…) goes through [MCP](mcp.md), with the same tokens or by signing in.
 
 ## Personal access tokens
 

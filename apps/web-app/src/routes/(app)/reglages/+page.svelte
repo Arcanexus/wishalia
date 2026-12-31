@@ -12,6 +12,7 @@
   import Icon from "@wishalia/ui/Icon.svelte";
 
   import { autosave, type SaveState } from "#lib/autosave.ts";
+  import Assistants from "#lib/Assistants.svelte";
   import IconButton from "#lib/IconButton.svelte";
   import InstallApp from "#lib/InstallApp.svelte";
   import InviteRelative from "#lib/InviteRelative.svelte";
@@ -259,6 +260,10 @@
     {/if}
   {/if}
 </section>
+
+{#if data.assistants}
+  <Assistants {...data.assistants} result={form?.app ?? null} />
+{/if}
 
 {#if data.apiOrigin}
   <section class="card" aria-labelledby="jetons">

@@ -73,6 +73,7 @@ server, not hidden in the page.
 | 💌 **Invite the family** | An email, one button, and a relative has their account, without a password.  |
 | 💾 **Nothing to save**   | Every setting is saved as it changes: no « Save » button to forget.          |
 | 📱 **On the phone**      | Installs like an app; « Partager » from any shop adds a wish.                |
+| 🤖 **Ask an assistant**  | Claude, ChatGPT and others read and fill your lists (MCP), never spoiling.   |
 | 📥 **Bring your lists**  | Import from Wishlistr, a CSV or JSON export, or a pasted list.               |
 | 🌍 **Your language**     | French and English, chosen by the browser or in the settings.                |
 | ⚡ **Light**             | Little JavaScript, compressed pages, quick on a modest phone.                |
@@ -94,7 +95,7 @@ the [architecture](docs/architecture.md), the [data model](docs/data-model.md),
 [authentication](docs/authentication.md), the [management app](docs/management-app.md),
 [installing the app on a phone](docs/install-app.md), [easy-to-type addresses](docs/addresses.md),
 [languages](docs/i18n.md), the
-[management API](docs/api.md) and
+[management API](docs/api.md), [MCP for assistants](docs/mcp.md) and
 [monitoring](docs/monitoring.md).
 
 ## Contributing

@@ -6,6 +6,23 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- Assistants (Claude, ChatGPT, Le Chat…) read and fill the lists through an MCP server, at `/mcp` on
+  `hosts.api`: by signing in (OAuth), on a page that says which site asks and what it will be able to do,
+  with « Lecture seule » on demand, or with a personal access token (`wsh_…`). Eleven tools: lists, wishes
+  and events to read; adding, changing, archiving, transferring and copying wishes, making a list or an
+  event. Never who gives what, never deleting nor lifting a secret (migration 0025).
+- « Réglages », « Assistants »: the address to copy, the connected applications, and a button to
+  disconnect each at once.
+- Chart: `mcp.enabled` (`true`), nothing without `hosts.api`. With it, the ingress also forwards `/mcp`,
+  `/oauth` and `/.well-known/oauth-protected-resource` on that host.
+
+### Fixed
+
+- Signing in by e-mail link or by the single sign-on button goes back to the page asked for, not to
+  « Mes listes ».
+
 ## [1.1.0] - 2026-12-29
 
 Once an event is over, its lists are frozen for the record, and what is missing goes on in another

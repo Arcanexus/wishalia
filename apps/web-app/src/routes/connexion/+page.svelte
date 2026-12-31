@@ -19,6 +19,8 @@
   import type { PageProps } from "./$types";
 
   let { data, form }: PageProps = $props();
+  // Where the person was going, kept by the forms: the address of an action takes the page's place
+  const onward = $derived(data.returnPath === "/" ? "" : `&retour=${encodeURIComponent(data.returnPath)}`);
   const i18n = useI18n();
   const m = $derived(appMessages(i18n.locale).signIn);
   let sending = $state(false);
@@ -91,7 +93,7 @@
 
       <form
         method="POST"
-        action="?/email"
+        action="?/email{onward}"
         use:enhance={() => {
           sending = true;
           return async ({ update }) => {
@@ -128,7 +130,7 @@
 
       {#if data.oidc}
         <p class="or"><span>{m.or}</span></p>
-        <form method="POST" action="?/oidc">
+        <form method="POST" action="?/oidc{onward}">
           <button type="submit" class="secondary wide">{m.oidc(data.oidcName)}</button>
         </form>
       {/if}

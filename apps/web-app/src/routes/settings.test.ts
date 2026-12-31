@@ -27,6 +27,7 @@ describe("the settings page", () => {
       passkeys: [],
       tokens: [],
       invitations: null,
+      assistants: null,
     });
     expect(api.calls.map((call) => call.path)).not.toContain("/manage/api-tokens");
     vi.stubEnv("API_ORIGIN", "https://api.wishalia.test");

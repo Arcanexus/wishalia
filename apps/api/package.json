@@ -16,8 +16,10 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@better-auth/oauth-provider": "^1.7.32",
     "@better-auth/passkey": "^1.7.32",
     "@fastify/helmet": "^13.2.1",
+    "@modelcontextprotocol/server": "^2.6.0",
     "@wishalia/db": "workspace:*",
     "@wishalia/domain": "workspace:*",
     "@wishalia/i18n": "workspace:*",
@@ -31,6 +33,7 @@
   },
   "devDependencies": {
     "@electric-sql/pglite": "0.6.4",
+    "@modelcontextprotocol/client": "^2.6.0",
     "@types/node": "^26.6.12",
     "@types/nodemailer": "^8.0.2",
     "@wishalia/config": "workspace:*",

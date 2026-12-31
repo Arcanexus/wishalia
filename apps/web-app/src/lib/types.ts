@@ -10,8 +10,11 @@ export interface Me {
   mode: "device" | "light" | "dark";
   /** The language chosen with the account; « auto » follows the browser (docs/i18n.md). */
   locale: LocaleChoice;
-  /** What this server offers them: images need its S3 bucket and imgproxy, only an owner invites. */
-  features?: { images: boolean; invitations?: boolean };
+  /**
+   * What this server offers them: images need its S3 bucket and imgproxy, only an owner invites,
+   * assistants need the API's host.
+   */
+  features?: { images: boolean; invitations?: boolean; mcp?: boolean };
   /** The guests' host, shown before an easy-to-type address (docs/addresses.md). */
   publicOrigin?: string;
 }
@@ -268,6 +271,18 @@ export interface ApiToken {
   revokedAt: string | null;
   active: boolean;
   createdAt: string;
+}
+
+/** An application the person allowed to their lists (docs/mcp.md). */
+export interface ConnectedApp {
+  id: string;
+  /** What it says of itself: never verified. */
+  name: string | null;
+  /** The site it comes from, null for one on a device. */
+  site: string | null;
+  readOnly: boolean;
+  connectedAt: string;
+  lastUsedAt: string | null;
 }
 
 /** A passkey of the signed-in person, as the settings show it: never its key or credential id. */

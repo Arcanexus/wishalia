@@ -1,13 +1,14 @@
 import type { Database } from "@wishalia/db";
 import { schema } from "@wishalia/db";
 import { and, eq, gt } from "drizzle-orm";
-import type { FastifyPluginAsync } from "fastify";
+import type { FastifyPluginAsync, FastifyRequest } from "fastify";
 import { z } from "zod";
 
 import { signInUrl, type Auth } from "../auth/auth.js";
 import { sendWebResponse, toHeaders, toWebRequest } from "../auth/fastify.js";
+import { authorizationServerMetadata, CONSENT_PAGE, mcpAddress, oauthIssuer } from "../auth/oauth.js";
 import type { Config } from "../config.js";
-import { HttpError, parse } from "../http.js";
+import { HttpError, notFound, parse } from "../http.js";
 import { createRateLimiter } from "../rate-limit.js";
 import { hashToken, isWellFormedToken } from "../tokens.js";
 
@@ -33,12 +34,35 @@ export const authRoutes: FastifyPluginAsync<AuthRoutesDeps> = async (
   app,
   { auth, config, db, now, invitations },
 ) => {
+  const answer = (request: FastifyRequest) => auth.handler(toWebRequest(request, config));
   app.route({
     method: ["GET", "POST"],
     url: "/*",
-    handler: async (request, reply) =>
-      sendWebResponse(reply, await auth.handler(toWebRequest(request, config))),
+    handler: async (request, reply) => sendWebResponse(reply, await answer(request)),
   });
+
+  // An assistant connecting to /mcp (docs/mcp.md): the two steps a person takes in their browser.
+  // The rest of the OAuth plugin is closed here; /oauth/* has what applications call themselves
+  for (const url of ["/oauth2/*", "/admin/*", "/.well-known/*"]) {
+    app.all(url, async () => {
+      throw notFound();
+    });
+  }
+  if (config.API_ORIGIN && mcpAddress(config)) {
+    const metadata = authorizationServerMetadata(config, new URL(config.API_ORIGIN).origin);
+    app.get("/.well-known/oauth-authorization-server", async () => metadata);
+    app.post("/oauth2/consent", async (request, reply) => sendWebResponse(reply, await answer(request)));
+    app.get("/oauth2/authorize", async (request, reply) => {
+      // Always a page a person opens, though the management app passes it on by fetch: without this
+      // the plugin answers a fetch with JSON, not with a redirect
+      request.headers["sec-fetch-mode"] = "navigate";
+      request.headers.accept = "text/html";
+      const response = await answer(request);
+      // A request with no address to go back to: said on a page of the app, not on the plugin's
+      const failed = response.headers.get("location")?.startsWith(`${oauthIssuer(config)}/error`);
+      return failed ? reply.redirect(CONSENT_PAGE, 302) : sendWebResponse(reply, response);
+    });
+  }
 
   if (!invitations) return;
   const limiter = createRateLimiter(INVITATION_TRIES_PER_MINUTE);
